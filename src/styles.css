@@ -40,3 +40,71 @@ body{background:var(--eixo-bg);color:var(--eixo-ink)}
 .notice{background:#fff8ec;border-color:#f2e4ca;color:#a57423}
 @media(max-width:900px){.decision-strip{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:700px){.decision-strip{grid-template-columns:repeat(2,1fr);gap:7px}.decision-strip>div{padding:10px}.team-grid{grid-template-columns:1fr}.team-card{padding:14px}.team-row{gap:16px}.eixo-logo{width:66px}.brand{gap:7px}}
+
+
+/* Identidade institucional EIXO SP: azul, branco e grafite */
+:root{
+ --eixo-blue:#303894;
+ --eixo-white:#FFFFFF;
+ --eixo-graphite:#202020;
+ --eixo-orange:#f39a22;
+ --eixo-red:#d94b4b;
+ --eixo-bg:#f5f6fb;
+ --eixo-ink:#202020;
+}
+body{background:#f5f6fb;color:#202020}
+.sidebar{background:linear-gradient(180deg,#303894 0%,#252c78 100%);color:#fff}
+.brand-divider{background:#ffffff55}
+.nav-link{color:#e0e3ff}
+.nav-link:hover{background:#ffffff18;color:#fff}
+.nav-link.selected{background:#ffffff20;color:#fff;box-shadow:inset 3px 0 #fff}
+.nav-label,.brand small{color:#c6cafa}
+.unit{border-color:#ffffff40;background:#ffffff12;color:#fff}
+.unit i,.eyebrow i{background:#fff;box-shadow:0 0 0 4px #ffffff24}
+.public-label{color:#e0e3ff}
+.help-card>svg,.help-card button{color:#fff}
+.user>div,.user-badge{background:#fff;color:#303894}
+.topbar,.panel,.stat,.decision-strip>div{background:#fff}
+.crumb b,h1,.panel-head h2,.goal-main b,.stat>strong,.meta-card h3,.team-card h3{color:#202020}
+.primary{background:#303894;color:#fff}
+.primary:hover{background:#252c78}
+.panel-head>button,.meta-result button{color:#303894}
+.featured{background:linear-gradient(120deg,#303894,#252c78)}
+.featured label,.featured>span{color:#e0e3ff}
+.featured>strong{color:#fff}
+.stat,.panel,.decision-strip>div{border-color:#e6e7f0}
+.eyebrow{color:#555b80}
+.goal-icon.telemetria{background:#eef0ff;color:#303894}
+.goal-icon.documentacao{background:#f1f2ff;color:#555db0}
+.goal-icon.combustiveis{background:#f1f2ff;color:#555db0}
+.goal-icon.notas-fiscais{background:#eef0ff;color:#303894}
+.actions button>svg:first-child{color:#303894}
+.actions button:hover{border-color:#b9bde9;background:#fafaff}
+.criteria .green{background:#16a36d}
+.meta-card-title b,.meta-result button{color:#303894}
+.meta-result button{background:#eef0ff}
+.selected-meta{background:#f1f2ff;border-color:#dfe1fb}
+.selected-meta b,.selected-meta span{color:#303894}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#303894;box-shadow:0 0 0 3px #3038941c}
+.upload-zone{border-color:#c8cbee;background:#fafaff;color:#303894}
+.upload-zone:hover{background:#f1f2ff;border-color:#858bd0}
+.upload-zone b{color:#202020}
+.import-summary{background:#f1f2ff;color:#303894}
+.report-icon{background:#eef0ff;color:#303894}
+.report-card span{color:#303894}
+.team-mini img,.team-placeholder{width:64px;height:85px;border-radius:7px;border:2px solid #30389422}
+.team-placeholder{background:#eef0ff;color:#303894;font-size:15px}
+.team-row{gap:36px;margin-top:19px}
+.team-mini{align-items:center;gap:13px}
+.team-mini b{font-size:12px;color:#202020}
+.team-mini small{font-size:10px;color:#555}
+.team-grid .portrait-upload{width:128px;height:170px;border-color:#aeb3e4;background:#fafaff}
+.portrait-empty{color:#303894}
+.portrait-empty b{color:#303894}
+.team-card>span{color:#303894}
+.notice{background:#f1f2ff;border-color:#dfe1fb;color:#303894}
+.notice p{color:#555b80}
+.draft-tag{color:#303894;background:#eef0ff}
+.result-pill{background:#eef0ff;color:#303894}
+.report-card{border-color:#e6e7f0}
+@media(max-width:700px){.team-row{gap:18px}.team-mini img,.team-placeholder{width:58px;height:77px}}
