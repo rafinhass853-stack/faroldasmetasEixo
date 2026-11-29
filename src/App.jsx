@@ -1,153 +1,314 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import * as XLSX from "xlsx";
-import { Activity, ArrowLeft, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronDown, CircleHelp, ClipboardList, CloudUpload, Download, FileCheck2, FileClock, FileSpreadsheet, Fuel, Gauge, LayoutDashboard, Menu, Plus, Save, ShieldCheck, Target, Wallet, X } from "lucide-react";
-import { metas } from "./data/metas";
+import { Activity, ArrowDownToLine, Check, ChevronRight, CircleHelp, ClipboardList, CloudUpload, Database, FileSpreadsheet, LayoutDashboard, LogIn, LogOut, Plus, Save, ShieldCheck, Target, Trash2, Users, X } from "lucide-react";
+import { metas as baseMetas } from "./data/metas";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { calcularFaixaPercentual, calcularMelhoriaRelativa, calcularPontosPonderados } from "./calculations/score";
 
-const menu = [["Dashboard",LayoutDashboard,"inicio"],["Objetivos",Target,"metas"],["Equipe",Activity,"equipe"],["Atualização diária",CalendarDays,"atualizacao"],["Importar dados",CloudUpload,"importacao"],["Evidências",FileCheck2,"evidencias"],["Histórico",FileClock,"historico"],["Relatórios",FileSpreadsheet,"relatorios"]];
-const initialTeam = [{id:"daniel",name:"Daniel",role:"Supervisor",initials:"DA"},{id:"valter",name:"Valter",role:"Analista",initials:"VA"},{id:"rafael",name:"Rafael",role:"Analista",initials:"RA"}];
-const editorEmails = ["daniel@eixo.com","rafael@eixo.com","valter@eixo.com"];
-const logoUrl = "https://eixosp.com.br/wp-content/themes/EixoSP/img/logo-top.png";
-const traffic = record => !record ? "no-data" : record.pontosPercentuais>=51 ? "green" : record.pontosPercentuais>=31 ? "orange" : "red";
-const icons = {multas:ClipboardList,telemetria:Gauge,documentacao:FileCheck2,combustiveis:Fuel,"notas-fiscais":Wallet};
-const today = () => new Date().toISOString().slice(0,10);
-const emptyForm = {data:today(),metaId:"multas",referencia:"",atual:"",total:"",concluido:"",observacao:""};
-const pct = (a,b) => Number(b)>0 ? Number((Number(a)/Number(b)*100).toFixed(2)) : null;
-const fmt = n => Number(n).toLocaleString("pt-BR",{maximumFractionDigits:2});
-const dateFmt = v => v ? new Date(v+"T12:00:00").toLocaleDateString("pt-BR") : "—";
-
-function calcRecord(meta, form) {
-  let result;
-  if (meta.unidade === "reducao_relativa") result = calcularMelhoriaRelativa(Number(form.referencia),Number(form.atual),5);
-  else result = calcularFaixaPercentual(pct(form.concluido,form.total));
-  const score = calcularPontosPonderados(meta.peso,result.pontosPercentuais);
-  return {...result,score,percentual:meta.unidade==="reducao_relativa"?result.atingimento:pct(form.concluido,form.total)};
+const EDITORS = ["daniel@eixo.com", "rafael@eixo.com", "valter@eixo.com"];
+const LOGO = "https://eixosp.com.br/wp-content/themes/EixoSP/img/logo-top.png";
+const DEFAULT_TEAM = [
+  { id: "daniel", name: "Daniel", role: "Supervisor", initials: "DA" },
+  { id: "valter", name: "Valter", role: "Analista", initials: "VA" },
+  { id: "rafael", name: "Rafael", role: "Analista", initials: "RA" }
+];
+const DEFAULT_PHRASES = {
+  daniel: "Liderança que inspira resultados.",
+  valter: "Acompanhamento que transforma metas em evolução.",
+  rafael: "Foco, colaboração e resultado todos os dias."
+};
+const fmt = value => Number(value || 0).toLocaleString("pt-BR");
+const initials = name => String(name || "").trim().split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
+const hash = value => {
+  let h = 2166136261;
+  for (const char of String(value)) { h ^= char.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+};
+const normalize = value => String(value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function parsePasted(text) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim() !== "");
+  if (lines.length < 2) return { headers: [], rows: [] };
+  const first = lines[0];
+  const delimiter = first.includes("\t") ? "\t" : first.includes(";") ? ";" : ",";
+  const split = line => {
+    const cells = []; let current = ""; let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (quoted && line[i + 1] === '"') { current += '"'; i++; }
+        else quoted = !quoted;
+      } else if (char === delimiter && !quoted) { cells.push(current.trim()); current = ""; }
+      else current += char;
+    }
+    cells.push(current.trim());
+    return cells;
+  };
+  const headers = split(lines[0]).map((h, i) => h || `Coluna ${i + 1}`);
+  const rows = lines.slice(1).map(split).filter(cells => cells.some(v => v !== "")).map(cells => {
+    const row = {};
+    headers.forEach((header, i) => { row[header] = cells[i] ?? ""; });
+    return row;
+  });
+  return { headers, rows };
 }
-
-function Field({label,value,onChange,type="number",placeholder="0",hint}) {
- return <label className="field"><span>{label}</span><input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={type==="number"?"0":undefined} step={type==="number"?"any":undefined}/>{hint&&<small>{hint}</small>}</label>;
+function rowKey(row, index) {
+  const keyHeader = Object.keys(row).find(k => ["ait", "numero ait", "nº ait", "id", "codigo", "código"].includes(normalize(k)));
+  const keyValue = keyHeader ? String(row[keyHeader] ?? "").trim() : "";
+  return keyValue ? hash("key:" + keyValue) : hash(JSON.stringify(row) + ":" + index);
+}
+function Field({ label, value, onChange, type = "text", placeholder = "" }) {
+  return <label className="field"><span>{label}</span><input type={type} value={value ?? ""} placeholder={placeholder} onChange={e => onChange(e.target.value)} /></label>;
 }
 
 export default function App() {
- const [page,setPage]=useState("inicio");
- const [mobile,setMobile]=useState(false);
- const [help,setHelp]=useState(false);
- const [form,setForm]=useState(emptyForm);
- const [records,setRecords]=useState([]);
- const [files,setFiles]=useState([]);
- const [importInfo,setImportInfo]=useState(null);
- const [importError,setImportError]=useState("");
- const [teamPhotos,setTeamPhotos]=useState({});
- const [teamPhotoFiles,setTeamPhotoFiles]=useState({});
- const [teamPhrases,setTeamPhrases]=useState({daniel:"Liderança que inspira resultados.",valter:"Acompanhamento que transforma metas em evolução.",rafael:"Foco, colaboração e resultado todos os dias."});
- const [teamMembers,setTeamMembers]=useState(initialTeam);
- const [user,setUser]=useState(null);
- const [authReady,setAuthReady]=useState(false);
- const [loginOpen,setLoginOpen]=useState(false);
- const [loginEmail,setLoginEmail]=useState("");
- const [loginPassword,setLoginPassword]=useState("");
- const [loginError,setLoginError]=useState("");
- const [savingTeam,setSavingTeam]=useState(false);
- const [teamMessage,setTeamMessage]=useState("");
- const fileRef=useRef(null);
- const pageTitle=menu.find(x=>x[2]===page)?.[0]||"Detalhes da meta";
- const canEdit=Boolean(user?.email && editorEmails.includes(user.email.toLowerCase()));
- useEffect(()=>{
-  if(!auth){setAuthReady(true);return;}
-  return onAuthStateChanged(auth,async current=>{setUser(current);setAuthReady(true);});
- },[]);
- useEffect(()=>{
-  if(!db)return;
-  getDoc(doc(db,"publicConfig","team")).then(snap=>{
-   if(!snap.exists())return;
-   const data=snap.data();
-   if(Array.isArray(data.members))setTeamMembers(initialTeam.map(base=>({...base,...(data.members.find(x=>x.id===base.id)||{})})));
-   if(data.phrases)setTeamPhrases(old=>({...old,...data.phrases}));
-   if(data.photos)setTeamPhotos(data.photos);
-  }).catch(err=>console.error("Falha ao carregar equipe:",err));
- },[]);
- async function login(e){e.preventDefault();setLoginError("");try{if(!auth)throw new Error("Firebase não configurado.");const credential=await signInWithEmailAndPassword(auth,loginEmail.trim().toLowerCase(),loginPassword);if(!editorEmails.includes(credential.user.email?.toLowerCase())){await signOut(auth);throw new Error("Este e-mail não tem permissão para editar.");}setLoginOpen(false);setLoginPassword("");}catch(err){setLoginError(err.code==="auth/invalid-credential"?"E-mail ou senha incorretos.":err.message||"Não foi possível entrar.");}}
- async function saveTeam(){if(!canEdit){setTeamMessage("Entre com uma conta autorizada para salvar a equipe.");return;}if(!db||!storage){setTeamMessage("Firebase não está configurado corretamente. Confira as variáveis VITE_FIREBASE_* no GitHub.");return;}setSavingTeam(true);setTeamMessage("");try{const photos={...teamPhotos};for(const [id,file] of Object.entries(teamPhotoFiles)){const imageRef=ref(storage,`team-photos/${id}/profile`);await uploadBytes(imageRef,file,{contentType:file.type,cacheControl:"public,max-age=3600"});photos[id]=await getDownloadURL(imageRef);}await setDoc(doc(db,"publicConfig","team"),{members:teamMembers.map(({id,name,role,initials})=>({id,name,role,initials})),phrases:teamPhrases,photos,updatedAt:new Date().toISOString(),updatedBy:user.email});setTeamPhotos(photos);setTeamPhotoFiles({});setTeamMessage("Equipe salva! As fotos foram enviadas ao Firebase Storage e os endereços ficaram registrados no Firestore. Elas continuarão disponíveis nos próximos acessos.");}catch(err){console.error("Falha ao salvar equipe/fotos:",err);setTeamMessage(`Não foi possível salvar (${err.code||"erro"}). Confira as regras do Storage/Firestore e as permissões da conta.`);}finally{setSavingTeam(false);}}
- const activeMeta=metas.find(m=>m.id===form.metaId)||metas[0];
- const todayLabel=new Intl.DateTimeFormat("pt-BR",{dateStyle:"full"}).format(new Date());
- const latestByMeta=useMemo(()=>metas.map(m=>({meta:m,record:[...records].reverse().find(r=>r.metaId===m.id)})),[records]);
- const totalScore=latestByMeta.reduce((sum,x)=>sum+(x.record?.score||0),0);
- const completed=latestByMeta.filter(x=>x.record).length;
+  const [page, setPage] = useState("dashboard");
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [team, setTeam] = useState(DEFAULT_TEAM);
+  const [phrases, setPhrases] = useState(DEFAULT_PHRASES);
+  const [photos, setPhotos] = useState({});
+  const [photoFiles, setPhotoFiles] = useState({});
+  const [teamMessage, setTeamMessage] = useState("");
+  const [savingTeam, setSavingTeam] = useState(false);
+  const [objectives, setObjectives] = useState(baseMetas);
+  const [objectiveForm, setObjectiveForm] = useState(null);
+  const [records, setRecords] = useState([]);
+  const [paste, setPaste] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [importMessage, setImportMessage] = useState("");
+  const [savingImport, setSavingImport] = useState(false);
+  const [selectedTraffic, setSelectedTraffic] = useState(null);
+  const [loadingData, setLoadingData] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const fileInput = useRef(null);
+  const canEdit = Boolean(user?.email && EDITORS.includes(user.email.toLowerCase()));
+  const today = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date());
 
- function go(id){setPage(id);setMobile(false)}
- function update(key,value){setForm(old=>({...old,[key]:value}))}
- function saveRecord(e){
-  e.preventDefault();
-  const meta=metas.find(m=>m.id===form.metaId);
-  const required=meta.unidade==="reducao_relativa" ? form.referencia!==""&&form.atual!=="" : form.total!==""&&form.concluido!=="";
-  if(!required){alert("Preencha os indicadores obrigatórios antes de registrar.");return;}
-  const result=calcRecord(meta,form);
-  setRecords(old=>[...old,{...form,...result,metaTitulo:meta.titulo,id:crypto.randomUUID(),criadoEm:new Date().toISOString()}]);
-  setPage("historico");
- }
- async function readImport(file){
-  setImportError("");setImportInfo(null);
-  if(!file)return;
-  try{
-   const data=await file.arrayBuffer();
-   const wb=XLSX.read(data,{type:"array"});
-   const sheets=wb.SheetNames.map(name=>{
-    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{defval:""});
-    return {name,rows,count:rows.length,headers:rows.length?Object.keys(rows[0]):[]};
-   });
-   setImportInfo({name:file.name,sheets,total:sheets.reduce((n,s)=>n+s.count,0)});
-  }catch{setImportError("Não foi possível ler esse arquivo. Confira se é um Excel ou CSV válido.");}
- }
- function exportReport(){
-  const rows=records.map(r=>({Data:dateFmt(r.data),Meta:r.metaTitulo,Faixa:r.faixa,"Atingimento (%)":r.percentual,"Pontuação":r.score,Observações:r.observacao}));
-  const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{Aviso:"Nenhuma atualização registrada"}]);
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Histórico");
-  XLSX.writeFile(wb,"Farol_Produtividade_2026.xlsx");
- }
- const notice=<div className="notice"><ShieldCheck size={20}/><div><b>Modo de preparação — dados ainda não sincronizados</b><p>Os lançamentos desta tela ficam apenas nesta sessão. A gravação permanente será habilitada após definir o acesso seguro ao Firestore e Storage.</p></div><small>AMBIENTE</small></div>;
+  useEffect(() => onAuthStateChanged(auth, current => {
+    setUser(current);
+    setAuthReady(true);
+  }), []);
 
- return <div className="shell">
-  {mobile&&<button className="scrim" onClick={()=>setMobile(false)} aria-label="Fechar menu"/>}
-  <aside className={mobile?"sidebar open":"sidebar"}>
-   <div className="brand"><img className="eixo-logo" src={logoUrl} alt="EIXO SP"/><div className="brand-divider"/><div><b>FAROL DAS METAS</b><small>EQUIPE DANIEL · 2026</small></div><button className="close-menu" onClick={()=>setMobile(false)}><X size={18}/></button></div>
-   <div className="unit"><i/> EQUIPE DANIEL <span className="public-label">ACESSO POR LINK</span></div><p className="nav-label">ACOMPANHAMENTO</p>
-   <nav>{menu.map(([label,Icon,id])=><button key={id} onClick={()=>go(id)} className={page===id?"nav-link selected":"nav-link"}><Icon size={18}/>{label}</button>)}</nav>
-   <div className="side-bottom"><div className="help-card"><CircleHelp size={19}/><b>Precisa de ajuda?</b><p>Veja orientações para atualizar seus indicadores.</p><button onClick={()=>setHelp(true)}>Ver orientações <ArrowUpRight size={14}/></button></div><div className="user"><div>GF</div><span><b>Gestão de Frotas</b><small>Responsável pelos dados</small></span></div></div>
-  </aside>
-  <main><header className="topbar"><div className="crumb"><button className="hamb" onClick={()=>setMobile(true)}><Menu size={20}/></button>Farol de Produtividade <span>/</span> <b>{pageTitle}</b></div><div className="top-right"><span><CalendarDays size={15}/>{todayLabel}</span>{canEdit?<button className="auth-action" onClick={()=>signOut(auth)}>Sair · {user.email}</button>:<button className="auth-action" onClick={()=>setLoginOpen(true)}>Entrar</button>}<div className="user-badge">GF</div></div></header>
-   <div className="content">
-    <section className="intro"><div><div className="eyebrow"><i/> FAROL DAS METAS · EQUIPE DANIEL</div><h1>{page==="inicio"?"Dashboard de objetivos":pageTitle}</h1><p>Visão executiva para priorizar ações, acompanhar desvios e tomar decisões.</p></div><button className="primary" onClick={()=>{setForm({...emptyForm});go("atualizacao")}}><Plus size={17}/> Nova atualização</button></section>
-    {notice}
-    <section className="panel team-panel"><div className="panel-head"><div><h2>Equipe Daniel</h2><p>Responsáveis pelo acompanhamento das metas</p></div><button onClick={()=>go("equipe")}>Gerenciar fotos <ArrowUpRight size={14}/></button></div><div className="team-row">{teamMembers.map(person=><div className="team-mini" key={person.id}>{teamPhotos[person.id]?<img src={teamPhotos[person.id]} alt={"Foto de "+person.name}/>:<div className="team-placeholder">{person.initials}</div>}<div className="team-mini-info"><span><b>{person.name}</b><small>{person.role}</small></span><div className="speech-bubble">{teamPhrases[person.id]}</div></div></div>)}</div></section>
-    {page==="inicio"&&<><section className="stats"><article className="stat featured"><label>DESEMPENHO GERAL</label><strong>{completed?fmt(totalScore):"—"} <small>/ 100 pts</small></strong><span>{completed} de 5 metas com lançamento</span></article><article className="stat"><label>METAS CADASTRADAS</label><strong>05</strong><span>Peso total de <b>100 pontos</b></span></article><article className="stat"><label>ATUALIZAÇÕES</label><strong>{records.length.toString().padStart(2,"0")}</strong><span>Lançamentos nesta sessão</span></article><article className="stat"><label>EVIDÊNCIAS</label><strong>{files.length.toString().padStart(2,"0")}</strong><span>Arquivos selecionados nesta sessão</span></article></section>
-     <section className="decision-strip"><div><span className="signal green-signal"/><b>{latestByMeta.filter(x=>traffic(x.record)==="green").length} no verde</b><small>Meta atingida</small></div><div><span className="signal orange-signal"/><b>{latestByMeta.filter(x=>traffic(x.record)==="orange").length} no laranja</b><small>Atenção / plano de ação</small></div><div><span className="signal red-signal"/><b>{latestByMeta.filter(x=>traffic(x.record)==="red").length} no vermelho</b><small>Prioridade imediata</small></div><div><span className="signal gray-signal"/><b>{latestByMeta.filter(x=>traffic(x.record)==="no-data").length} sem dados</b><small>Atualização necessária</small></div></section><section className="columns"><article className="panel"><div className="panel-head"><div><h2>Semáforo dos objetivos</h2><p>Leitura rápida para direcionar decisões da equipe</p></div><button onClick={()=>go("metas")}>Ver todas <ArrowUpRight size={15}/></button></div><div className="goals">{latestByMeta.map(({meta,record})=>{const Icon=icons[meta.id];return <button className="goal" key={meta.id} onClick={()=>{setForm(f=>({...f,metaId:meta.id}));go("atualizacao")}}><div className={"goal-icon "+meta.id}><Icon size={19}/></div><div className="goal-main"><div><b>{meta.titulo}</b><strong>{meta.peso} pts</strong></div><div className={"bar "+traffic(record)}><i style={{width:(record?.pontosPercentuais||0)+"%"}}/></div><small>{record?record.faixa+" · "+fmt(record.score)+" pontos":meta.descricao}</small></div><span className={"traffic-pill "+traffic(record)}>{traffic(record)==="green"?"VERDE":traffic(record)==="orange"?"LARANJA":traffic(record)==="red"?"VERMELHO":"SEM DADOS"}</span></button>})}</div></article>
-     <article className="panel evolution"><div className="panel-head"><div><h2>Decisões e acompanhamento</h2><p>O que precisa de atenção neste ciclo</p></div><button onClick={()=>go("historico")}>Histórico <ArrowUpRight size={15}/></button></div>{latestByMeta.filter(x=>traffic(x.record)!=="green").length===0?<div className="decision-empty"><CheckCircle2/><b>Todos os objetivos atualizados estão no verde</b><small>Mantenha o acompanhamento periódico.</small></div>:<div className="decision-list">{latestByMeta.filter(x=>traffic(x.record)!=="green").map(({meta,record})=><div key={meta.id}><span className={"signal "+(traffic(record)==="red"?"red-signal":traffic(record)==="orange"?"orange-signal":"gray-signal")}/><div><b>{meta.titulo}</b><small>{record?record.faixa:"Sem atualização registrada"}</small></div><strong>{record?fmt(record.score)+" pts":"Atualizar"}</strong></div>)}</div>}<footer><i/> Critérios do farol <span>Verde ≥ 51% · Laranja 31–50% · Vermelho ≤ 30%</span></footer></article></section>
-<section className="columns lower"><article className="panel"><div className="panel-head"><div><h2>Ações rápidas</h2><p>Alimente o farol com novos dados</p></div></div><div className="actions"><button onClick={()=>go("atualizacao")}><CalendarDays/><b>Atualização diária</b><small>Registrar resultado</small><ArrowUpRight/></button><button onClick={()=>go("importacao")}><CloudUpload/><b>Importar planilha</b><small>Excel ou CSV</small><ArrowUpRight/></button><button onClick={()=>go("evidencias")}><FileCheck2/><b>Anexar evidência</b><small>PDF, Excel ou imagem</small><ArrowUpRight/></button></div></article><article className="panel"><div className="panel-head"><div><h2>Critérios de avaliação</h2><p>Faixas definidas para o ciclo 2026</p></div><ShieldCheck/></div><div className="criteria"><p><i className="green"/><span><b>51% a 100%</b><small>100% da pontuação da meta</small></span></p><p><i className="yellow"/><span><b>31% a 50%</b><small>50% da pontuação da meta</small></span></p><p><i className="red"/><span><b>0% a 30%</b><small>0% da pontuação da meta</small></span></p></div></article></section></>}
+  useEffect(() => {
+    if (!db) { setLoadingData(false); setLoadError("Firebase não configurado."); return; }
+    let alive = true;
+    (async () => {
+      try {
+        const [teamSnap, objectiveSnap, finesSnap] = await Promise.all([
+          getDoc(doc(db, "publicConfig", "team")),
+          getDoc(doc(db, "publicConfig", "objectives")),
+          getDocs(collection(db, "multas_importadas"))
+        ]);
+        if (!alive) return;
+        if (teamSnap.exists()) {
+          const data = teamSnap.data();
+          if (Array.isArray(data.members)) setTeam(data.members);
+          if (data.phrases) setPhrases(old => ({ ...old, ...data.phrases }));
+          if (data.photos) setPhotos(data.photos);
+        }
+        if (objectiveSnap.exists() && Array.isArray(objectiveSnap.data().items)) setObjectives(objectiveSnap.data().items);
+        setRecords(finesSnap.docs.map(s => ({ id: s.id, ...s.data() })));
+      } catch (error) {
+        console.error("Erro ao carregar Farol:", error);
+        if (alive) setLoadError("Não foi possível carregar os dados do Firestore. Verifique as regras e a conexão.");
+      } finally { if (alive) setLoadingData(false); }
+    })();
+    return () => { alive = false; };
+  }, []);
 
+  const greenCount = records.length;
+  const menu = [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "objetivo", label: "Objetivo", icon: Target },
+    { id: "equipe", label: "Equipe", icon: Users }
+  ];
 
-    {page==="equipe"&&<section className="panel"><div className="panel-head"><div><h2>Equipe Daniel</h2><p>Edite nomes, fotos e frases individuais. Depois de escolher uma foto, clique em Salvar equipe para enviá-la ao Storage e mantê-la nos próximos acessos.</p></div>{canEdit?<button className="primary" onClick={saveTeam} disabled={savingTeam}><Save size={15}/>{savingTeam?"Salvando...":"Salvar equipe"}</button>:<button onClick={()=>setLoginOpen(true)}>Entrar para editar</button>}</div><div className="team-grid">{teamMembers.map(person=><article className="team-card" key={person.id}><label className="portrait-upload">{teamPhotos[person.id]?<img src={teamPhotos[person.id]} alt={"Foto de "+person.name}/>:<div className="portrait-empty"><CloudUpload/><b>Adicionar foto</b><small>Proporção 3 × 4</small></div>}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit} onChange={e=>{const file=e.target.files?.[0];if(file){if(file.size>5*1024*1024){setTeamMessage("A foto deve ter no máximo 5 MB.");return;}const url=URL.createObjectURL(file);setTeamPhotos(old=>({...old,[person.id]:url}));setTeamPhotoFiles(old=>({...old,[person.id]:file}));}}}/></label>{canEdit?<label className="field team-name-editor"><span>Nome</span><input value={person.name} maxLength="60" onChange={e=>setTeamMembers(old=>old.map(p=>p.id===person.id?{...p,name:e.target.value}:p))}/></label>:<h3>{person.name}</h3>}<span>{person.role}</span><label className="phrase-editor"><span>Frase de efeito</span><textarea rows="3" maxLength="120" disabled={!canEdit} value={teamPhrases[person.id]||""} onChange={e=>setTeamPhrases(old=>({...old,[person.id]:e.target.value}))} placeholder="Digite uma frase para aparecer no balão..."/><small>{(teamPhrases[person.id]||"").length}/120 caracteres</small></label><small>Equipe Daniel · Farol das Metas</small></article>)}</div>{teamMessage&&<p className="muted">{teamMessage}</p>}<p className="muted">{canEdit?"Você está conectado como "+user.email+". Salve as alterações para publicar nomes, fotos e frases para todos.":"A equipe pode ser visualizada por qualquer pessoa. Entre com uma das contas autorizadas para editar."}</p></section>}
-    {page==="metas"&&<section className="panel"><div className="panel-head"><div><h2>Metas do ciclo 2026</h2><p>Critérios, pesos e indicadores de acompanhamento</p></div></div><div className="meta-grid">{metas.map(m=>{const Icon=icons[m.id];const r=[...records].reverse().find(x=>x.metaId===m.id);return <article className="meta-card" key={m.id}><div className={"goal-icon "+m.id}><Icon size={20}/></div><div className="meta-card-title"><span>META {m.numero}</span><b>{m.peso} pontos</b></div><h3>{m.titulo}</h3><p>{m.descricao}</p><div className="meta-evidence"><b>Evidência esperada</b><span>{m.evidencia}</span></div><div className="meta-result"><span>{r?("Último resultado: "+r.faixa):"Aguardando lançamento"}</span><button onClick={()=>{setForm({...emptyForm,metaId:m.id});go("atualizacao")}}>Atualizar <ArrowUpRight size={14}/></button></div></article>})}</div></section>}
+  async function login(event) {
+    event.preventDefault(); setLoginError("");
+    try {
+      const credential = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      if (!EDITORS.includes(credential.user.email?.toLowerCase())) {
+        await signOut(auth); throw new Error("Este e-mail não tem permissão para editar.");
+      }
+      setLoginOpen(false); setPassword("");
+    } catch (error) {
+      setLoginError(error.code === "auth/invalid-credential" ? "E-mail ou senha incorretos." : error.message || "Não foi possível entrar.");
+    }
+  }
 
-    {page==="atualizacao"&&<section className="panel form-panel"><div className="panel-head"><div><h2>Registrar resultado da meta</h2><p>Informe os dados do período e a aplicação calcula a pontuação automaticamente.</p></div><span className="draft-tag">RASCUNHO DA SESSÃO</span></div><form onSubmit={saveRecord}><div className="form-grid"><label className="field"><span>Meta</span><select value={form.metaId} onChange={e=>update("metaId",e.target.value)}>{metas.map(m=><option value={m.id} key={m.id}>{m.numero} · {m.titulo}</option>)}</select></label><Field label="Data de referência" type="date" value={form.data} onChange={v=>update("data",v)}/></div><div className="selected-meta"><b>{activeMeta.titulo}</b><span>Peso: {activeMeta.peso} pontos · {activeMeta.unidade==="reducao_relativa"?"Melhoria relativa esperada: 5%":"Indicador percentual"}</span><p>{activeMeta.descricao}</p></div>
-      {activeMeta.unidade==="reducao_relativa"?<div className="form-grid"><Field label="Valor de referência (período-base)" value={form.referencia} onChange={v=>update("referencia",v)} hint="Ex.: quantidade de alarmes no período-base"/><Field label="Valor atual" value={form.atual} onChange={v=>update("atual",v)} hint="Informe o mesmo indicador no período atual"/></div>:<div className="form-grid"><Field label={activeMeta.id==="multas"?"Total de multas recebidas":activeMeta.id==="documentacao"?"Total de documentos obrigatórios":"Total de NFs e rateios"} value={form.total} onChange={v=>update("total",v)}/><Field label={activeMeta.id==="multas"?"Processos controlados no NextFleet":activeMeta.id==="documentacao"?"Documentos válidos e atualizados":"NFs e rateios processados"} value={form.concluido} onChange={v=>update("concluido",v)}/></div>}
-      <label className="field"><span>Observações do período</span><textarea rows="3" value={form.observacao} onChange={e=>update("observacao",e.target.value)} placeholder="Descreva ocorrências, justificativas ou ações realizadas..."/></label>
-      <div className="form-actions"><button type="button" className="secondary" onClick={()=>go("metas")}>Cancelar</button><button className="primary" type="submit"><Save size={16}/> Registrar na sessão</button></div>
-     </form></section>}
+  async function saveTeam() {
+    if (!canEdit || !db || !storage) return;
+    setSavingTeam(true); setTeamMessage("");
+    try {
+      const nextPhotos = { ...photos };
+      for (const [id, file] of Object.entries(photoFiles)) {
+        const imageRef = ref(storage, `team-photos/${id}/profile`);
+        await uploadBytes(imageRef, file, { contentType: file.type, cacheControl: "public,max-age=3600" });
+        nextPhotos[id] = await getDownloadURL(imageRef);
+      }
+      await setDoc(doc(db, "publicConfig", "team"), {
+        members: team, phrases, photos: nextPhotos, updatedAt: new Date().toISOString(), updatedBy: user.email
+      });
+      setPhotos(nextPhotos); setPhotoFiles({});
+      setTeamMessage("Equipe salva. Alterações e fotos estão disponíveis nos próximos acessos.");
+    } catch (error) {
+      console.error(error); setTeamMessage(`Falha ao salvar (${error.code || "erro"}). Confira as regras do Firestore e Storage.`);
+    } finally { setSavingTeam(false); }
+  }
 
-    {page==="importacao"&&<section className="panel"><div className="panel-head"><div><h2>Importar dados de planilhas</h2><p>Leia arquivos Excel e confira abas, colunas e quantidade de registros antes de qualquer gravação.</p></div><FileSpreadsheet/></div><div className="upload-zone" onClick={()=>fileRef.current?.click()}><input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden onChange={e=>readImport(e.target.files?.[0])}/><CloudUpload size={30}/><b>Selecionar planilha</b><span>Arraste ou clique para escolher .xlsx, .xls ou .csv</span><small>Prévia de leitura; nenhuma informação será gravada.</small></div>{importError&&<p className="error-text">{importError}</p>}{importInfo&&<div className="import-result"><div className="import-summary"><CheckCircle2/><div><b>{importInfo.name}</b><span>{importInfo.sheets.length} abas encontradas · {importInfo.total} linhas de dados</span></div></div>{importInfo.sheets.map(s=><details className="sheet-preview" key={s.name} open><summary>{s.name}<span>{s.count} linhas · {s.headers.length} colunas</span></summary>{s.count? <div className="table-wrap"><table><thead><tr>{s.headers.slice(0,6).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{s.rows.slice(0,4).map((row,i)=><tr key={i}>{s.headers.slice(0,6).map(h=><td key={h}>{String(row[h]??"")}</td>)}</tr>)}</tbody></table></div>:<p className="muted">Aba sem registros.</p>}</details>)}</div>}</section>}
+  async function saveObjectives() {
+    if (!canEdit || !db) return;
+    try {
+      await setDoc(doc(db, "publicConfig", "objectives"), { items: objectives, updatedAt: new Date().toISOString(), updatedBy: user.email });
+      setImportMessage("Objetivos salvos no Firestore.");
+    } catch (error) {
+      console.error(error); setImportMessage(`Não foi possível salvar os objetivos (${error.code || "erro"}).`);
+    }
+  }
 
-    {page==="evidencias"&&<section className="panel"><div className="panel-head"><div><h2>Central de evidências</h2><p>Selecione documentos que comprovam os resultados de cada meta.</p></div><FileCheck2/></div><div className="upload-zone" onClick={()=>document.getElementById("evidence-input")?.click()}><input id="evidence-input" type="file" multiple accept=".pdf,.xlsx,.xls,.csv,.png,.jpg,.jpeg" hidden onChange={e=>setFiles(old=>[...old,...Array.from(e.target.files||[]).map(f=>({id:crypto.randomUUID(),name:f.name,size:f.size,type:f.type}))])}/><CloudUpload size={30}/><b>Adicionar evidências</b><span>PDF, Excel, CSV ou imagem</span><small>Arquivos selecionados ficam apenas nesta sessão; ainda não são enviados ao Storage.</small></div>{files.length>0&&<div className="file-list">{files.map(f=><div key={f.id}><FileCheck2/><span><b>{f.name}</b><small>{(f.size/1024).toFixed(0)} KB</small></span><button onClick={()=>setFiles(old=>old.filter(x=>x.id!==f.id))}>Remover</button></div>)}</div>}</section>}
+  function addMember() {
+    const id = crypto.randomUUID();
+    setTeam(old => [...old, { id, name: "Novo integrante", role: "Integrante", initials: "NI" }]);
+    setPhrases(old => ({ ...old, [id]: "" }));
+  }
+  function removeMember(id) {
+    if (!window.confirm("Excluir este integrante da equipe?")) return;
+    setTeam(old => old.filter(p => p.id !== id));
+    setPhrases(old => { const next = { ...old }; delete next[id]; return next; });
+    setPhotoFiles(old => { const next = { ...old }; delete next[id]; return next; });
+    setPhotos(old => { const next = { ...old }; delete next[id]; return next; });
+  }
+  function updateMember(id, key, value) {
+    setTeam(old => old.map(p => p.id === id ? { ...p, [key]: value, ...(key === "name" ? { initials: initials(value) } : {}) } : p));
+  }
+  function openObjective(item = null) {
+    setObjectiveForm(item ? { ...item } : { id: crypto.randomUUID(), numero: String(objectives.length + 1).padStart(2, "0"), titulo: "", peso: 0, descricao: "", evidencia: "", indicador: "", meta: "", criterio: "" });
+  }
+  async function commitObjective(event) {
+    event.preventDefault();
+    if (!objectiveForm.titulo.trim()) return;
+    const next = objectives.some(x => x.id === objectiveForm.id)
+      ? objectives.map(x => x.id === objectiveForm.id ? objectiveForm : x)
+      : [...objectives, objectiveForm];
+    setObjectives(next); setObjectiveForm(null);
+    try {
+      await setDoc(doc(db, "publicConfig", "objectives"), { items: next, updatedAt: new Date().toISOString(), updatedBy: user.email });
+    } catch (error) {
+      console.error(error); setImportMessage(`Falha ao gravar objetivo (${error.code || "erro"}).`); setObjectives(objectives);
+    }
+  }
+  async function deleteObjective(id) {
+    if (!window.confirm("Excluir este objetivo?")) return;
+    const next = objectives.filter(x => x.id !== id);
+    setObjectives(next);
+    try { await setDoc(doc(db, "publicConfig", "objectives"), { items: next, updatedAt: new Date().toISOString(), updatedBy: user.email }); }
+    catch (error) { console.error(error); setImportMessage("Não foi possível excluir o objetivo."); setObjectives(objectives); }
+  }
 
-    {page==="historico"&&<section className="panel"><div className="panel-head"><div><h2>Histórico de atualizações</h2><p>Registros realizados nesta sessão de trabalho.</p></div><span className="draft-tag">NÃO SINCRONIZADO</span></div>{records.length===0?<div className="empty-chart"><div><FileClock size={23}/></div><b>Nenhum lançamento registrado</b><p>As atualizações realizadas aparecerão aqui.</p><button className="primary" onClick={()=>go("atualizacao")}>Criar primeira atualização</button></div>:<div className="table-wrap"><table><thead><tr><th>Data</th><th>Meta</th><th>Resultado</th><th>Atingimento</th><th>Pontos</th><th>Observações</th></tr></thead><tbody>{[...records].reverse().map(r=><tr key={r.id}><td>{dateFmt(r.data)}</td><td>{r.metaTitulo}</td><td><span className="result-pill">{r.faixa}</span></td><td>{r.percentual===null?"—":fmt(r.percentual)+"%"}</td><td><b>{fmt(r.score)}</b></td><td>{r.observacao||"—"}</td></tr>)}</tbody></table></div>}</section>}
+  function inspectPaste() {
+    const parsed = parsePasted(paste);
+    if (!parsed.headers.length || !parsed.rows.length) {
+      setPreview(null); setImportMessage("Cole a linha de cabeçalho e pelo menos um registro copiado do Excel."); return;
+    }
+    setPreview(parsed); setImportMessage(`Prévia validada: ${parsed.rows.length.toLocaleString("pt-BR")} registros e ${parsed.headers.length} colunas. Nenhum dado foi gravado ainda.`);
+  }
+  async function importPasted() {
+    if (!canEdit || !preview || !db) return;
+    setSavingImport(true); setImportMessage("");
+    try {
+      const batchId = crypto.randomUUID();
+      for (let start = 0; start < preview.rows.length; start += 450) {
+        const batch = writeBatch(db);
+        preview.rows.slice(start, start + 450).forEach((row, offset) => {
+          const rowIndex = start + offset;
+          const id = rowKey(row, rowIndex);
+          batch.set(doc(db, "multas_importadas", id), {
+            ...row, _importBatch: batchId, _importedAt: new Date().toISOString(), _source: "NextFleet"
+          }, { merge: true });
+        });
+        await batch.commit();
+      }
+      const snap = await getDocs(collection(db, "multas_importadas"));
+      setRecords(snap.docs.map(s => ({ id: s.id, ...s.data() })));
+      setImportMessage(`Importação concluída: ${preview.rows.length.toLocaleString("pt-BR")} linhas processadas. Registros gravados no Firestore.`);
+      setPaste(""); setPreview(null);
+    } catch (error) {
+      console.error("Falha na importação:", error);
+      setImportMessage(`Falha ao importar (${error.code || "erro"}). Os lotes anteriores podem já ter sido gravados; confira a lista antes de repetir.`);
+    } finally { setSavingImport(false); }
+  }
 
-    {page==="relatorios"&&<section className="panel"><div className="panel-head"><div><h2>Relatórios e exportação</h2><p>Exporte os lançamentos realizados nesta sessão para Excel.</p></div><FileSpreadsheet/></div><div className="report-card"><div className="report-icon"><FileSpreadsheet/></div><div><b>Relatório de produtividade 2026</b><p>Planilha com data, meta, faixa de atingimento, pontuação e observações.</p><span>{records.length} lançamentos disponíveis</span></div><button className="primary" onClick={exportReport}><Download size={16}/> Exportar Excel</button></div><p className="muted">A exportação contém somente os registros disponíveis nesta sessão. A consolidação histórica será ativada após a conexão segura com o banco de dados.</p></section>}
-    <footer className="page-footer">FAROL DAS METAS · EQUIPE DANIEL <span>2026 · EIXO SP</span></footer>
-   </div>
-  </main>
-  {loginOpen&&<div className="modal-bg" onClick={()=>setLoginOpen(false)}><form className="modal login-modal" onSubmit={login} onClick={e=>e.stopPropagation()}><button type="button" className="modal-x" onClick={()=>setLoginOpen(false)}><X/></button><ShieldCheck size={28}/><h2>Acesso da equipe</h2><p>Entre com o e-mail autorizado para editar nomes, fotos e frases.</p><label className="field"><span>E-mail</span><input type="email" autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} required/></label><label className="field"><span>Senha</span><input type="password" autoComplete="current-password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} required/></label>{loginError&&<p className="error-text">{loginError}</p>}<button className="primary" type="submit" disabled={!authReady||!isFirebaseConfigured}>Entrar</button><small>O acesso é individual e controlado pelo Firebase.</small></form></div>}{help&&<div className="modal-bg" onClick={()=>setHelp(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-x" onClick={()=>setHelp(false)}><X/></button><CircleHelp size={28}/><h2>Orientações do Farol</h2><p>Registre os indicadores usando o mesmo critério e período da referência. Nas metas relativas, compare o valor atual com o período-base. Nas metas percentuais, informe o total e a quantidade concluída. Anexe evidências para comprovar os resultados. Nesta etapa, os dados são apenas prévias locais.</p><button className="primary" onClick={()=>setHelp(false)}>Entendi</button></div></div>}
- </div>;
+  function exportFines() {
+    const headers = records.length ? Object.keys(records[0]).filter(k => !k.startsWith("_") && k !== "id") : [];
+    const escape = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const csv = [headers.map(escape).join(";"), ...records.map(r => headers.map(h => escape(r[h])).join(";"))].join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a");
+    a.href = url; a.download = "Farol_Multas_NextFleet.csv"; a.click(); URL.revokeObjectURL(url);
+  }
+
+  const selectedRecords = useMemo(() => {
+    if (!selectedTraffic || selectedTraffic === "green") return records;
+    return [];
+  }, [selectedTraffic, records]);
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><img src={LOGO} alt="EIXO SP"/><span/><div><b>FAROL DAS METAS</b><small>EQUIPE DANIEL · 2026</small></div></div>
+      <div className="team-tag"><i/> EQUIPE DANIEL <small>ACESSO POR LINK</small></div>
+      <p className="nav-caption">PAINEL EXECUTIVO</p>
+      <nav>{menu.map(item => { const Icon = item.icon; return <button key={item.id} className={page === item.id ? "nav-item active" : "nav-item"} onClick={() => setPage(item.id)}><Icon size={18}/>{item.label}<ChevronRight size={15}/></button>; })}</nav>
+      <div className="sidebar-bottom"><div className="side-note"><ShieldCheck/><b>Dados centralizados</b><p>Atualizações salvas no Firestore para consulta da equipe.</p></div><div className="side-user"><div>GF</div><span><b>Gestão de Frotas</b><small>Farol 2026</small></span></div></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div><span>FAROL DAS METAS</span><b>/ {menu.find(x => x.id === page)?.label}</b></div><div className="top-actions"><span className="today">{today}</span>{canEdit ? <button onClick={() => signOut(auth)}><LogOut size={15}/> Sair</button> : <button onClick={() => setLoginOpen(true)}><LogIn size={15}/> Entrar</button>}<div className="avatar">GF</div></div></header>
+      <div className="content-area">
+        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : "Gestão da equipe"}</h1><p>{page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
+        {loadError && <div className="alert warning">{loadError}</div>}
+        {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
+
+        {page === "dashboard" && <>
+          <section className="summary-grid">
+            <article className="summary-card primary-card"><span>REGISTROS DE MULTAS IMPORTADOS</span><strong>{fmt(records.length)}</strong><small>Base importada do NextFleet</small></article>
+            <article className="summary-card"><span>CONTROLADAS NESTA META</span><strong>{fmt(greenCount)}</strong><small>Todo registro importado conta como controlado</small></article>
+            <article className="summary-card"><span>OBJETIVOS CADASTRADOS</span><strong>{String(objectives.length).padStart(2, "0")}</strong><small>Peso cadastrado: {fmt(objectives.reduce((n, x) => n + Number(x.peso || 0), 0))} pontos</small></article>
+          </section>
+          <section className="panel traffic-panel">
+            <div className="section-title"><div><h2>Farol de controle de multas</h2><p>Indicador baseado exclusivamente nos registros importados do NextFleet.</p></div><span className="definition-tag">REGRA DEFINIDA</span></div>
+            <div className="traffic-grid">
+              <button className="traffic-card green-card" onClick={() => setSelectedTraffic("green")}><span className="light green-light"/><span><b>Verde · Controladas</b><small>Todos os registros importados</small></span><strong>{fmt(greenCount)}</strong><ChevronRight/></button>
+              <button className="traffic-card yellow-card" onClick={() => setSelectedTraffic("yellow")}><span className="light yellow-light"/><span><b>Amarelo · A definir</b><small>Critério ainda não estabelecido</small></span><strong>—</strong><ChevronRight/></button>
+              <button className="traffic-card red-card" onClick={() => setSelectedTraffic("red")}><span className="light red-light"/><span><b>Vermelho · A definir</b><small>Critério ainda não estabelecido</small></span><strong>—</strong><ChevronRight/></button>
+            </div>
+            <p className="rule-note"><ShieldCheck size={16}/> Para esta meta, importar a multa do NextFleet é suficiente para contabilizá-la como controlada. Isso não significa que o processo esteja encerrado ou que a multa esteja quitada.</p>
+          </section>
+          <section className="panel paste-panel">
+            <div className="section-title"><div><h2>Atualizar dados do NextFleet</h2><p>Copie no Excel a tabela com cabeçalho, selecione as células e cole aqui.</p></div><span className="cloud-mark"><Database size={19}/> FIRESTORE</span></div>
+            <textarea className="paste-box" value={paste} onChange={e => { setPaste(e.target.value); setPreview(null); setImportMessage(""); }} placeholder="Cole aqui os dados copiados do Excel (cabeçalho + linhas)…" disabled={!canEdit}/>
+            <div className="paste-actions"><small>{paste ? paste.split(/\r?\n/).filter(Boolean).length + " linhas coladas" : "As colunas originais serão preservadas."}</small><div><button className="outline-btn" onClick={inspectPaste} disabled={!paste.trim() || !canEdit}>Validar prévia</button><button className="solid-btn" onClick={importPasted} disabled={!preview || !canEdit || savingImport}><Save size={16}/>{savingImport ? "Gravando…" : "Importar para o Firestore"}</button></div></div>
+            {preview && <div className="preview-box"><div className="preview-head"><b>Prévia da importação</b><span>{fmt(preview.rows.length)} registros · {preview.headers.length} colunas</span></div><div className="table-scroll"><table><thead><tr>{preview.headers.slice(0, 7).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{preview.rows.slice(0, 5).map((row, i) => <tr key={i}>{preview.headers.slice(0, 7).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div><small>Mostrando até 7 colunas e 5 linhas. A importação preserva todas as colunas e linhas não vazias.</small></div>}
+            {importMessage && <p className="feedback">{importMessage}</p>}
+            {!canEdit && <p className="permission-note">Entre com uma conta autorizada para colar, importar ou alterar informações.</p>}
+          </section>
+          <section className="panel objective-overview"><div className="section-title"><div><h2>Objetivos do ciclo</h2><p>Pesos e descrições cadastrados para acompanhamento.</p></div><button className="text-btn" onClick={() => setPage("objetivo")}>Ver objetivos <ChevronRight size={15}/></button></div><div className="objective-list">{objectives.map(item => <div key={item.id} className="objective-line"><div className="objective-number">{item.numero}</div><div><b>{item.titulo}</b><small>{item.descricao}</small></div><strong>{fmt(item.peso)} pts</strong></div>)}</div></section>
+        </>}
+
+        {page === "objetivo" && <section className="panel objective-panel"><div className="section-title"><div><h2>Objetivos cadastrados</h2><p>Os campos refletem o que a gestão definiu. Só altere com a definição oficial em mãos.</p></div>{canEdit && <button className="solid-btn" onClick={() => openObjective()}><Plus size={16}/> Novo objetivo</button>}</div><div className="objective-cards">{objectives.map(item => <article className="objective-card" key={item.id}><div className="objective-card-top"><span>OBJETIVO {item.numero}</span><b>{fmt(item.peso)} pontos</b></div><h3>{item.titulo}</h3><p>{item.descricao}</p><dl><div><dt>Indicador / evidência</dt><dd>{item.indicador || item.evidencia || "Não detalhado no cadastro original."}</dd></div><div><dt>Meta definida</dt><dd>{item.meta || "Não detalhada no cadastro original."}</dd></div><div><dt>Critério de avaliação</dt><dd>{item.criterio || "Aguardando definição oficial da gestão."}</dd></div></dl>{canEdit && <div className="card-actions"><button onClick={() => openObjective(item)}>Editar</button><button className="delete-btn" onClick={() => deleteObjective(item.id)}><Trash2 size={14}/> Excluir</button></div>}</article>)}</div>{canEdit && <button className="solid-btn save-objectives" onClick={saveObjectives}><Save size={15}/> Salvar alterações</button>}</section>}
+
+        {page === "equipe" && <section className="panel team-panel"><div className="section-title"><div><h2>Equipe Daniel</h2><p>Gerencie integrantes, funções, fotos e frases. Salve para publicar as alterações.</p></div>{canEdit ? <div className="inline-actions"><button className="outline-btn" onClick={addMember}><Plus size={15}/> Adicionar integrante</button><button className="solid-btn" onClick={saveTeam} disabled={savingTeam}><Save size={15}/>{savingTeam ? "Salvando…" : "Salvar equipe"}</button></div> : <button className="outline-btn" onClick={() => setLoginOpen(true)}>Entrar para editar</button>}</div><div className="team-grid">{team.map(person => <article className="member-card" key={person.id}><label className="photo-frame">{photos[person.id] ? <img src={photos[person.id]} alt={person.name}/> : <div><CloudUpload/><b>Foto 3 × 4</b></div>}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit} onChange={e => { const file = e.target.files?.[0]; if (file) { if (file.size > 5 * 1024 * 1024) { setTeamMessage("A foto deve ter no máximo 5 MB."); return; } setPhotoFiles(old => ({ ...old, [person.id]: file })); setPhotos(old => ({ ...old, [person.id]: URL.createObjectURL(file) })); } }}/></label>{canEdit ? <><Field label="Nome" value={person.name} onChange={v => updateMember(person.id, "name", v)}/><Field label="Função" value={person.role} onChange={v => updateMember(person.id, "role", v)}/><label className="field"><span>Frase individual</span><textarea value={phrases[person.id] || ""} maxLength={120} onChange={e => setPhrases(old => ({ ...old, [person.id]: e.target.value }))}/></label><button className="delete-btn remove-member" onClick={() => removeMember(person.id)}><Trash2 size={14}/> Excluir integrante</button></> : <><h3>{person.name}</h3><span className="member-role">{person.role}</span><p className="member-phrase">{phrases[person.id] || ""}</p></>}</article>)}</div>{teamMessage && <p className="feedback">{teamMessage}</p>}<p className="permission-note">{canEdit ? "Conectado como " + user.email : "Visualização pública. Apenas Daniel, Valter e Rafael podem editar."}</p></section>}
+        <footer className="page-footer">FAROL DAS METAS · EQUIPE DANIEL <span>2026 · EIXO SP</span></footer>
+      </div>
+    </main>
+
+    {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados do NextFleet. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}
+
+    {objectiveForm && <div className="modal-backdrop" onClick={() => setObjectiveForm(null)}><form className="detail-modal edit-modal" onSubmit={commitObjective} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setObjectiveForm(null)}><X/></button><h2>{objectives.some(x => x.id === objectiveForm.id) ? "Editar objetivo" : "Novo objetivo"}</h2><p>Preencha somente com as informações oficiais fornecidas pela gestão.</p><Field label="Título" value={objectiveForm.titulo} onChange={v => setObjectiveForm(o => ({ ...o, titulo: v }))}/><Field label="Descrição oficial" value={objectiveForm.descricao} onChange={v => setObjectiveForm(o => ({ ...o, descricao: v }))}/><Field label="Indicador / evidência" value={objectiveForm.indicador || objectiveForm.evidencia} onChange={v => setObjectiveForm(o => ({ ...o, indicador: v }))}/><Field label="Meta definida" value={objectiveForm.meta} onChange={v => setObjectiveForm(o => ({ ...o, meta: v }))}/><Field label="Peso em pontos" type="number" value={objectiveForm.peso} onChange={v => setObjectiveForm(o => ({ ...o, peso: Number(v) }))}/><label className="field"><span>Critério oficial de avaliação</span><textarea value={objectiveForm.criterio || ""} onChange={e => setObjectiveForm(o => ({ ...o, criterio: e.target.value }))}/></label><button className="solid-btn" type="submit"><Save size={15}/> Salvar objetivo</button></form></div>}
+
+    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="detail-modal login-modal" onSubmit={login} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><ShieldCheck size={28}/><h2>Acesso da equipe</h2><p>Entre com uma das contas autorizadas para editar o painel.</p><Field label="E-mail" type="email" value={email} onChange={setEmail}/><Field label="Senha" type="password" value={password} onChange={setPassword}/>{loginError && <p className="error-text">{loginError}</p>}<button className="solid-btn" type="submit" disabled={!authReady || !isFirebaseConfigured}>Entrar</button><small>O acesso é individual e controlado pelo Firebase Authentication.</small></form></div>}
+  </div>;
 }

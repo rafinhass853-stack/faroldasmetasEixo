@@ -5,7 +5,12 @@ service cloud.firestore {
    return request.auth != null
     && request.auth.token.email in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com'];
   }
-  match /publicConfig/team {
+  match /publicConfig/{configId} {
+   allow read: if true;
+   allow create, update: if isEditor();
+   allow delete: if false;
+  }
+  match /multas_importadas/{recordId} {
    allow read: if true;
    allow create, update: if isEditor();
    allow delete: if false;
