@@ -55,4 +55,4 @@ jobs:
 
       - name: Deploy to Firebase Hosting
         run: |
-          npx --yes firebase-tools@latest deploy --only hosting --project faroldasmetaseixo --non-interactive
+          npx --yes firebase-tools@latest deploy --only hosting,firestore:rules,storage --project faroldasmetaseixo --non-interactive
