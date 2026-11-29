@@ -1,7 +1,17 @@
 rules_version = '2';
 service firebase.storage {
  match /b/{bucket}/o {
-  // Bloqueio inicial: substituir após implementar Authentication e validar permissões.
+  function isEditor() {
+   return request.auth != null
+    && request.auth.token.email in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com'];
+  }
+  match /team-photos/{personId}/{fileName} {
+   allow read: if true;
+   allow create, update: if isEditor()
+     && request.resource.size < 5 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+   allow delete: if isEditor();
+  }
   match /{allPaths=**} { allow read, write: if false; }
  }
 }
