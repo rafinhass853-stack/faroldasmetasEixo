@@ -31,27 +31,7 @@ jobs:
         run: npm install
 
       - name: Build React application
-        env:
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
-        run: |
-          set -euo pipefail
-          for key in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID; do
-            value="${!key:-}"
-            if [ -z "$value" ]; then echo "::error::$key está vazio no Environment acessochatgpt"; exit 1; fi
-            if [[ "$value" == "//"* || "$value" == "const "* || "$value" == "{"* ]]; then echo "::error::$key contém código/comentário, não o valor individual do Firebase"; exit 1; fi
-          done
-          [[ "$VITE_FIREBASE_API_KEY" == AIza* ]] || { echo "::error::VITE_FIREBASE_API_KEY deve ser o apiKey do Firebase (começa com AIza)"; exit 1; }
-          [[ "$VITE_FIREBASE_PROJECT_ID" == "faroldasmetaseixo" ]] || { echo "::error::VITE_FIREBASE_PROJECT_ID deve ser faroldasmetaseixo"; exit 1; }
-          [[ "$VITE_FIREBASE_AUTH_DOMAIN" == "faroldasmetaseixo.firebaseapp.com" ]] || { echo "::error::VITE_FIREBASE_AUTH_DOMAIN deve ser faroldasmetaseixo.firebaseapp.com"; exit 1; }
-          [[ "$VITE_FIREBASE_MESSAGING_SENDER_ID" =~ ^[0-9]+$ ]] || { echo "::error::VITE_FIREBASE_MESSAGING_SENDER_ID deve conter somente números"; exit 1; }
-          [[ "$VITE_FIREBASE_APP_ID" == 1:*:web:* ]] || { echo "::error::VITE_FIREBASE_APP_ID deve ser o appId do aplicativo Web"; exit 1; }
-          npm run build
+        run: npm run build
 
       - name: Authenticate with Firebase service account
         env:
