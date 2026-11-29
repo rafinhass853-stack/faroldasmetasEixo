@@ -1,0 +1,7 @@
+export const metas = [
+ { id:"multas", numero:"01", titulo:"Controle de multas", peso:25, descricao:"Garantir que 100% dos processos de multas estejam em andamento e controlados pelo NextFleet.", evidencia:"Quantidade de multas e registros no NextFleet.", unidade:"percentual" },
+ { id:"telemetria", numero:"02", titulo:"Telemetria e controle de velocidade", peso:15, descricao:"Melhorar em 5% os indicadores de alarmes de velocidade dos veículos leves e pesados.", evidencia:"BI de telemetria.", unidade:"reducao_relativa" },
+ { id:"documentacao", numero:"03", titulo:"Gestão de documentação da frota", peso:20, descricao:"Manter 95% dos documentos obrigatórios válidos e atualizados.", evidencia:"Documentos em atraso e autuações.", unidade:"percentual" },
+ { id:"combustiveis", numero:"04", titulo:"Gestão de combustíveis", peso:15, descricao:"Melhorar em 5% o direcionamento de veículos para postos com melhor valor de combustível.", evidencia:"BI e gestão de preços Ticket Log.", unidade:"reducao_relativa" },
+ { id:"notas-fiscais", numero:"05", titulo:"Gestão de lançamento de NF", peso:25, descricao:"Garantir que 100% das NFs e rateios sejam processados e lançados.", evidencia:"Indicador de lançamento, multas e protestos.", unidade:"percentual" }
+];
