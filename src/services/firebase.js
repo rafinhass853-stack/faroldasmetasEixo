@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 import { getAnalytics, isSupported } from "firebase/analytics";
 const firebaseConfig = {
@@ -14,6 +15,7 @@ const firebaseConfig = {
 const configured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
 export const firebaseApp = configured ? (getApps().length ? getApps()[0] : initializeApp(firebaseConfig)) : null;
 export const db = firebaseApp ? getFirestore(firebaseApp) : null;
+export const auth = firebaseApp ? getAuth(firebaseApp) : null;
 export const storage = firebaseApp ? getStorage(firebaseApp) : null;
 export let analytics = null;
 if (firebaseApp && typeof window !== "undefined") {
