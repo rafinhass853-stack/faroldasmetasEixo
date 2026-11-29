@@ -44,6 +44,11 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
-      - name: Deploy to Firebase Hosting
+      - name: Deploy Hosting and Firestore rules
         run: |
-          npx --yes firebase-tools@latest deploy --only hosting,firestore:rules,storage --project faroldasmetaseixo --non-interactive
+          npx --yes firebase-tools@latest deploy --only hosting,firestore:rules --project faroldasmetaseixo --non-interactive
+
+      - name: Deploy Storage rules
+        continue-on-error: true
+        run: |
+          npx --yes firebase-tools@latest deploy --only storage --project faroldasmetaseixo --non-interactive
