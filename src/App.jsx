@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ArrowDownToLine, Check, ChevronRight, CircleHelp, ClipboardList, CloudUpload, Database, FileSpreadsheet, LayoutDashboard, LogIn, LogOut, Plus, Save, ShieldCheck, Target, Trash2, Users, X } from "lucide-react";
+import { Activity, ArrowDownToLine, Check, ChevronRight, CircleHelp, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
 import { metas as baseMetas } from "./data/metas";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
@@ -78,6 +78,12 @@ export default function App() {
   const [objectives, setObjectives] = useState(baseMetas);
   const [objectiveForm, setObjectiveForm] = useState(null);
   const [records, setRecords] = useState([]);
+  const [vehicleDocs, setVehicleDocs] = useState([]);
+  const [docPlate, setDocPlate] = useState("");
+  const [docFile, setDocFile] = useState(null);
+  const [docSearch, setDocSearch] = useState("");
+  const [savingCrvl, setSavingCrvl] = useState(false);
+  const [crvlMessage, setCrvlMessage] = useState("");
   const [paste, setPaste] = useState("");
   const [preview, setPreview] = useState(null);
   const [importMessage, setImportMessage] = useState("");
@@ -86,6 +92,7 @@ export default function App() {
   const [loadingData, setLoadingData] = useState(true);
   const [loadError, setLoadError] = useState("");
   const fileInput = useRef(null);
+  const crlvFileInput = useRef(null);
   const canEdit = Boolean(user?.email && EDITORS.includes(user.email.toLowerCase()));
   const today = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date());
 
@@ -99,10 +106,11 @@ export default function App() {
     let alive = true;
     (async () => {
       try {
-        const [teamSnap, objectiveSnap, finesSnap] = await Promise.all([
+        const [teamSnap, objectiveSnap, finesSnap, vehicleDocsSnap] = await Promise.all([
           getDoc(doc(db, "publicConfig", "team")),
           getDoc(doc(db, "publicConfig", "objectives")),
-          getDocs(collection(db, "multas_importadas"))
+          getDocs(collection(db, "multas_importadas")),
+          getDocs(collection(db, "documentacao_veiculos"))
         ]);
         if (!alive) return;
         if (teamSnap.exists()) {
@@ -113,6 +121,7 @@ export default function App() {
         }
         if (objectiveSnap.exists() && Array.isArray(objectiveSnap.data().items)) setObjectives(objectiveSnap.data().items);
         setRecords(finesSnap.docs.map(s => ({ id: s.id, ...s.data() })));
+        setVehicleDocs(vehicleDocsSnap.docs.map(s => ({ id: s.id, ...s.data() })));
       } catch (error) {
         console.error("Erro ao carregar Farol:", error);
         if (alive) setLoadError("Não foi possível carregar os dados do Firestore. Verifique as regras e a conexão.");
@@ -243,6 +252,68 @@ export default function App() {
     } finally { setSavingImport(false); }
   }
 
+  async function saveCrvl() {
+    const placa = docPlate.trim().toUpperCase().replace(/\\s+/g, "");
+    if (!canEdit || !db || !storage) {
+      setCrvlMessage("Entre com uma conta autorizada para anexar documentos.");
+      return;
+    }
+    if (!placa) {
+      setCrvlMessage("Informe a placa do veículo.");
+      return;
+    }
+    if (!docFile) {
+      setCrvlMessage("Selecione o arquivo do CRLV.");
+      return;
+    }
+    const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(docFile.type)) {
+      setCrvlMessage("Formato não permitido. Anexe PDF, JPG, PNG ou WEBP.");
+      return;
+    }
+    if (docFile.size > 15 * 1024 * 1024) {
+      setCrvlMessage("O arquivo deve ter no máximo 15 MB.");
+      return;
+    }
+
+    const plateId = placa.replace(/[^A-Z0-9]/g, "");
+    setSavingCrvl(true);
+    setCrvlMessage("");
+    try {
+      const fileRef = ref(storage, `crlv/${plateId}/documento`);
+      await uploadBytes(fileRef, docFile, {
+        contentType: docFile.type,
+        cacheControl: "private,max-age=3600"
+      });
+      const downloadURL = await getDownloadURL(fileRef);
+      const savedRecord = {
+        placa,
+        crlv: {
+          fileName: docFile.name,
+          storagePath: fileRef.fullPath,
+          downloadURL,
+          contentType: docFile.type,
+          size: docFile.size,
+          updatedAt: new Date().toISOString(),
+          updatedBy: user.email
+        },
+        updatedAt: new Date().toISOString(),
+        updatedBy: user.email
+      };
+      await setDoc(doc(db, "documentacao_veiculos", plateId), savedRecord, { merge: true });
+      setVehicleDocs(old => [ { id: plateId, ...savedRecord }, ...old.filter(item => item.id !== plateId) ]);
+      setDocPlate("");
+      setDocFile(null);
+      if (crlvFileInput.current) crlvFileInput.current.value = "";
+      setCrvlMessage(`CRLV da placa ${placa} salvo com sucesso. Para atualizar, basta anexar o novo arquivo usando a mesma placa.`);
+    } catch (error) {
+      console.error("Falha ao salvar CRLV:", error);
+      setCrvlMessage(`Não foi possível salvar o CRLV (${error.code || "erro"}). Confira a conexão e as regras do Firebase.`);
+    } finally {
+      setSavingCrvl(false);
+    }
+  }
+
   function exportFines() {
     const headers = records.length ? Object.keys(records[0]).filter(k => !k.startsWith("_") && k !== "id") : [];
     const escape = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
@@ -256,6 +327,10 @@ export default function App() {
     if (!selectedTraffic || selectedTraffic === "green") return records;
     return [];
   }, [selectedTraffic, records]);
+  const filteredVehicleDocs = useMemo(() => {
+    const term = normalize(docSearch);
+    return vehicleDocs.filter(item => normalize(item.placa).includes(term));
+  }, [vehicleDocs, docSearch]);
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -295,6 +370,46 @@ export default function App() {
             {importMessage && <p className="feedback">{importMessage}</p>}
             {!canEdit && <p className="permission-note">Entre com uma conta autorizada para colar, importar ou alterar informações.</p>}
           </section>
+
+          <section className="panel document-panel">
+            <div className="section-title">
+              <div><h2>Gestão de documentação da frota</h2><p>Controle o CRLV por placa, com arquivo armazenado no Firebase.</p></div>
+              <span className="definition-tag">{fmt(vehicleDocs.length)} CRLVs anexados</span>
+            </div>
+            <div className="document-upload-grid">
+              <Field label="Placa do veículo" value={docPlate} onChange={setDocPlate} placeholder="ABC1D23" />
+              <label className="field document-file-field">
+                <span>Arquivo CRLV · PDF ou imagem · até 15 MB</span>
+                <input ref={crlvFileInput} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={!canEdit || savingCrvl} onChange={e => { setDocFile(e.target.files?.[0] || null); setCrvlMessage(""); }} />
+              </label>
+              <button className="solid-btn document-save-btn" onClick={saveCrvl} disabled={!canEdit || savingCrvl}>
+                <Upload size={15}/>{savingCrvl ? "Enviando…" : "Anexar / atualizar CRLV"}
+              </button>
+            </div>
+            {docFile && <p className="selected-file"><FileText size={14}/>{docFile.name} · {(docFile.size / (1024 * 1024)).toFixed(2)} MB</p>}
+            {crvlMessage && <p className="feedback">{crvlMessage}</p>}
+            {!canEdit && <p className="permission-note">Entre com uma conta autorizada para anexar ou substituir CRLVs.</p>}
+            <div className="document-list-head">
+              <b>Documentos por placa</b>
+              <label className="document-search"><Search size={15}/><input value={docSearch} onChange={e => setDocSearch(e.target.value)} placeholder="Buscar placa…" /></label>
+            </div>
+            {filteredVehicleDocs.length ? <div className="table-scroll document-table">
+              <table><thead><tr><th>Placa</th><th>Documento</th><th>Última atualização</th><th>Arquivo</th><th>Ações</th></tr></thead>
+                <tbody>{filteredVehicleDocs.map(item => <tr key={item.id}>
+                  <td><b>{item.placa}</b></td>
+                  <td><span className="document-status">CRLV anexado</span></td>
+                  <td>{item.crlv?.updatedAt ? new Date(item.crlv.updatedAt).toLocaleDateString("pt-BR") : "—"}</td>
+                  <td>{item.crlv?.fileName || "CRLV"}</td>
+                  <td><div className="document-row-actions">
+                    {item.crlv?.downloadURL && <><a href={item.crlv.downloadURL} target="_blank" rel="noreferrer"><Eye size={13}/> Visualizar</a><a href={item.crlv.downloadURL} target="_blank" rel="noreferrer" download><Download size={13}/> Baixar</a></>}
+                    {canEdit && <button onClick={() => { setDocPlate(item.placa); setCrvlMessage("Selecione o novo arquivo e clique em Anexar / atualizar CRLV."); crlvFileInput.current?.click(); }}><Upload size={13}/> Substituir</button>}
+                  </div></td>
+                </tr>)}</tbody>
+              </table>
+            </div> : <div className="document-empty"><FileText size={22}/><b>{docSearch ? "Nenhuma placa encontrada" : "Nenhum CRLV anexado ainda"}</b><span>{docSearch ? "Confira a placa digitada." : "Informe a placa e selecione o primeiro arquivo para iniciar o controle."}</span></div>}
+            <small className="document-footnote">O arquivo é vinculado à placa. Ao anexar outro CRLV para a mesma placa, o arquivo anterior é substituído.</small>
+          </section>
+
           <section className="panel objective-overview"><div className="section-title"><div><h2>Objetivos do ciclo</h2><p>Pesos e descrições cadastrados para acompanhamento.</p></div><button className="text-btn" onClick={() => setPage("objetivo")}>Ver objetivos <ChevronRight size={15}/></button></div><div className="objective-list">{objectives.map(item => <div key={item.id} className="objective-line"><div className="objective-number">{item.numero}</div><div><b>{item.titulo}</b><small>{item.descricao}</small></div><strong>{fmt(item.peso)} pts</strong></div>)}</div></section>
         </>}
 
