@@ -12,6 +12,13 @@ service firebase.storage {
      && request.resource.contentType.matches('image/(jpeg|png|webp)');
    allow delete: if isEditor();
   }
+  match /crlv/{plateId}/{fileName} {
+   allow read: if true;
+   allow create, update: if isEditor()
+    && request.resource.size < 15 * 1024 * 1024
+    && request.resource.contentType.matches("(application/pdf|image/(jpeg|png|webp))");
+   allow delete: if isEditor();
+  }
   match /{allPaths=**} { allow read, write: if false; }
  }
 }
