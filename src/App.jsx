@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as XLSX from "xlsx";
 import { Activity, ArrowDownToLine, Check, ChevronRight, CircleHelp, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
 import { metas as baseMetas } from "./data/metas";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
@@ -84,6 +85,8 @@ export default function App() {
   const [docSearch, setDocSearch] = useState("");
   const [savingCrvl, setSavingCrvl] = useState(false);
   const [crvlMessage, setCrvlMessage] = useState("");
+  const [vehicleImporting, setVehicleImporting] = useState(false);
+  const [vehicleImportMessage, setVehicleImportMessage] = useState("");
   const [paste, setPaste] = useState("");
   const [preview, setPreview] = useState(null);
   const [importMessage, setImportMessage] = useState("");
@@ -93,6 +96,7 @@ export default function App() {
   const [loadError, setLoadError] = useState("");
   const fileInput = useRef(null);
   const crlvFileInput = useRef(null);
+  const vehicleBaseInput = useRef(null);
   const canEdit = Boolean(user?.email && EDITORS.includes(user.email.toLowerCase()));
   const today = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date());
 
@@ -252,6 +256,107 @@ export default function App() {
     } finally { setSavingImport(false); }
   }
 
+  async function importVehicleBase(file) {
+    if (!canEdit || !db || !file) return;
+    setVehicleImporting(true);
+    setVehicleImportMessage("Lendo planilha e preparando os veículos…");
+    try {
+      const extension = file.name.toLowerCase().split(".").pop();
+      let rows = [];
+      if (["xlsx", "xls"].includes(extension)) {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "", raw: false });
+      } else {
+        rows = parsePasted(await file.text()).rows;
+      }
+      if (!rows.length || !Object.keys(rows[0]).some(key => normalize(key) === "placa")) {
+        throw new Error("Não encontrei a coluna Placa na primeira aba/linha da planilha.");
+      }
+
+      const metadataFields = {
+        "Nº Frota": "numeroFrota", "Status": "status", "Modelo": "modelo",
+        "Versão": "versao", "Modelo Completo": "modeloCompleto", "Cor": "cor",
+        "Marca": "marca", "Propriedade": "propriedade", "Status Veículo": "statusVeiculo",
+        "Tipo Veículo": "tipoVeiculo", "Tipo Frota": "tipoFrota", "Aplicação": "aplicacao",
+        "Categoria": "categoria", "Região": "regiao", "Sub Região": "subRegiao",
+        "Unidade": "unidade", "Base Gestão": "baseGestao", "Base Operacional": "baseOperacional",
+        "UF Emplacamento": "ufEmplacamento"
+      };
+      const documentFields = {
+        "Licenciamento Ano Exercício (IPVA)": "ipvaAnoExercicio",
+        "Licenciamento Isento (IPVA)": "ipvaIsento",
+        "Licenciamento Status Pagamento (IPVA)": "ipvaStatusPagamento",
+        "Licencimento Data Vencto (IPVA)": "ipvaDataVencimento",
+        "Licencimento Data Pagto (IPVA)": "ipvaDataPagamento",
+        "Licenciamento Valor (IPVA)": "ipvaValor",
+        "Licenciamento Valor": "licenciamentoValor",
+        "Documento Data Limite (CRLV)": "crlvDataLimite",
+        "Documento Ano (CRLV)": "crlvAno",
+        "Documento Ano Arquivo (CRLV)": "crlvAnoArquivo",
+        "Seguro Ano": "seguroAno",
+        "Seguro Corporativo": "seguroCorporativo",
+        "Seguro Inicio Vigência": "seguroInicioVigencia",
+        "Seguro Fim Vigência": "seguroFimVigencia",
+        "Seguro Parcelamento": "seguroParcelamento",
+        "Seguro Parcela Vencida": "seguroParcelaVencida",
+        "Isento Rodízio Placa": "isentoRodizio",
+        "Isento Rodízio Placa Data Vencimento": "rodizioDataVencimento",
+        "GNV": "gnv",
+        "GNV Validade": "gnvValidade",
+        "Tacografo": "tacografo",
+        "Tacografo Tipo": "tacografoTipo",
+        "Tacografo Número Certificado": "tacografoNumeroCertificado",
+        "Tacografo Data Validade": "tacografoDataValidade",
+        "Fumaça Preta Data Inspeção": "fumacaPretaDataInspecao",
+        "Fumaça Preta Data Limite": "fumacaPretaDataLimite",
+        "Nível Blindagem": "blindagemNivel",
+        "Blindagem Data Instalação": "blindagemDataInstalacao",
+        "Blindagem Garantia em Meses": "blindagemGarantiaMeses",
+        "Blindagem Data Final Garantia": "blindagemDataFinalGarantia"
+      };
+      const pickFields = (row, mapping) => Object.fromEntries(
+        Object.entries(mapping).map(([source, target]) => [target, String(row[source] ?? "").trim()]).filter(([, value]) => value !== "")
+      );
+      const imported = [];
+      const seen = new Set();
+      for (const row of rows) {
+        const plateEntry = Object.entries(row).find(([key]) => normalize(key) === "placa");
+        const placa = String(plateEntry?.[1] ?? "").trim().toUpperCase().replace(/\\s+/g, "");
+        if (!placa || seen.has(placa)) continue;
+        seen.add(placa);
+        imported.push({
+          id: placa.replace(/[^A-Z0-9]/g, ""),
+          placa,
+          veiculo: pickFields(row, metadataFields),
+          dadosDocumentais: pickFields(row, documentFields),
+          baseImportada: true,
+          origemBase: "NextFleet",
+          baseAtualizadaEm: new Date().toISOString()
+        });
+      }
+      if (!imported.length) throw new Error("Nenhuma placa válida foi encontrada.");
+      for (let start = 0; start < imported.length; start += 400) {
+        const batch = writeBatch(db);
+        imported.slice(start, start + 400).forEach(item => {
+          const { id, ...data } = item;
+          batch.set(doc(db, "documentacao_veiculos", id), data, { merge: true });
+        });
+        await batch.commit();
+        setVehicleImportMessage(`Gravando veículos no Firestore… ${Math.min(start + 400, imported.length)} de ${imported.length}`);
+      }
+      const snapshot = await getDocs(collection(db, "documentacao_veiculos"));
+      setVehicleDocs(snapshot.docs.map(s => ({ id: s.id, ...s.data() })));
+      setVehicleImportMessage(`Importação concluída: ${imported.length} veículos cadastrados/atualizados. CRLVs já anexados foram preservados.`);
+    } catch (error) {
+      console.error("Falha ao importar base de veículos:", error);
+      setVehicleImportMessage(error.message || "Não foi possível importar a base de veículos.");
+    } finally {
+      setVehicleImporting(false);
+      if (vehicleBaseInput.current) vehicleBaseInput.current.value = "";
+    }
+  }
+
   async function saveCrvl() {
     const placa = docPlate.trim().toUpperCase().replace(/\s+/g, "");
     if (!canEdit || !db || !storage) {
@@ -359,6 +464,7 @@ export default function App() {
     if (!selectedTraffic || selectedTraffic === "green") return records;
     return [];
   }, [selectedTraffic, records]);
+  const attachedCrvlCount = vehicleDocs.filter(item => item.crlv?.storagePath).length;
   const filteredVehicleDocs = useMemo(() => {
     const term = normalize(docSearch);
     return vehicleDocs.filter(item => normalize(item.placa).includes(term));
@@ -406,8 +512,14 @@ export default function App() {
           <section className="panel document-panel">
             <div className="section-title">
               <div><h2>Gestão de documentação da frota</h2><p>Controle o CRLV por placa, com arquivo armazenado no Firebase.</p></div>
-              <span className="definition-tag">{fmt(vehicleDocs.length)} CRLVs anexados</span>
+              <span className="definition-tag">{fmt(vehicleDocs.length)} veículos · {fmt(attachedCrvlCount)} CRLVs anexados</span>
             </div>
+            <div className="vehicle-base-import">
+              <div><b>Base de veículos</b><small>Importe a planilha NextFleet para cadastrar as placas e seus dados documentais.</small></div>
+              <input ref={vehicleBaseInput} type="file" accept=".xlsx,.xls,.csv,.txt" hidden disabled={!canEdit || vehicleImporting} onChange={e => { const file = e.target.files?.[0]; if (file) importVehicleBase(file); }} />
+              <button className="outline-btn" onClick={() => vehicleBaseInput.current?.click()} disabled={!canEdit || vehicleImporting}><FileSpreadsheet size={15}/>{vehicleImporting ? "Importando base…" : "Importar base NextFleet"}</button>
+            </div>
+            {vehicleImportMessage && <p className="feedback">{vehicleImportMessage}</p>}
             <div className="document-upload-grid">
               <Field label="Placa do veículo" value={docPlate} onChange={setDocPlate} placeholder="ABC1D23" />
               <label className="field document-file-field">
@@ -429,7 +541,7 @@ export default function App() {
               <table><thead><tr><th>Placa</th><th>Documento</th><th>Última atualização</th><th>Arquivo</th><th>Ações</th></tr></thead>
                 <tbody>{filteredVehicleDocs.map(item => <tr key={item.id}>
                   <td><b>{item.placa}</b></td>
-                  <td><span className="document-status">CRLV anexado</span></td>
+                  <td><span className={item.crlv?.storagePath ? "document-status" : "document-status document-status-pending"}>{item.crlv?.storagePath ? "CRLV anexado" : "CRLV pendente"}</span></td>
                   <td>{item.crlv?.updatedAt ? new Date(item.crlv.updatedAt).toLocaleDateString("pt-BR") : "—"}</td>
                   <td>{item.crlv?.fileName || "CRLV"}</td>
                   <td><div className="document-row-actions">
@@ -439,7 +551,7 @@ export default function App() {
                 </tr>)}</tbody>
               </table>
             </div> : <div className="document-empty"><FileText size={22}/><b>{docSearch ? "Nenhuma placa encontrada" : "Nenhum CRLV anexado ainda"}</b><span>{docSearch ? "Confira a placa digitada." : "Informe a placa e selecione o primeiro arquivo para iniciar o controle."}</span></div>}
-            <small className="document-footnote">O arquivo é vinculado à placa. Ao anexar outro CRLV para a mesma placa, o arquivo anterior é substituído.</small>
+            <small className="document-footnote">A base cadastra todos os veículos encontrados na planilha; a ausência de arquivo mantém o CRLV como pendente. O arquivo é vinculado à placa. Ao anexar outro CRLV para a mesma placa, o arquivo anterior é substituído.</small>
           </section>
 
           <section className="panel objective-overview"><div className="section-title"><div><h2>Objetivos do ciclo</h2><p>Pesos e descrições cadastrados para acompanhamento.</p></div><button className="text-btn" onClick={() => setPage("objetivo")}>Ver objetivos <ChevronRight size={15}/></button></div><div className="objective-list">{objectives.map(item => <div key={item.id} className="objective-line"><div className="objective-number">{item.numero}</div><div><b>{item.titulo}</b><small>{item.descricao}</small></div><strong>{fmt(item.peso)} pts</strong></div>)}</div></section>
