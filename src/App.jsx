@@ -253,7 +253,7 @@ export default function App() {
   }
 
   async function saveCrvl() {
-    const placa = docPlate.trim().toUpperCase().replace(/\\s+/g, "");
+    const placa = docPlate.trim().toUpperCase().replace(/\s+/g, "");
     if (!canEdit || !db || !storage) {
       setCrvlMessage("Entre com uma conta autorizada para anexar documentos.");
       return;
