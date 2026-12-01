@@ -4,7 +4,7 @@ import { metas as baseMetas } from "./data/metas";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { getBlob, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 
 const EDITORS = ["daniel@eixo.com", "rafael@eixo.com", "valter@eixo.com"];
 const LOGO = "https://eixosp.com.br/wp-content/themes/EixoSP/img/logo-top.png";
@@ -291,14 +291,11 @@ export default function App() {
         crlv: {
           fileName: docFile.name,
           storagePath: fileRef.fullPath,
-          downloadURL,
           contentType: docFile.type,
           size: docFile.size,
-          updatedAt: new Date().toISOString(),
-          updatedBy: user.email
+          updatedAt: new Date().toISOString()
         },
-        updatedAt: new Date().toISOString(),
-        updatedBy: user.email
+        updatedAt: new Date().toISOString()
       };
       await setDoc(doc(db, "documentacao_veiculos", plateId), savedRecord, { merge: true });
       setVehicleDocs(old => [ { id: plateId, ...savedRecord }, ...old.filter(item => item.id !== plateId) ]);
@@ -311,6 +308,41 @@ export default function App() {
       setCrvlMessage(`Não foi possível salvar o CRLV (${error.code || "erro"}). Confira a conexão e as regras do Firebase.`);
     } finally {
       setSavingCrvl(false);
+    }
+  }
+
+  async function openCrvl(item, download = false) {
+    if (!canEdit || !item.crlv?.storagePath) {
+      setCrvlMessage("A visualização do CRLV está disponível somente para usuários autorizados.");
+      return;
+    }
+    const viewer = download ? null : window.open("about:blank", "_blank");
+    try {
+      const blob = await getBlob(ref(storage, item.crlv.storagePath));
+      const objectUrl = URL.createObjectURL(blob);
+      if (download) {
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = item.crlv.fileName || `CRLV-${item.placa}`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } else if (viewer) {
+        viewer.location.href = objectUrl;
+      } else {
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    } catch (error) {
+      if (viewer) viewer.close();
+      console.error("Falha ao abrir CRLV:", error);
+      setCrvlMessage(`Não foi possível abrir o CRLV da placa ${item.placa} (${error.code || "erro"}).`);
     }
   }
 
@@ -401,7 +433,7 @@ export default function App() {
                   <td>{item.crlv?.updatedAt ? new Date(item.crlv.updatedAt).toLocaleDateString("pt-BR") : "—"}</td>
                   <td>{item.crlv?.fileName || "CRLV"}</td>
                   <td><div className="document-row-actions">
-                    {item.crlv?.downloadURL && <><a href={item.crlv.downloadURL} target="_blank" rel="noreferrer"><Eye size={13}/> Visualizar</a><a href={item.crlv.downloadURL} target="_blank" rel="noreferrer" download><Download size={13}/> Baixar</a></>}
+                    {canEdit && item.crlv?.storagePath && <><button onClick={() => openCrvl(item, false)}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl(item, true)}><Download size={13}/> Baixar</button></>}
                     {canEdit && <button onClick={() => { setDocPlate(item.placa); setCrvlMessage("Selecione o novo arquivo e clique em Anexar / atualizar CRLV."); crlvFileInput.current?.click(); }}><Upload size={13}/> Substituir</button>}
                   </div></td>
                 </tr>)}</tbody>
