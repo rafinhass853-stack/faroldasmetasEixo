@@ -322,7 +322,7 @@ export default function App() {
       const seen = new Set();
       for (const row of rows) {
         const plateEntry = Object.entries(row).find(([key]) => normalize(key) === "placa");
-        const placa = String(plateEntry?.[1] ?? "").trim().toUpperCase().replace(/\\s+/g, "");
+        const placa = String(plateEntry?.[1] ?? "").trim().toUpperCase().replace(/\s+/g, "");
         if (!placa || seen.has(placa)) continue;
         seen.add(placa);
         imported.push({
