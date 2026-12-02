@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Activity, ArrowDownToLine, Check, ChevronRight, CircleHelp, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
 import { metas as baseMetas } from "./data/metas";
+import DriversPanel from "./components/DriversPanel.jsx";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from "firebase/firestore";
@@ -137,6 +138,7 @@ export default function App() {
   const greenCount = records.length;
   const menu = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "condutores", label: "Condutores", icon: ClipboardList },
     { id: "objetivo", label: "Objetivo", icon: Target },
     { id: "equipe", label: "Equipe", icon: Users }
   ];
@@ -481,7 +483,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar"><div><span>FAROL DAS METAS</span><b>/ {menu.find(x => x.id === page)?.label}</b></div><div className="top-actions"><span className="today">{today}</span>{canEdit ? <button onClick={() => signOut(auth)}><LogOut size={15}/> Sair</button> : <button onClick={() => setLoginOpen(true)}><LogIn size={15}/> Entrar</button>}<div className="avatar">GF</div></div></header>
       <div className="content-area">
-        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : "Gestão da equipe"}</h1><p>{page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
+        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : "Gestão da equipe"}</h1><p>{page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : page === "condutores" ? "Auditoria operacional de condutores com regras e dados da planilha." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
@@ -556,6 +558,8 @@ export default function App() {
 
           <section className="panel objective-overview"><div className="section-title"><div><h2>Objetivos do ciclo</h2><p>Pesos e descrições cadastrados para acompanhamento.</p></div><button className="text-btn" onClick={() => setPage("objetivo")}>Ver objetivos <ChevronRight size={15}/></button></div><div className="objective-list">{objectives.map(item => <div key={item.id} className="objective-line"><div className="objective-number">{item.numero}</div><div><b>{item.titulo}</b><small>{item.descricao}</small></div><strong>{fmt(item.peso)} pts</strong></div>)}</div></section>
         </>}
+
+        {page === "condutores" && <DriversPanel canEdit={canEdit}/>}
 
         {page === "objetivo" && <section className="panel objective-panel"><div className="section-title"><div><h2>Objetivos cadastrados</h2><p>Os campos refletem o que a gestão definiu. Só altere com a definição oficial em mãos.</p></div>{canEdit && <button className="solid-btn" onClick={() => openObjective()}><Plus size={16}/> Novo objetivo</button>}</div><div className="objective-cards">{objectives.map(item => <article className="objective-card" key={item.id}><div className="objective-card-top"><span>OBJETIVO {item.numero}</span><b>{fmt(item.peso)} pontos</b></div><h3>{item.titulo}</h3><p>{item.descricao}</p><dl><div><dt>Indicador / evidência</dt><dd>{item.indicador || item.evidencia || "Não detalhado no cadastro original."}</dd></div><div><dt>Meta definida</dt><dd>{item.meta || "Não detalhada no cadastro original."}</dd></div><div><dt>Critério de avaliação</dt><dd>{item.criterio || "Aguardando definição oficial da gestão."}</dd></div></dl>{canEdit && <div className="card-actions"><button onClick={() => openObjective(item)}>Editar</button><button className="delete-btn" onClick={() => deleteObjective(item.id)}><Trash2 size={14}/> Excluir</button></div>}</article>)}</div>{canEdit && <button className="solid-btn save-objectives" onClick={saveObjectives}><Save size={15}/> Salvar alterações</button>}</section>}
 
