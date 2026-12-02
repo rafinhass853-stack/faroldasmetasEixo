@@ -65,10 +65,12 @@ function normalizeCell(field, value) {
     const v = norm(value);
     return ["sim","s","yes","true","1"].includes(v);
   }
-  if (field === "CPF") return digits(textValue(value)).slice(0,11);
+  if (field === "CPF") return digits(textValue(value));
   if (field === "Telefone") {
     if (typeof value === "number" && Number.isFinite(value)) return String(Math.trunc(value));
-    return textValue(value).replace(/\.0+$/, "");
+    const phone=textValue(value).replace(/\.0+$/, "");
+    if (/^-?\d+(?:\.\d+)?e[+-]?\d+$/i.test(phone)) { const n=Number(phone); return Number.isFinite(n) ? String(Math.trunc(n)) : phone; }
+    return phone;
   }
   return textValue(value);
 }
@@ -97,7 +99,7 @@ export async function parseCondutoresFile(file) {
     const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true,raw:true});
     if(!wb.SheetNames.length)throw new Error("O arquivo não possui abas.");
     sheetName=wb.SheetNames.find(name=>norm(name)==="condutores")||wb.SheetNames[0];
-    rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:"",raw:true,blankrows:false});
+    rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:"",raw:false,blankrows:false});
   }
   const headerIndex=rows.findIndex(row=>{
     const normalized=row.map(norm);
@@ -105,6 +107,8 @@ export async function parseCondutoresFile(file) {
   });
   if(headerIndex<0)throw new Error("Cabeçalho não localizado. Esperado: id, Nome, CPF e Matrícula.");
   const headers=rows[headerIndex].map(v=>String(v??"").trim());
+  const mismatches=CONDUTOR_COLUMNS.map((expected,index)=>({expected,actual:headers[index]||"",index:index+1})).filter(item=>norm(item.expected)!==norm(item.actual));
+  if(headers.filter(Boolean).length!==114||mismatches.length){const detail=mismatches.slice(0,5).map(item=>"coluna "+item.index+": esperado '"+item.expected+"', recebido '"+(item.actual||"vazio")+"'").join("; ");throw new Error("Layout inválido: esperado exatamente 114 colunas na ordem oficial. "+detail);}
   const indexes=new Map();
   headers.forEach((header,index)=>{const key=norm(header);if(key&&!indexes.has(key))indexes.set(key,index);});
   const dataRows=rows.slice(headerIndex+1).map((row,index)=>({row,line:headerIndex+index+2}))
