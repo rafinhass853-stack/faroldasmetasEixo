@@ -4,6 +4,7 @@ import { Activity, ArrowDownToLine, Bell, Check, ChevronDown, ChevronRight, Circ
 import { metas as baseMetas } from "./data/metas";
 import DriversPanel from "./components/DriversPanel.jsx";
 import FleetHub from "./components/FleetHub.jsx";
+import HomeHub from "./components/HomeHub.jsx";
 import { FLEET_MENU, fleetPageLabel } from "./data/fleetMenu.js";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
@@ -487,105 +488,39 @@ export default function App() {
     return vehicleDocs.filter(item => normalize(item.placa).includes(term));
   }, [vehicleDocs, docSearch]);
 
-  return <div className="app-shell">
-    <aside className="sidebar">
-      <div className="brand"><img src={LOGO} alt="EIXO SP"/><span/><div><b>FAROL DAS METAS</b><small>EQUIPE DANIEL · 2026</small></div></div>
-      <div className="team-tag"><i/> EQUIPE DANIEL <small>ACESSO POR LINK</small></div>
-      <p className="nav-caption">MÓDULOS DA GESTÃO</p>
-      <nav className="main-navigation">{menu.map(entry => {
-        const Icon = entry.icon;
-        if (!entry.sections && !entry.items) return <button key={entry.id} className={page === entry.id ? "nav-item active" : "nav-item"} onClick={() => setPage(entry.id)}><Icon size={18}/>{entry.label}<ChevronRight size={15}/></button>;
-        const expanded = Boolean(expandedMenus[entry.id]);
-        const active = page.startsWith(entry.id + ":");
-        return <div className="nav-group" key={entry.id}>
-          <button className={active ? "nav-item nav-group-trigger active" : "nav-item nav-group-trigger"} onClick={() => setExpandedMenus(old => ({ ...old, [entry.id]: !old[entry.id] }))}><Icon size={18}/>{entry.label}<ChevronDown className={expanded ? "nav-chevron expanded" : "nav-chevron"} size={14}/></button>
-          {expanded && <div className="nav-submenu">
-            {entry.sections ? entry.sections.map(section => <div className="nav-subsection" key={section.id}><small>{section.label}</small>{section.items.map(([id,label]) => { const route = entry.id + ":" + section.id + ":" + id; return <button key={id} className={page === route ? "nav-subitem active" : "nav-subitem"} onClick={() => setPage(route)}>{label}</button>; })}</div>) : <div className="nav-subsection checklist-links">{entry.items.map(([id,label]) => { const route = entry.id + ":" + id; return <button key={id} className={page === route ? "nav-subitem active" : "nav-subitem"} onClick={() => setPage(route)}>{label}</button>; })}</div>}
-          </div>}
-        </div>;
-      })}</nav>
-      <div className="sidebar-bottom"><div className="side-note"><ShieldCheck/><b>Dados centralizados</b><p>Atualizações salvas no Firestore para consulta da equipe.</p></div><div className="side-user"><div>GF</div><span><b>Gestão de Frotas</b><small>Farol 2026</small></span></div></div>
-    </aside>
+  return <div className="app-shell new-shell">
     <main className="main-area">
-      <header className="topbar"><div><span>FAROL DAS METAS</span><b>/ {activeMenuLabel}</b></div><div className="top-actions"><span className="today">{today}</span>{canEdit ? <button onClick={() => signOut(auth)}><LogOut size={15}/> Sair</button> : <button onClick={() => setLoginOpen(true)}><LogIn size={15}/> Entrar</button>}<div className="avatar">GF</div></div></header>
+      <header className="new-topbar">
+        <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
+        <nav className="top-menu">
+          <button onClick={() => setPage("condutores")}>Recursos <ChevronDown size={14}/></button>
+          <button onClick={() => setPage("abastecimento:paineis:painel_abastecimento")}>Gestão <ChevronDown size={14}/></button>
+          <button onClick={() => setPage("dashboard")}>Visibilidade <ChevronDown size={14}/></button>
+          <button onClick={() => setPage("equipe")}>Configurações <ChevronDown size={14}/></button>
+        </nav>
+        <div className="new-user-area">
+          <span className="new-date">{today}</span>
+          {canEdit ? <button className="user-pill" onClick={() => signOut(auth)}><span className="user-avatar">{initials(user?.email || "GF")}</span><span><b>{user?.email?.split("@")[0]}</b><small>Sair da conta</small></span><LogOut size={14}/></button> : <button className="user-pill" onClick={() => setLoginOpen(true)}><span className="user-avatar">GF</span><span><b>Gestão de Frotas</b><small>Entrar</small></span><LogIn size={14}/></button>}
+        </div>
+      </header>
       <div className="content-area">
+        {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Condutores" : "Gestão da equipe"}</h1><p>{isFleetPage ? "Gestão integrada da frota · NextFleet + Cobli + Ticket Log." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
+        {loadError && <div className="alert warning">{loadError}</div>}
+        {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
+
         <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{isFleetPage ? activeMenuLabel : page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Farol de condutores" : "Gestão da equipe"}</h1><p>{isFleetPage ? "Gestão integrada da frota · NextFleet + Cobli + Ticket Log." : page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : page === "condutores" ? "Auditoria operacional de condutores com regras e dados da planilha." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
-        {page === "dashboard" && <>
-          <section className="summary-grid">
-            <article className="summary-card primary-card"><span>REGISTROS DE MULTAS IMPORTADOS</span><strong>{fmt(records.length)}</strong><small>Base importada do NextFleet</small></article>
-            <article className="summary-card"><span>CONTROLADAS NESTA META</span><strong>{fmt(greenCount)}</strong><small>Todo registro importado conta como controlado</small></article>
-            <article className="summary-card"><span>OBJETIVOS CADASTRADOS</span><strong>{String(objectives.length).padStart(2, "0")}</strong><small>Peso cadastrado: {fmt(objectives.reduce((n, x) => n + Number(x.peso || 0), 0))} pontos</small></article>
-          </section>
-          <section className="panel traffic-panel">
-            <div className="section-title"><div><h2>Farol de controle de multas</h2><p>Indicador baseado exclusivamente nos registros importados do NextFleet.</p></div><span className="definition-tag">REGRA DEFINIDA</span></div>
-            <div className="traffic-grid">
-              <button className="traffic-card green-card" onClick={() => setSelectedTraffic("green")}><span className="light green-light"/><span><b>Verde · Controladas</b><small>Todos os registros importados</small></span><strong>{fmt(greenCount)}</strong><ChevronRight/></button>
-              <button className="traffic-card yellow-card" onClick={() => setSelectedTraffic("yellow")}><span className="light yellow-light"/><span><b>Amarelo · A definir</b><small>Critério ainda não estabelecido</small></span><strong>—</strong><ChevronRight/></button>
-              <button className="traffic-card red-card" onClick={() => setSelectedTraffic("red")}><span className="light red-light"/><span><b>Vermelho · A definir</b><small>Critério ainda não estabelecido</small></span><strong>—</strong><ChevronRight/></button>
-            </div>
-            <p className="rule-note"><ShieldCheck size={16}/> Para esta meta, importar a multa do NextFleet é suficiente para contabilizá-la como controlada. Isso não significa que o processo esteja encerrado ou que a multa esteja quitada.</p>
-          </section>
-          <section className="panel paste-panel">
-            <div className="section-title"><div><h2>Atualizar dados do NextFleet</h2><p>Copie no Excel a tabela com cabeçalho, selecione as células e cole aqui.</p></div><span className="cloud-mark"><Database size={19}/> FIRESTORE</span></div>
-            <textarea className="paste-box" value={paste} onChange={e => { setPaste(e.target.value); setPreview(null); setImportMessage(""); }} placeholder="Cole aqui os dados copiados do Excel (cabeçalho + linhas)…" disabled={!canEdit}/>
-            <div className="paste-actions"><small>{paste ? paste.split(/\r?\n/).filter(Boolean).length + " linhas coladas" : "As colunas originais serão preservadas."}</small><div><button className="outline-btn" onClick={inspectPaste} disabled={!paste.trim() || !canEdit}>Validar prévia</button><button className="solid-btn" onClick={importPasted} disabled={!preview || !canEdit || savingImport}><Save size={16}/>{savingImport ? "Gravando…" : "Importar para o Firestore"}</button></div></div>
-            {preview && <div className="preview-box"><div className="preview-head"><b>Prévia da importação</b><span>{fmt(preview.rows.length)} registros · {preview.headers.length} colunas</span></div><div className="table-scroll"><table><thead><tr>{preview.headers.slice(0, 7).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{preview.rows.slice(0, 5).map((row, i) => <tr key={i}>{preview.headers.slice(0, 7).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div><small>Mostrando até 7 colunas e 5 linhas. A importação preserva todas as colunas e linhas não vazias.</small></div>}
-            {importMessage && <p className="feedback">{importMessage}</p>}
-            {!canEdit && <p className="permission-note">Entre com uma conta autorizada para colar, importar ou alterar informações.</p>}
-          </section>
-
-          <section className="panel document-panel">
-            <div className="section-title">
-              <div><h2>Gestão de documentação da frota</h2><p>Controle o CRLV por placa, com arquivo armazenado no Firebase.</p></div>
-              <span className="definition-tag">{fmt(vehicleDocs.length)} veículos · {fmt(attachedCrvlCount)} CRLVs anexados</span>
-            </div>
-            <div className="vehicle-base-import">
-              <div><b>Base de veículos</b><small>Importe a planilha NextFleet para cadastrar as placas e seus dados documentais.</small></div>
-              <input ref={vehicleBaseInput} type="file" accept=".xlsx,.xls,.csv,.txt" hidden disabled={!canEdit || vehicleImporting} onChange={e => { const file = e.target.files?.[0]; if (file) importVehicleBase(file); }} />
-              <button className="outline-btn" onClick={() => vehicleBaseInput.current?.click()} disabled={!canEdit || vehicleImporting}><FileSpreadsheet size={15}/>{vehicleImporting ? "Importando base…" : "Importar base NextFleet"}</button>
-            </div>
-            {vehicleImportMessage && <p className="feedback">{vehicleImportMessage}</p>}
-            <div className="document-upload-grid">
-              <Field label="Placa do veículo" value={docPlate} onChange={setDocPlate} placeholder="ABC1D23" />
-              <label className="field document-file-field">
-                <span>Arquivo CRLV · PDF ou imagem · até 15 MB</span>
-                <input ref={crlvFileInput} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={!canEdit || savingCrvl} onChange={e => { setDocFile(e.target.files?.[0] || null); setCrvlMessage(""); }} />
-              </label>
-              <button className="solid-btn document-save-btn" onClick={saveCrvl} disabled={!canEdit || savingCrvl}>
-                <Upload size={15}/>{savingCrvl ? "Enviando…" : "Anexar / atualizar CRLV"}
-              </button>
-            </div>
-            {docFile && <p className="selected-file"><FileText size={14}/>{docFile.name} · {(docFile.size / (1024 * 1024)).toFixed(2)} MB</p>}
-            {crvlMessage && <p className="feedback">{crvlMessage}</p>}
-            {!canEdit && <p className="permission-note">Entre com uma conta autorizada para anexar ou substituir CRLVs.</p>}
-            <div className="document-list-head">
-              <b>Documentos por placa</b>
-              <label className="document-search"><Search size={15}/><input value={docSearch} onChange={e => setDocSearch(e.target.value)} placeholder="Buscar placa…" /></label>
-            </div>
-            {filteredVehicleDocs.length ? <div className="table-scroll document-table">
-              <table><thead><tr><th>Placa</th><th>Documento</th><th>Última atualização</th><th>Arquivo atual</th><th>Versões</th><th>Ações</th></tr></thead>
-                <tbody>{filteredVehicleDocs.map(item => <tr key={item.id}>
-                  <td><b>{item.placa}</b></td>
-                  <td><span className={item.crlv?.storagePath ? "document-status" : "document-status document-status-pending"}>{item.crlv?.storagePath ? "CRLV anexado" : "CRLV pendente"}</span></td>
-                  <td>{item.crlv?.updatedAt ? new Date(item.crlv.updatedAt).toLocaleDateString("pt-BR") : "—"}</td>
-                  <td>{item.crlv?.fileName || "CRLV"}</td>
-                  <td>{fmt(item.crlvHistory?.length || (item.crlv?.storagePath ? 1 : 0))}</td>
-                  <td><div className="document-row-actions">
-                    {canEdit && item.crlv?.storagePath && <><button onClick={() => openCrvl(item, false)}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl(item, true)}><Download size={13}/> Baixar</button></>}
-                    {canEdit && (item.crlvHistory?.length || 0) > 0 && <button onClick={() => setSelectedVehicleHistory(item)}><ClipboardList size={13}/> Histórico</button>}
-                    {canEdit && <button onClick={() => { setDocPlate(item.placa); setCrvlMessage("Selecione o novo arquivo e clique em Anexar / atualizar CRLV."); crlvFileInput.current?.click(); }}><Upload size={13}/> Substituir</button>}
-                  </div></td>
-                </tr>)}</tbody>
-              </table>
-            </div> : <div className="document-empty"><FileText size={22}/><b>{docSearch ? "Nenhuma placa encontrada" : "Nenhum CRLV anexado ainda"}</b><span>{docSearch ? "Confira a placa digitada." : "Informe a placa e selecione o primeiro arquivo para iniciar o controle."}</span></div>}
-            <small className="document-footnote">A base cadastra todos os veículos encontrados na planilha; a ausência de arquivo mantém o CRLV como pendente. O arquivo é vinculado à placa. Ao anexar uma nova versão para a mesma placa, o arquivo anterior permanece disponível no histórico.</small>
-          </section>
-
-          <section className="panel objective-overview"><div className="section-title"><div><h2>Objetivos do ciclo</h2><p>Pesos e descrições cadastrados para acompanhamento.</p></div><button className="text-btn" onClick={() => setPage("objetivo")}>Ver objetivos <ChevronRight size={15}/></button></div><div className="objective-list">{objectives.map(item => <div key={item.id} className="objective-line"><div className="objective-number">{item.numero}</div><div><b>{item.titulo}</b><small>{item.descricao}</small></div><strong>{fmt(item.peso)} pts</strong></div>)}</div></section>
-        </>}
+        {page === "dashboard" && <HomeHub
+          canEdit={canEdit}
+          user={user}
+          recordsCount={records.length}
+          vehicleCount={vehicleDocs.length}
+          crlvCount={attachedCrvlCount}
+          onNavigate={setPage}
+          onLogin={() => setLoginOpen(true)}
+        />}
 
         {page === "condutores" && <DriversPanel canEdit={canEdit}/>}
         {isFleetPage && <FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/>}
