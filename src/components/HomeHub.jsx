@@ -23,7 +23,7 @@ const modules = [
  ["Roteirização","checklist:roteirizacao",Route,"Planejamento de rotas"],
  ["Solicitações","checklist:solicitacoes",ListTodo,"Solicitações operacionais"],
  ["Tarefa","checklist:tarefa",CalendarClock,"Prazos e responsáveis"],
- ["Telemetria","checklist:telemetria",Gauge,"Viagens e eventos Cobli","NOVO"],
+ ["Telemetria","checklist:telemetria",Gauge,"Monitoramento e eventos da frota","NOVO"],
  ["Veículo","checklist:veiculo",CarFront,"Cadastro e documentação"]
 ];
 const recent = [
@@ -59,6 +59,6 @@ export default function HomeHub({canEdit,user,globalSearch="",recordsCount,vehic
   <section className="recent-section"><div className="home-section-title"><div><Clock3 size={17}/><h2>Atividades Recentes</h2></div><span>ACESSO RÁPIDO</span></div><div className="recent-actions">{recent.map(([label,route,Icon])=><button key={label} onClick={()=>onNavigate(route)}><Icon size={17}/><span>{label}</span><ArrowRight size={14}/></button>)}</div></section>
   <section className="favorites-section"><div className="home-section-title"><div><Star size={17}/><h2>Meus Favoritos</h2></div><span>PERSONALIZÁVEL</span></div>{favoriteModules.length?<div className="favorite-chips">{favoriteModules.map(m=><button key={m[0]} onClick={()=>onNavigate(m[1])}><Star size={13}/>{m[0]}</button>)}</div>:<p className="home-muted">Clique na estrela de um módulo para adicioná-lo aos favoritos.</p>}</section>
   <section className="modules-section"><div className="home-section-title"><div><LayoutGrid size={18}/><h2>Módulos</h2></div><span>{visibleModules.length} DISPONÍVEIS NO MENU</span></div><div className="module-grid">{visibleModules.map(([name,route,Icon,desc,badge])=><article className="module-tile" key={name}><button className="module-open" onClick={()=>onNavigate(route)}><span className="module-icon"><Icon size={21}/></span><span className="module-copy"><b>{name}</b><small>{desc}</small></span>{badge&&<em>{badge}</em>}<ArrowRight className="module-arrow" size={16}/></button><button className={favorites.includes(name)?"module-star selected":"module-star"} title="Adicionar ou remover dos favoritos" onClick={()=>toggleFavorite(name)}><Star size={15} fill={favorites.includes(name)?"currentColor":"none"}/></button></article>)}</div></section>
-  <footer className="home-footer">NEXTFLEET COMO SISTEMA MESTRE <span>COBLI · TELEMETRIA</span><span>TICKET LOG · ABASTECIMENTO</span></footer>
+  <footer className="home-footer">GESTÃO DE FROTAS EIXO SP <span>OPERAÇÃO · TELEMETRIA</span><span>ABASTECIMENTO · EFICIÊNCIA</span></footer>
  </div>;
 }
