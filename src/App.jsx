@@ -81,6 +81,7 @@ export default function App() {
   const [objectiveForm, setObjectiveForm] = useState(null);
   const [records, setRecords] = useState([]);
   const [vehicleDocs, setVehicleDocs] = useState([]);
+  const [selectedVehicleHistory, setSelectedVehicleHistory] = useState(null);
   const [docPlate, setDocPlate] = useState("");
   const [docFile, setDocFile] = useState(null);
   const [docSearch, setDocSearch] = useState("");
@@ -387,21 +388,28 @@ export default function App() {
     setSavingCrvl(true);
     setCrvlMessage("");
     try {
-      const fileRef = ref(storage, `crlv/${plateId}/documento`);
+      const existingRecord = vehicleDocs.find(item => item.id === plateId);
+      const previousHistory = Array.isArray(existingRecord?.crlvHistory)
+        ? existingRecord.crlvHistory
+        : existingRecord?.crlv?.storagePath ? [existingRecord.crlv] : [];
+      const safeFileName = docFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
+      const fileRef = ref(storage, `crlv/${plateId}/${Date.now()}-${safeFileName}`);
       await uploadBytes(fileRef, docFile, {
         contentType: docFile.type,
         cacheControl: "private,max-age=3600"
       });
-      const downloadURL = await getDownloadURL(fileRef);
+      const nextCrvl = {
+        fileName: docFile.name,
+        storagePath: fileRef.fullPath,
+        contentType: docFile.type,
+        size: docFile.size,
+        updatedAt: new Date().toISOString(),
+        updatedBy: user?.email || ""
+      };
       const savedRecord = {
         placa,
-        crlv: {
-          fileName: docFile.name,
-          storagePath: fileRef.fullPath,
-          contentType: docFile.type,
-          size: docFile.size,
-          updatedAt: new Date().toISOString()
-        },
+        crlv: nextCrvl,
+        crlvHistory: [...previousHistory, nextCrvl],
         updatedAt: new Date().toISOString()
       };
       await setDoc(doc(db, "documentacao_veiculos", plateId), savedRecord, { merge: true });
@@ -540,14 +548,16 @@ export default function App() {
               <label className="document-search"><Search size={15}/><input value={docSearch} onChange={e => setDocSearch(e.target.value)} placeholder="Buscar placa…" /></label>
             </div>
             {filteredVehicleDocs.length ? <div className="table-scroll document-table">
-              <table><thead><tr><th>Placa</th><th>Documento</th><th>Última atualização</th><th>Arquivo</th><th>Ações</th></tr></thead>
+              <table><thead><tr><th>Placa</th><th>Documento</th><th>Última atualização</th><th>Arquivo atual</th><th>Versões</th><th>Ações</th></tr></thead>
                 <tbody>{filteredVehicleDocs.map(item => <tr key={item.id}>
                   <td><b>{item.placa}</b></td>
                   <td><span className={item.crlv?.storagePath ? "document-status" : "document-status document-status-pending"}>{item.crlv?.storagePath ? "CRLV anexado" : "CRLV pendente"}</span></td>
                   <td>{item.crlv?.updatedAt ? new Date(item.crlv.updatedAt).toLocaleDateString("pt-BR") : "—"}</td>
                   <td>{item.crlv?.fileName || "CRLV"}</td>
+                  <td>{fmt(item.crlvHistory?.length || (item.crlv?.storagePath ? 1 : 0))}</td>
                   <td><div className="document-row-actions">
                     {canEdit && item.crlv?.storagePath && <><button onClick={() => openCrvl(item, false)}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl(item, true)}><Download size={13}/> Baixar</button></>}
+                    {canEdit && (item.crlvHistory?.length || 0) > 0 && <button onClick={() => setSelectedVehicleHistory(item)}><ClipboardList size={13}/> Histórico</button>}
                     {canEdit && <button onClick={() => { setDocPlate(item.placa); setCrvlMessage("Selecione o novo arquivo e clique em Anexar / atualizar CRLV."); crlvFileInput.current?.click(); }}><Upload size={13}/> Substituir</button>}
                   </div></td>
                 </tr>)}</tbody>
@@ -567,6 +577,8 @@ export default function App() {
         <footer className="page-footer">FAROL DAS METAS · EQUIPE DANIEL <span>2026 · EIXO SP</span></footer>
       </div>
     </main>
+
+    {selectedVehicleHistory && <div className="modal-backdrop" onClick={() => setSelectedVehicleHistory(null)}><section className="detail-modal vehicle-history-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedVehicleHistory(null)}><X/></button><div className="eyebrow">HISTÓRICO DOCUMENTAL</div><h2>CRLV · {selectedVehicleHistory.placa}</h2><p>Versões anteriores são mantidas no Storage; anexar um novo arquivo não apaga o histórico.</p><div className="vehicle-history-list">{[...(selectedVehicleHistory.crlvHistory || [])].reverse().map((version, index) => <div key={version.storagePath || index}><span><b>{version.fileName || "CRLV"}</b><small>{version.updatedAt ? new Date(version.updatedAt).toLocaleString("pt-BR") : "Data não informada"} · {(Number(version.size || 0) / (1024 * 1024)).toFixed(2)} MB</small></span><div className="document-row-actions"><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version })}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version }, true)}><Download size={13}/> Baixar</button></div></div>)}</div><button className="outline-btn modal-done" onClick={() => setSelectedVehicleHistory(null)}>Fechar</button></section></div>}
 
     {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados do NextFleet. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}
 
