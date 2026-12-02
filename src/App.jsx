@@ -388,7 +388,8 @@ export default function App() {
     setSavingCrvl(true);
     setCrvlMessage("");
     try {
-      const existingRecord = vehicleDocs.find(item => item.id === plateId);
+      const existingSnapshot = await getDoc(doc(db, "documentacao_veiculos", plateId));
+      const existingRecord = existingSnapshot.exists() ? existingSnapshot.data() : vehicleDocs.find(item => item.id === plateId);
       const previousHistory = Array.isArray(existingRecord?.crlvHistory)
         ? existingRecord.crlvHistory
         : existingRecord?.crlv?.storagePath ? [existingRecord.crlv] : [];
@@ -563,7 +564,7 @@ export default function App() {
                 </tr>)}</tbody>
               </table>
             </div> : <div className="document-empty"><FileText size={22}/><b>{docSearch ? "Nenhuma placa encontrada" : "Nenhum CRLV anexado ainda"}</b><span>{docSearch ? "Confira a placa digitada." : "Informe a placa e selecione o primeiro arquivo para iniciar o controle."}</span></div>}
-            <small className="document-footnote">A base cadastra todos os veículos encontrados na planilha; a ausência de arquivo mantém o CRLV como pendente. O arquivo é vinculado à placa. Ao anexar outro CRLV para a mesma placa, o arquivo anterior é substituído.</small>
+            <small className="document-footnote">A base cadastra todos os veículos encontrados na planilha; a ausência de arquivo mantém o CRLV como pendente. O arquivo é vinculado à placa. Ao anexar uma nova versão para a mesma placa, o arquivo anterior permanece disponível no histórico.</small>
           </section>
 
           <section className="panel objective-overview"><div className="section-title"><div><h2>Objetivos do ciclo</h2><p>Pesos e descrições cadastrados para acompanhamento.</p></div><button className="text-btn" onClick={() => setPage("objetivo")}>Ver objetivos <ChevronRight size={15}/></button></div><div className="objective-list">{objectives.map(item => <div key={item.id} className="objective-line"><div className="objective-number">{item.numero}</div><div><b>{item.titulo}</b><small>{item.descricao}</small></div><strong>{fmt(item.peso)} pts</strong></div>)}</div></section>
