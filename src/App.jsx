@@ -562,7 +562,7 @@ export default function App() {
           onLogin={() => setLoginOpen(true)}
         />}
 
-        {page === "condutores" && <DriversPanel canEdit={canEdit}/>}
+        {page === "condutores" && <DriversPanel canEdit={canEdit} user={user}/>}
         {isFleetPage && <FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/>}
 
         {page === "objetivo" && <section className="panel objective-panel"><div className="section-title"><div><h2>Objetivos cadastrados</h2><p>Os campos refletem o que a gestão definiu. Só altere com a definição oficial em mãos.</p></div>{canEdit && <button className="solid-btn" onClick={() => openObjective()}><Plus size={16}/> Novo objetivo</button>}</div><div className="objective-cards">{objectives.map(item => <article className="objective-card" key={item.id}><div className="objective-card-top"><span>OBJETIVO {item.numero}</span><b>{fmt(item.peso)} pontos</b></div><h3>{item.titulo}</h3><p>{item.descricao}</p><dl><div><dt>Indicador / evidência</dt><dd>{item.indicador || item.evidencia || "Não detalhado no cadastro original."}</dd></div><div><dt>Meta definida</dt><dd>{item.meta || "Não detalhada no cadastro original."}</dd></div><div><dt>Critério de avaliação</dt><dd>{item.criterio || "Aguardando definição oficial da gestão."}</dd></div></dl>{canEdit && <div className="card-actions"><button onClick={() => openObjective(item)}>Editar</button><button className="delete-btn" onClick={() => deleteObjective(item.id)}><Trash2 size={14}/> Excluir</button></div>}</article>)}</div>{canEdit && <button className="solid-btn save-objectives" onClick={saveObjectives}><Save size={15}/> Salvar alterações</button>}</section>}
