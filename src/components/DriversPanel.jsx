@@ -123,13 +123,20 @@ export default function DriversPanel({ canEdit }) {
       setMessage("Não encontrei o cabeçalho 'Matrícula Condutor' e 'Nome Condutor' nesta aba. Selecione a aba Gestão Cadastros.");
       return;
     }
-    const headers = matrix[headerRowIndex].map((value, index) => clean(value) || `Coluna ${index + 1}`);
+    const seenHeaders = new Map();
+    const headers = matrix[headerRowIndex].map((value, index) => {
+      const base = clean(value) || `Coluna ${index + 1}`;
+      const key = norm(base);
+      const count = (seenHeaders.get(key) || 0) + 1;
+      seenHeaders.set(key, count);
+      return count === 1 ? base : `${base} [coluna ${index + 1}]`;
+    });
     const rows = matrix.slice(headerRowIndex + 1)
       .filter(row => getCell(row, headers, ["matricula condutor"]) || getCell(row, headers, ["nome condutor"]))
       .map((row, sourceIndex) => {
         const matricula = getCell(row, headers, ["matricula condutor"]);
         const nome = getCell(row, headers, ["nome condutor"]);
-        const matriculaNormalizada = getCell(row, headers, ["matricula normalizada"]) || normalizeMatricula(matricula);
+        const matriculaNormalizada = normalizeMatricula(matricula);
         return { matricula, matriculaNormalizada, nome, sourceIndex, raw: Object.fromEntries(headers.map((header, index) => [header, clean(row[index])])), sourceRow: row };
       });
     if (!rows.length) { setPreview(null); setMessage("A aba foi localizada, mas não encontrei registros de condutores abaixo do cabeçalho."); return; }
