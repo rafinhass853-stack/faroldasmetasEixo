@@ -89,3 +89,11 @@
 .drivers-preview-table{max-height:230px;overflow:auto;border:1px solid #e9eaf3;border-radius:7px;background:#fff}
 .drivers-preview-table table{min-width:540px}
 .drivers-preview-table th,.drivers-preview-table td{padding:8px 10px}
+
+.vehicle-history-modal{max-width:760px}
+.vehicle-history-list{display:grid;gap:8px;max-height:48vh;overflow:auto;margin:16px 0}
+.vehicle-history-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;border:1px solid #ececf3;border-radius:8px}
+.vehicle-history-list>div>span{display:grid;gap:4px;min-width:0}
+.vehicle-history-list b{font-size:9px;overflow-wrap:anywhere}
+.vehicle-history-list small{font-size:8px;color:#858798}
+@media(max-width:650px){.vehicle-history-list>div{align-items:flex-start;flex-direction:column}}
