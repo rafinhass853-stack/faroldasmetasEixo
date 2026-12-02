@@ -1,245 +1,58 @@
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { collection, doc, getDocs, writeBatch } from "firebase/firestore";
-import { AlertTriangle, CheckCircle2, CircleHelp, FileSpreadsheet, RefreshCw, Search, ShieldAlert, Upload, Users } from "lucide-react";
+import { collection, doc, getDocs, writeBatch, setDoc } from "firebase/firestore";
+import { Users, RefreshCw, Search, Plus, Pencil, Save, Upload, Download, FileSpreadsheet, X, UserRound } from "lucide-react";
 import { db } from "../services/firebase";
 
-const clean = value => String(value ?? "").trim();
-const norm = value => clean(value).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const fmt = value => Number(value || 0).toLocaleString("pt-BR");
-const headerIndex = (headers, names) => headers.findIndex(h => names.includes(norm(h)));
-const getCell = (row, headers, names) => {
-  const index = headerIndex(headers, names);
-  return index < 0 ? "" : clean(row[index]);
-};
-const normalizeMatricula = value => {
-  const raw = clean(value).replace(/^'+/, "").replace(/\s/g, "");
-  if (/^\d+$/.test(raw)) return String(Number(raw));
-  return raw.toUpperCase();
-};
-const parseDate = value => {
-  if (!value) return null;
-  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
-  const text = clean(value);
-  const br = text.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);
-  if (br) return new Date(Number(br[3]), Number(br[2]) - 1, Number(br[1]));
-  const date = new Date(text);
-  return Number.isNaN(date.getTime()) ? null : date;
-};
-const pointsValue = value => {
-  const parsed = Number(String(value ?? "0").replace(",", ".").replace(/[^0-9.-]/g, ""));
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-const hash = value => {
-  let h = 2166136261;
-  for (const char of String(value)) { h ^= char.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return (h >>> 0).toString(36);
-};
-function classify(row, headers, duplicate) {
-  const imported = getCell(row, headers, ["prioridade operacional", "prioridade"]);
-  const valid = ["bloqueio", "critica", "atencao", "ok"].find(value => norm(imported) === value);
-  if (valid) return valid.toUpperCase() === "CRITICA" ? "CRÍTICA" : valid.toUpperCase() === "ATENCAO" ? "ATENÇÃO" : valid.toUpperCase();
-
-  const rhAudit = getCell(row, headers, ["auditoria rh"]);
-  const rhStatus = getCell(row, headers, ["situacao no rh", "situação no rh"]);
-  const cnhAlert = norm(getCell(row, headers, ["alerta cnh"]));
-  const cnhDate = parseDate(getCell(row, headers, ["validade cnh"]));
-  const points = pointsValue(getCell(row, headers, ["pontos cnh ativos", "pontos ativos", "pontuacao cnh"]));
-  const cobli = norm(getCell(row, headers, ["auditoria cobli"]));
-  const ticket = norm(getCell(row, headers, ["auditoria ticket log"]));
-  const term = norm(getCell(row, headers, ["auditoria termo", "termo responsabilidade"]));
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const days = cnhDate ? Math.ceil((cnhDate - today) / 86400000) : null;
-  const expired = cnhAlert.includes("vencida") || (days !== null && days < 0);
-  const missingValidity = cnhAlert.includes("sem validade") || (!cnhDate && !cnhAlert);
-  const dueSoon = cnhAlert.includes("30 dias") || cnhAlert.includes("31 60") || (days !== null && days >= 0 && days <= 60);
-  const rhProblem = (rhAudit && norm(rhAudit) !== "ok") || (rhStatus && !["ativo", "ok"].includes(norm(rhStatus)));
-  if (rhProblem || expired || points >= 20) return "BLOQUEIO";
-  if (duplicate || (cobli && !["ok", "n a", "na"].includes(cobli)) || (ticket && ticket !== "ok") || (term && !["ok", "sim"].includes(term)) || missingValidity) return "CRÍTICA";
-  if (dueSoon) return "ATENÇÃO";
-  return "SEM CLASSIFICAÇÃO";
-}
-const priorities = [
-  { id: "BLOQUEIO", label: "Bloqueio", tone: "block", hint: "RH irregular, CNH vencida ou pontuação ≥20", icon: ShieldAlert },
-  { id: "CRÍTICA", label: "Crítica", tone: "critical", hint: "Duplicidade ou cadastro/documento pendente", icon: AlertTriangle },
-  { id: "ATENÇÃO", label: "Atenção", tone: "attention", hint: "CNH vence em até 60 dias", icon: CircleHelp },
-  { id: "OK", label: "OK", tone: "ok", hint: "Sem pendências identificadas pelas regras da planilha", icon: CheckCircle2 },
-  { id: "SEM CLASSIFICAÇÃO", label: "Sem classificação", tone: "neutral", hint: "Dados insuficientes para aplicar as regras", icon: CircleHelp }
+const TABS=[
+{label:"Dados Pessoais e Contato",fields:["id","Nome","CPF","RG","Data Nascimento","Idade","Telefone","Email","Copiar Email","Endereço","Município","UF"]},
+{label:"Vínculo Trabalhista",fields:["Matrícula","Status","Tipo Vínculo","Data Admissão","Data Demissão","Tempo Empresa","Cargo","Cargo Agrupador","Cargo Sub Agrupador","Aplicação","Grupo Economico","Região","Sub Região","Unidade","Base Gestão","Base Operacional","Divisão","Vice Presidência","Diretoria","Gerencia","Coordenação","Supervisão","Centro Custo","Centro Custo Descrição","Ordem Custeio"]},
+{label:"Afastamentos e Hierarquia",fields:["Em Afastamento","Motivo Afastamento","Inicio Afastamento","Término Afastamento","Possui Responsáveis","Responsável Imediato","Responsável 2º Nível","Responsável 3º Nível","Responsável 4º Nível","Responsável 5º Nível","Responsável 6º Nível"]},
+{label:"CNH, Exames e Conformidade",fields:["Habilitado à Dirigir","Número CNH","Categoria CNH","Validade CNH","CNH Vencimento Status","Data Primeira CNH","Data Emissão CNH","UF CNH","CNH Exerce Atividade Remunerada","CNH Renach","CNH Validada","Data Última Atualização CNH","Tipo Atualização CNH","Tem Recorte Assinatura CNH","Observação CNH","Tem Exame Toxicológico","Exame Toxicológico Validade","Curso Direção Defensiva","Termo Responsabilidade","Documentação"]},
+{label:"Frota e Veículos",fields:["Status Condutor","Dirige Veículo Frota","Tipo Condutor Veículo","Cargo Elegível à Veículo","Categoria Veículo Conforme Cargo","Condutor Principal","Placa Veículo","Locadora Veículo","Tipo Veículo","Situação Veículo","Condutor Secundário","Placa Veículo Secundário","Permite Uso Pool Veículos","Permite Uso Carona Corporativa","Pertence Multi Condutores","Multi Condutores Grupo","RFID","Número Ibutton","Data Último Abastecimento","Placa Último Abastecimento"]},
+{label:"Infrações e Incidentes",fields:["Quantidade Infrações Frota","Valor Total Infrações Frota (R$)","Data Última Infração Empresa","Total Pontuação CNH Frota","Total Pontuação Ativa CNH Frota","Consulta CNH Pontuação Ativa","Consulta CNH Data","Consulta CNH Suspensa","Consulta CNH Impedimento","Consulta CNH Observação","Tem Extrato Pontuação CNH","Tem Chamado INC","Data Ultima INC","Status Solicitação INC"]},
+{label:"Acesso, Bancos e Auditoria",fields:["Tem Acesso Sistema","Token Acesso","Nível de Acesso","Delegado Para Usuário Id","Banco","Banco Agência","Banco Conta","Banco Operação","Informação Adicional 1","Informação Adicional 2","Atualizado em","Atualizado Por"]}
 ];
-
-export default function DriversPanel({ canEdit }) {
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-  const [workbook, setWorkbook] = useState(null);
-  const [sheetName, setSheetName] = useState("");
-  const [preview, setPreview] = useState(null);
-  const [importing, setImporting] = useState(false);
-  const [filter, setFilter] = useState("TODOS");
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(null);
-
-  async function loadRecords() {
-    if (!db) { setMessage("Firebase não configurado."); setLoading(false); return; }
-    if (!canEdit) { setRecords([]); setMessage("Entre com uma conta autorizada para consultar a base de condutores."); setLoading(false); return; }
-    setLoading(true);
-    try {
-      const snapshot = await getDocs(collection(db, "condutores_farol"));
-      setRecords(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
-      setMessage("");
-    } catch (error) {
-      console.error(error);
-      setMessage("Não foi possível carregar a base de condutores. Confira as regras do Firestore.");
-    } finally { setLoading(false); }
-  }
-  useEffect(() => { loadRecords(); }, [canEdit]);
-
-  async function readWorkbook(file) {
-    if (!file) return;
-    setPreview(null);
-    setMessage("");
-    try {
-      const book = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
-      setWorkbook(book);
-      const preferred = book.SheetNames.find(name => norm(name) === "gestao cadastros") || book.SheetNames.find(name => norm(name).includes("condutor")) || book.SheetNames[0];
-      setSheetName(preferred);
-      setMessage("Planilha carregada. Confira a aba selecionada e gere a prévia antes de gravar.");
-    } catch (error) {
-      console.error(error);
-      setMessage("Não foi possível ler o arquivo. Envie uma planilha .xlsx ou .xls válida.");
-    }
-  }
-
-  function preparePreview() {
-    if (!workbook || !sheetName) return;
-    const sheet = workbook.Sheets[sheetName];
-    const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
-    const headerRowIndex = matrix.findIndex(row => {
-      const values = row.map(norm);
-      return values.includes("matricula condutor") && values.includes("nome condutor");
-    });
-    if (headerRowIndex < 0) {
-      setPreview(null);
-      setMessage("Não encontrei o cabeçalho 'Matrícula Condutor' e 'Nome Condutor' nesta aba. Selecione a aba Gestão Cadastros.");
-      return;
-    }
-    const seenHeaders = new Map();
-    const headers = matrix[headerRowIndex].map((value, index) => {
-      const base = clean(value) || `Coluna ${index + 1}`;
-      const key = norm(base);
-      const count = (seenHeaders.get(key) || 0) + 1;
-      seenHeaders.set(key, count);
-      return count === 1 ? base : `${base} [coluna ${index + 1}]`;
-    });
-    const rows = matrix.slice(headerRowIndex + 1)
-      .filter(row => getCell(row, headers, ["matricula condutor"]) || getCell(row, headers, ["nome condutor"]))
-      .map((row, sourceIndex) => {
-        const matricula = getCell(row, headers, ["matricula condutor"]);
-        const nome = getCell(row, headers, ["nome condutor"]);
-        const matriculaNormalizada = normalizeMatricula(matricula);
-        return { matricula, matriculaNormalizada, nome, sourceIndex, raw: Object.fromEntries(headers.map((header, index) => [header, clean(row[index])])), sourceRow: row };
-      });
-    if (!rows.length) { setPreview(null); setMessage("A aba foi localizada, mas não encontrei registros de condutores abaixo do cabeçalho."); return; }
-    const frequencies = rows.reduce((acc, item) => { const key = item.matriculaNormalizada; if (key) acc[key] = (acc[key] || 0) + 1; return acc; }, {});
-    const prepared = rows.map(item => {
-      const duplicate = Boolean(item.matriculaNormalizada && frequencies[item.matriculaNormalizada] > 1);
-      return {
-        ...item,
-        prioridade: classify(item.sourceRow, headers, duplicate),
-        duplicada: duplicate,
-        cnh: getCell(item.sourceRow, headers, ["validade cnh"]),
-        alertaCnh: getCell(item.sourceRow, headers, ["alerta cnh"]),
-        rh: getCell(item.sourceRow, headers, ["auditoria rh", "situacao no rh"]),
-        pendencias: getCell(item.sourceRow, headers, ["pendencias consolidadas"])
-      };
-    });
-    setPreview({ rows: prepared, sheetName, headers: headers.filter((h, i) => clean(matrix[headerRowIndex][i])) });
-    setMessage(`Prévia pronta: ${fmt(prepared.length)} condutores. Nenhum registro foi gravado.`);
-  }
-
-  async function importDrivers() {
-    if (!canEdit || !preview || !db) return;
-    setImporting(true);
-    setMessage("");
-    try {
-      const importedAt = new Date().toISOString();
-      for (let start = 0; start < preview.rows.length; start += 400) {
-        const batch = writeBatch(db);
-        preview.rows.slice(start, start + 400).forEach(item => {
-          const id = hash(`${item.matriculaNormalizada}|${norm(item.nome)}|${item.sourceIndex}`);
-          batch.set(doc(db, "condutores_farol", id), {
-            matricula: item.matricula,
-            matriculaNormalizada: item.matriculaNormalizada,
-            nome: item.nome,
-            prioridade: item.prioridade,
-            duplicada: item.duplicada,
-            alertaCnh: item.alertaCnh,
-            validadeCnh: item.cnh,
-            auditoriaRh: item.rh,
-            pendencias: item.pendencias,
-            dadosOriginais: item.raw,
-            origemAba: preview.sheetName,
-            linhaOrigem: item.sourceIndex + 1,
-            atualizadoEm: importedAt
-          }, { merge: true });
-        });
-        await batch.commit();
-      }
-      await loadRecords();
-      setPreview(null);
-      setWorkbook(null);
-      setSheetName("");
-      setMessage(`Importação concluída: ${fmt(preview.rows.length)} registros processados. Nenhum registro existente foi excluído.`);
-    } catch (error) {
-      console.error(error);
-      setMessage(`Falha na importação (${error.code || "erro"}). Confira a conexão antes de repetir; lotes anteriores podem já ter sido gravados.`);
-    } finally { setImporting(false); }
-  }
-
-  const counts = useMemo(() => priorities.reduce((acc, item) => {
-    acc[item.id] = records.filter(record => record.prioridade === item.id).length;
-    return acc;
-  }, {}), [records]);
-  const filtered = useMemo(() => {
-    const term = norm(search);
-    return records.filter(record => (filter === "TODOS" || record.prioridade === filter) && (!term || norm(record.nome).includes(term) || norm(record.matricula).includes(term)));
-  }, [records, filter, search]);
-
-  return <section className="drivers-page">
-    <div className="drivers-toolbar">
-      <div><div className="drivers-kicker"><Users size={15}/> AUDITORIA OPERACIONAL · GESTÃO CADASTROS</div><h2>Farol de condutores</h2><p>Prioridades operacionais importadas da planilha, com consulta individual e trilha dos dados de origem.</p></div>
-      <button className="drivers-refresh" onClick={loadRecords} disabled={loading}><RefreshCw size={15}/> Atualizar base</button>
-    </div>
-
-    <div className="drivers-summary">
-      <button className={filter === "TODOS" ? "driver-count active" : "driver-count"} onClick={() => setFilter("TODOS")}><span>Condutores cadastrados</span><strong>{fmt(records.length)}</strong><small>Base atualmente no sistema</small></button>
-      {priorities.map(item => {
-        const Icon = item.icon;
-        return <button key={item.id} className={`driver-count ${item.tone} ${filter === item.id ? "active" : ""}`} onClick={() => setFilter(filter === item.id ? "TODOS" : item.id)}>
-          <span><Icon size={14}/>{item.label}</span><strong>{fmt(counts[item.id] || 0)}</strong><small>{item.hint}</small>
-        </button>;
-      })}
-    </div>
-
-    <div className="drivers-import panel">
-      <div className="section-title"><div><h3>Atualizar auditoria pela planilha</h3><p>Selecione a planilha que contém a aba Gestão Cadastros. A importação preserva os campos originais.</p></div><span className="definition-tag">IMPORTAÇÃO COM PRÉVIA</span></div>
-      <div className="drivers-import-controls">
-        <label className="drivers-file"><FileSpreadsheet size={17}/><span>Selecionar planilha (.xlsx / .xls)</span><input type="file" accept=".xlsx,.xls" disabled={!canEdit || importing} onChange={event => readWorkbook(event.target.files?.[0])}/></label>
-        {workbook && <label className="drivers-sheet"><span>Aba</span><select value={sheetName} onChange={event => { setSheetName(event.target.value); setPreview(null); }}><option value="">Selecione</option>{workbook.SheetNames.map(name => <option key={name} value={name}>{name}</option>)}</select></label>}
-        <button className="solid-btn" onClick={preparePreview} disabled={!canEdit || !workbook || !sheetName || importing}>Gerar prévia</button>
-        <button className="solid-btn" onClick={importDrivers} disabled={!canEdit || !preview || importing}><Upload size={15}/>{importing ? "Importando…" : "Confirmar importação"}</button>
-      </div>
-      {preview && <div className="drivers-preview"><b>Prévia: {fmt(preview.rows.length)} registros · {preview.sheetName}</b><div className="drivers-preview-stats">{priorities.map(item => <span key={item.id}>{item.label}: <strong>{fmt(preview.rows.filter(row => row.prioridade === item.id).length)}</strong></span>)}</div><div className="table-scroll drivers-preview-table"><table><thead><tr><th>Matrícula</th><th>Condutor</th><th>Prioridade</th><th>Validade CNH</th></tr></thead><tbody>{preview.rows.slice(0, 8).map((row, index) => <tr key={`${row.matriculaNormalizada}-${index}`}><td>{row.matricula || "—"}</td><td>{row.nome || "—"}</td><td>{row.prioridade}</td><td>{row.cnh || row.alertaCnh || "—"}</td></tr>)}</tbody></table></div><small>Mostrando até 8 linhas. Os dados só serão gravados após clicar em “Confirmar importação”. A chave usa matrícula, nome e posição na planilha; nenhum registro existente é excluído.</small></div>}
-      {!canEdit && <p className="permission-note">Entre com uma conta autorizada para importar ou alterar a base.</p>}
-    </div>
-
-    {message && <div className="feedback drivers-message">{message}</div>}
-
-    <div className="panel drivers-table-panel">
-      <div className="section-title"><div><h3>{filter === "TODOS" ? "Todos os condutores" : `Condutores · ${filter}`}</h3><p>{fmt(filtered.length)} registros encontrados. Clique em uma linha para consultar os campos originais.</p></div><label className="drivers-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar nome ou matrícula"/></label></div>
-      {loading ? <div className="document-empty">Carregando condutores…</div> : filtered.length ? <div className="table-scroll"><table className="drivers-table"><thead><tr><th>Matrícula</th><th>Condutor</th><th>Prioridade</th><th>Validade CNH</th><th>Auditoria RH</th><th>Duplicidade</th></tr></thead><tbody>{filtered.slice(0, 500).map(item => <tr key={item.id} onClick={() => setSelected(item)}><td>{item.matricula || "—"}</td><td><b>{item.nome || "Sem nome"}</b></td><td><span className={`priority-pill ${norm(item.prioridade).replace(/\s/g, "-")}`}>{item.prioridade}</span></td><td>{item.validadeCnh || item.alertaCnh || "—"}</td><td>{item.auditoriaRh || "—"}</td><td>{item.duplicada ? "Sim" : "Não"}</td></tr>)}</tbody></table>{filtered.length > 500 && <small className="drivers-limit">Exibindo 500 registros. Refine a busca para localizar outros.</small>}</div> : <div className="document-empty"><Users size={22}/><b>Nenhum condutor para exibir</b><span>Importe a aba Gestão Cadastros da planilha para iniciar a auditoria.</span></div>}
-    </div>
-
-    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><section className="detail-modal driver-detail" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}>×</button><div className="eyebrow">FICHA DO CONDUTOR</div><h2>{selected.nome}</h2><p>Matrícula {selected.matricula || "não informada"} · {selected.prioridade}</p><div className="driver-source-fields">{Object.entries(selected.dadosOriginais || {}).filter(([, value]) => clean(value)).map(([key, value]) => <div key={key}><span>{key}</span><b>{value}</b></div>)}</div><button className="outline-btn modal-done" onClick={() => setSelected(null)}>Fechar</button></section></div>}
-  </section>;
+const FIELDS=TABS.flatMap(t=>t.fields);
+const BOOL=new Set(["Em Afastamento","Possui Responsáveis","Habilitado à Dirigir","CNH Exerce Atividade Remunerada","Tem Recorte Assinatura CNH","Tem Exame Toxicológico","Curso Direção Defensiva","Termo Responsabilidade","Documentação","Dirige Veículo Frota","Cargo Elegível à Veículo","Condutor Principal","Condutor Secundário","Permite Uso Pool Veículos","Permite Uso Carona Corporativa","Pertence Multi Condutores","Consulta CNH Suspensa","Tem Extrato Pontuação CNH","Tem Acesso Sistema"]);
+const RO=new Set(["id","Idade","Tempo Empresa","CNH Vencimento Status","Atualizado em","Atualizado Por","Data Último Abastecimento","Placa Último Abastecimento","Quantidade Infrações Frota","Valor Total Infrações Frota (R$)","Data Última Infração Empresa"]);
+const OPTIONS={"UF":["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"],"UF CNH":["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"],"Status":["ATIVO","INATIVO","BLOQUEADO"],"Tipo Vínculo":["FUNCIONÁRIO","TERCEIRO","AGREGADO","AUTÔNOMO","ESTAGIÁRIO"],"Aplicação":["OPERACIONAL","ADMINISTRATIVO","EXECUTIVO","COMERCIAL"],"Categoria CNH":["A","B","C","D","E","AB","AC","AD","AE"],"CNH Validada":["SIM - VIA CONSULTA","NÃO","PENDENTE"],"Tipo Atualização CNH":["APP","SISTEMA","IMPORTAÇÃO","MANUAL"],"Status Condutor":["ATIVO","SEM VEÍCULO VINCULADO","BLOQUEADO","PENDENTE"],"Tipo Condutor Veículo":["CONDUTOR ÚNICO","MÚLTIPLOS VEÍCULOS","EVENTUAL"],"Tem Chamado INC":["NÃO POSSUI","ABERTO","EM ANDAMENTO","CONCLUÍDO"],"Nível de Acesso":["CONDUTOR","GESTOR","ADMINISTRADOR"]};
+const norm=v=>String(v??"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const digits=v=>String(v??"").replace(/\D/g,"");
+const maskCPF=v=>digits(v).slice(0,11).replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2");
+const maskPhone=v=>{const d=digits(v).slice(0,11);return d.length>10?d.replace(/(\d{2})(\d{5})(\d{4})/,"($1) $2-$3"):d.replace(/(\d{2})(\d{4})(\d{0,4})/,"($1) $2-$3");};
+const maskPlate=v=>{const d=String(v??"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,7);return d.length===7?d.slice(0,3)+"-"+d.slice(3):d;};
+function dateValue(v){if(!v)return "";if(v instanceof Date)return v.toISOString().slice(0,10);const s=String(v).trim();if(/^0{1,2}[\/.-]0{1,2}[\/.-]0{4}$/.test(s)||s==="0000-00-00")return "";const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);return "";}
+function calcAge(v){if(!v)return "";const d=new Date(v+"T00:00:00");if(isNaN(d))return "";const n=new Date();return n.getFullYear()-d.getFullYear()-((n.getMonth()<d.getMonth()||(n.getMonth()===d.getMonth()&&n.getDate()<d.getDate()))?1:0);}
+function calcTenure(v){return calcAge(v);}
+function cnhState(v){if(!v)return "PENDENTE";const days=Math.ceil((new Date(v+"T23:59:59")-new Date())/86400000);return days<0?"VENCIDA":days<=60?"A VENCER":"ATIVA";}
+const blank=()=>Object.fromEntries(FIELDS.map(f=>[f,BOOL.has(f)?"NÃO":""]));
+const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);};
+function normalizeValue(field,v){if(BOOL.has(field))return ["sim","yes","true","1","s"].includes(norm(v))?"SIM":"NÃO";if(field==="CPF")return maskCPF(v);if(field==="Telefone")return maskPhone(v);if(field==="Placa Veículo"||field==="Placa Veículo Secundário")return maskPlate(v);if(/^(Data |Validade |Inicio |Término |Exame Toxicológico)/.test(field)&&!field.includes("Atualização")&&!field.includes("Abastecimento"))return dateValue(v);return String(v??"").trim();}
+function makeRecord(obj,actor){const r={...blank(),...obj};r.Idade=calcAge(r["Data Nascimento"]);r["Tempo Empresa"]=calcTenure(r["Data Admissão"]);r["CNH Vencimento Status"]=cnhState(r["Validade CNH"]);r["Atualizado em"]=new Date().toISOString();r["Atualizado Por"]=actor||"Sistema";return r;}
+function Field({name,value,onChange,disabled}){if(BOOL.has(name))return <label className="driver-field driver-switch"><span>{name}</span><button type="button" role="switch" aria-checked={value==="SIM"} disabled={disabled} className={value==="SIM"?"switch-control on":"switch-control"} onClick={()=>onChange(value==="SIM"?"NÃO":"SIM")}><i/>{value==="SIM"?"SIM":"NÃO"}</button></label>;if(RO.has(name))return <label className="driver-field"><span>{name} <small>somente leitura</small></span><input readOnly className="readonly-field" value={value??""}/></label>;if(OPTIONS[name])return <label className="driver-field"><span>{name}</span><select value={value??""} onChange={e=>onChange(e.target.value)}><option value="">Selecione</option>{OPTIONS[name].map(v=><option key={v}>{v}</option>)}</select></label>;if(["Motivo Afastamento","Observação CNH","Consulta CNH Observação"].includes(name))return <label className="driver-field driver-wide"><span>{name}</span><textarea rows={3} value={value??""} onChange={e=>onChange(e.target.value)} disabled={disabled}/></label>;const type=/^(Data Nascimento|Data Admissão|Data Demissão|Inicio Afastamento|Término Afastamento|Validade CNH|Data Primeira CNH|Data Emissão CNH|Exame Toxicológico Validade|Data Última Infração Empresa|Consulta CNH Data|Data Ultima INC)$/.test(name)?"date":["Email","Copiar Email"].includes(name)?"email":/^(Quantidade|Total Pontuação|Consulta CNH Pontuação|Idade|Tempo Empresa|Delegado)/.test(name)?"number":["Data Última Atualização CNH","Data Último Abastecimento"].includes(name)?"datetime-local":"text";const change=e=>{let v=e.target.value;if(name==="CPF")v=maskCPF(v);if(name==="Telefone")v=maskPhone(v);if(name.includes("Placa Veículo")&&name!=="Placa Último Abastecimento")v=maskPlate(v);onChange(v);};return <label className="driver-field"><span>{name}</span><input type={type} value={value??""} onChange={change} disabled={disabled}/></label>;}
+function csvMatrix(text){const lines=String(text).replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());const sep=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?";":",";return lines.map(line=>{const a=[];let s="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(q&&line[i+1]==='"'){s+='"';i++;}else q=!q;}else if(c===sep&&!q){a.push(s);s="";}else s+=c;}a.push(s);return a;});}
+export default function DriversPanel({canEdit,user}){
+ const [records,setRecords]=useState([]),[loading,setLoading]=useState(true),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("TODOS"),[form,setForm]=useState(null),[profile,setProfile]=useState(null),[tab,setTab]=useState(0),[saving,setSaving]=useState(false),[workbook,setWorkbook]=useState(null),[sheet,setSheet]=useState(""),[matrix,setMatrix]=useState(null),[preview,setPreview]=useState(null),[importing,setImporting]=useState(false);
+ async function load(){if(!db){setMessage("Firebase não configurado.");setLoading(false);return;}setLoading(true);try{const s=await getDocs(collection(db,"condutores_farol"));setRecords(s.docs.map(x=>({id:x.id,...x.data()})));}catch(e){console.error(e);setMessage("Não foi possível carregar os condutores. Confira as regras do banco.");}finally{setLoading(false);}}
+ useEffect(()=>{load();},[canEdit]);
+ const filtered=useMemo(()=>records.filter(r=>(filter==="TODOS"||norm(r.Status||"ATIVO")===norm(filter))&&(!norm(search)||norm(r.Nome).includes(norm(search))||norm(r["Matrícula"]).includes(norm(search))||digits(r.CPF).includes(digits(search)))),[records,filter,search]);
+ const counts={total:records.length,ativos:records.filter(r=>norm(r.Status||"ATIVO")==="ativo").length,inativos:records.filter(r=>norm(r.Status)==="inativo").length,bloqueados:records.filter(r=>norm(r.Status)==="bloqueado").length};
+ function edit(r){setForm({...blank(),...r});setProfile(null);setTab(0);}
+ async function save(){if(!canEdit)return;if(!String(form?.Nome||"").trim()||digits(form?.CPF).length!==11||!String(form?.["Matrícula"]||"").trim()){setMessage("Nome, CPF válido e Matrícula são obrigatórios.");setTab(0);return;}const cpf=digits(form.CPF),mat=norm(form["Matrícula"]);if(records.some(r=>r.id!==form.id&&(digits(r.CPF)===cpf||norm(r["Matrícula"])===mat))){setMessage("CPF ou matrícula já cadastrado. Abra o registro existente para editar.");return;}setSaving(true);try{const id=form.id&&records.some(r=>r.id===form.id)?form.id:hash("cpf:"+cpf);await setDoc(doc(db,"condutores_farol",id),makeRecord(form,user?.email),{merge:true});await load();setForm(null);setMessage("Cadastro salvo com sucesso.");}catch(e){setMessage("Erro ao salvar cadastro: "+(e.code||"verifique a conexão"));}finally{setSaving(false);}}
+ async function readFile(file){if(!file)return;try{const ext=file.name.toLowerCase().split(".").pop();if(ext==="csv"){setWorkbook(null);setSheet("");setMatrix(csvMatrix(await file.text()));}else{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});setWorkbook(wb);setSheet(wb.SheetNames[0]);setMatrix(null);}setPreview(null);setMessage("Arquivo carregado. Gere a prévia para validar os dados.");}catch(e){setMessage("Não foi possível ler o arquivo XLSX, XLS ou CSV.");}}
+ function makePreview(){let rows=matrix;if(workbook)rows=XLSX.utils.sheet_to_json(workbook.Sheets[sheet],{header:1,defval:"",raw:false});if(!rows?.length)return;const hi=rows.findIndex(r=>r.map(norm).includes("nome")&&(r.map(norm).includes("cpf")||r.map(norm).includes("matricula")));if(hi<0){setMessage("Cabeçalho não localizado: inclua Nome e CPF ou Matrícula.");return;}const headers=rows[hi].map(String);const data=rows.slice(hi+1).map((line,i)=>{const r=blank();FIELDS.forEach(f=>{const ix=headers.findIndex(h=>norm(h)===norm(f));if(ix>=0)r[f]=normalizeValue(f,line[ix]);});return {...r,_line:hi+i+2};}).filter(r=>r.Nome||r.CPF||r["Matrícula"]);const seen=new Set();const checked=data.map(r=>{const cpf=digits(r.CPF);const mat=norm(r["Matrícula"]);const duplicate=records.some(x=>(cpf&&digits(x.CPF)===cpf)||(mat&&norm(x["Matrícula"])===mat))||(cpf&&seen.has(cpf));if(cpf)seen.add(cpf);return {...r,_duplicate:duplicate};});setPreview(checked);setMessage("Prévia pronta: "+checked.length+" linhas. Nada foi gravado.");}
+ async function importRows(){if(!canEdit||!preview)return;const valid=preview.filter(r=>!r._duplicate&&r.Nome&&digits(r.CPF).length===11&&r["Matrícula"]);if(!valid.length){setMessage("Nenhuma linha válida sem duplicidade.");return;}setImporting(true);try{for(let i=0;i<valid.length;i+=400){const b=writeBatch(db);valid.slice(i,i+400).forEach(r=>{const id=hash("cpf:"+digits(r.CPF));b.set(doc(db,"condutores_farol",id),makeRecord(r,user?.email||"Importação"),{merge:true});});await b.commit();}await load();setPreview(null);setMessage("Importação concluída: "+valid.length+" cadastros. "+(preview.length-valid.length)+" linhas ignoradas.");}catch(e){setMessage("Falha na importação: "+(e.code||"erro"));}finally{setImporting(false);}}
+ function template(){const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet([FIELDS]),"Condutores");XLSX.writeFile(w,"Modelo_Cadastro_Condutores_EIXO_SP.xlsx");}
+ const current=form||profile;
+ return <section className="drivers-page driver-management">
+ <div className="drivers-toolbar"><div><div className="drivers-kicker"><Users size={15}/> CADASTRO E GESTÃO · BASE DE CONDUTORES</div><h2>Cadastro e Gestão de Condutores</h2><p>Cadastro individual, edição em sete abas e importação Excel/CSV com validação.</p></div><div className="driver-toolbar-actions"><button className="drivers-refresh" onClick={load} disabled={loading}><RefreshCw size={15}/> Atualizar</button>{canEdit&&<button className="solid-btn" onClick={()=>{setForm(blank());setProfile(null);setTab(0);}}><Plus size={15}/> Novo condutor</button>}</div></div>
+ <div className="drivers-summary driver-management-summary">{[["TODOS","Todos",counts.total],["ATIVO","Ativos",counts.ativos],["INATIVO","Inativos",counts.inativos],["BLOQUEADO","Bloqueados",counts.bloqueados]].map(x=><button key={x[0]} className={filter===x[0]?"driver-count active":"driver-count"} onClick={()=>setFilter(x[0])}><span>{x[1]}</span><strong>{x[2].toLocaleString("pt-BR")}</strong><small>Condutores</small></button>)}</div>
+ <div className="panel drivers-import"><div className="section-title"><div><h3>Importação em massa</h3><p>Planilha com cabeçalhos iguais aos campos do cadastro. A prévia bloqueia CPF ou matrícula duplicados.</p></div><button className="outline-btn" onClick={template}><Download size={14}/> Modelo Excel</button></div><div className="drivers-import-controls"><label className="drivers-file"><FileSpreadsheet size={17}/><span>Selecionar XLSX, XLS ou CSV</span><input type="file" accept=".xlsx,.xls,.csv" disabled={!canEdit||importing} onChange={e=>readFile(e.target.files?.[0])}/></label>{workbook&&<label className="drivers-sheet"><span>Aba</span><select value={sheet} onChange={e=>setSheet(e.target.value)}>{workbook.SheetNames.map(s=><option key={s}>{s}</option>)}</select></label>}<button className="solid-btn" disabled={!canEdit||(!matrix&&!workbook)} onClick={makePreview}>Gerar prévia</button><button className="solid-btn" disabled={!canEdit||!preview?.length||importing} onClick={importRows}><Upload size={14}/>{importing?"Importando…":"Confirmar importação"}</button></div>{preview&&<div className="drivers-preview"><b>{preview.length} linhas analisadas</b><div className="drivers-preview-stats"><span>Prontas: <b>{preview.filter(r=>!r._duplicate&&r.Nome&&digits(r.CPF).length===11&&r["Matrícula"]).length}</b></span><span>Duplicadas: <b>{preview.filter(r=>r._duplicate).length}</b></span><span>Incompletas: <b>{preview.filter(r=>!r.Nome||digits(r.CPF).length!==11||!r["Matrícula"]).length}</b></span></div><div className="table-scroll"><table><thead><tr><th>Linha</th><th>Nome</th><th>CPF</th><th>Matrícula</th><th>Validação</th></tr></thead><tbody>{preview.slice(0,10).map((r,i)=><tr key={i}><td>{r._line}</td><td>{r.Nome||"—"}</td><td>{r.CPF||"—"}</td><td>{r["Matrícula"]||"—"}</td><td>{r._duplicate?"Duplicada":r.Nome&&digits(r.CPF).length===11&&r["Matrícula"]?"Pronta":"Obrigatórios ausentes"}</td></tr>)}</tbody></table></div><small>Até 10 linhas exibidas. Linhas inválidas ou duplicadas não serão gravadas.</small></div>}</div>
+ {message&&<div className="feedback drivers-message">{message}</div>}
+ <div className="panel drivers-table-panel"><div className="section-title"><div><h3>Condutores cadastrados</h3><p>{filtered.length} registros encontrados.</p></div><label className="drivers-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar nome, CPF ou matrícula"/></label></div>{loading?<div className="document-empty">Carregando…</div>:filtered.length?<div className="table-scroll"><table className="drivers-table"><thead><tr><th>Nome</th><th>Matrícula</th><th>CPF</th><th>Status</th><th>Status Condutor</th><th>Cargo</th><th>Validade CNH</th><th></th></tr></thead><tbody>{filtered.slice(0,500).map(r=><tr key={r.id}><td><b>{r.Nome||"Sem nome"}</b></td><td>{r["Matrícula"]||"—"}</td><td>{r.CPF||"—"}</td><td><span className={norm(r.Status||"ATIVO")==="ativo"?"driver-status active":"driver-status inactive"}>{r.Status||"ATIVO"}</span></td><td>{r["Status Condutor"]||"PENDENTE"}</td><td>{r.Cargo||"—"}</td><td>{r["Validade CNH"]||"—"}</td><td><button className="driver-row-action" onClick={()=>setProfile(r)}><Pencil size={13}/> Abrir ficha</button></td></tr>)}</tbody></table></div>:<div className="document-empty"><Users size={22}/><b>Nenhum condutor cadastrado</b><span>Cadastre individualmente ou importe uma planilha.</span></div>}</div>
+ {current&&<div className="modal-backdrop driver-modal-backdrop" onClick={()=>{setForm(null);setProfile(null);}}><section className="detail-modal driver-form-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>{setForm(null);setProfile(null);}}><X/></button><header className="driver-profile-header"><div className="driver-profile-avatar"><UserRound/></div><div><div className="eyebrow">PERFIL DO CONDUTOR</div><h2>{current.Nome||"Novo condutor"}</h2><p>Matrícula: {current["Matrícula"]||"—"} · {current.Cargo||"Cargo não informado"}</p></div><span className={norm(current.Status||"ATIVO")==="ativo"?"driver-status active":"driver-status inactive"}>{current.Status||"ATIVO"}</span><span className="driver-status-cond">{current["Status Condutor"]||"PENDENTE"}</span></header>
+ {form?<><div className="driver-tabs">{TABS.map((t,i)=><button key={t.label} className={tab===i?"active":""} onClick={()=>setTab(i)}><small>{i+1}</small>{t.label}</button>)}</div><div className="driver-form-body"><div className="driver-field-grid">{TABS[tab].fields.map(f=><Field key={f} name={f} value={form[f]??""} disabled={(f==="Motivo Afastamento"||f==="Inicio Afastamento"||f==="Término Afastamento")&&form["Em Afastamento"]!=="SIM"||f.startsWith("Responsável")&&form["Possui Responsáveis"]!=="SIM"} onChange={v=>setForm(old=>({...old,[f]:v,...(f==="Data Nascimento"?{Idade:calcAge(v)}:{}),...(f==="Data Admissão"?{"Tempo Empresa":calcTenure(v)}:{}),...(f==="Validade CNH"?{"CNH Vencimento Status":cnhState(v)}:{})}))}/>)}</div></div><footer className="driver-form-footer"><span>Obrigatórios: Nome, CPF e Matrícula.</span><div><button className="outline-btn" disabled={tab===0} onClick={()=>setTab(tab-1)}>Anterior</button><button className="outline-btn" disabled={tab===6} onClick={()=>setTab(tab+1)}>Próxima</button><button className="solid-btn" disabled={!canEdit||saving} onClick={save}><Save size={14}/>{saving?"Salvando…":"Salvar cadastro"}</button></div></footer></>:<><div className="driver-read-tabs">{TABS.map(t=><section key={t.label}><h3>{t.label}</h3><div className="driver-field-grid">{t.fields.map(f=><div className="driver-read-field" key={f}><span>{f}</span><b>{current[f]===undefined||current[f]===""?"—":String(current[f])}</b></div>)}</div></section>)}</div><button className="solid-btn" disabled={!canEdit} onClick={()=>edit(current)}><Pencil size={14}/> Editar cadastro</button></>}
+ </section></div>}
+ </section>;
 }
