@@ -38,10 +38,11 @@ export default function HomeHub({canEdit,user,recordsCount,vehicleCount,crlvCoun
  const [featureTerm,setFeatureTerm]=useState("");
  const [drivers,setDrivers]=useState([]);
  const [driverBusy,setDriverBusy]=useState(false);
- const [favorites,setFavorites]=useState(["Abastecimento","Condutores","Multas","Veículo"]);
+ const [favorites,setFavorites]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("farol-favorites")||'["Abastecimento","Condutores","Multas","Veículo"]')}catch{return ["Abastecimento","Condutores","Multas","Veículo"]}});
  const [showDriverResults,setShowDriverResults]=useState(false);
  useEffect(()=>{let alive=true;if(!canEdit||!db)return;setDriverBusy(true);getDocs(collection(db,"condutores_farol")).then(s=>{if(alive)setDrivers(s.docs.map(d=>({id:d.id,...d.data()})));}).catch(()=>{}).finally(()=>{if(alive)setDriverBusy(false);});return()=>{alive=false};},[canEdit]);
- const matchedDrivers=useMemo(()=>{const q=norm(driverTerm);if(q.length<2)return[];return drivers.filter(d=>norm(Object.values(d).join(" ")).includes(q)).slice(0,8)},[drivers,driverTerm]);
+ useEffect(()=>{try{window.localStorage.setItem("farol-favorites",JSON.stringify(favorites))}catch{}},[favorites]);
+ const matchedDrivers=useMemo(()=>{const q=norm(driverTerm);if(q.length<2)return[];return drivers.filter(d=>{const fields=[d.nome,d.Nome,d.condutor,d.name,d.matricula,d.Matrícula,d.cpf,d.CPF,d.email,d.Email,d.id];return norm(fields.join(" ")).includes(q)}).slice(0,8)},[drivers,driverTerm]);
  const visibleModules=useMemo(()=>modules.filter(m=>norm(m[0]+" "+m[3]).includes(norm(featureTerm))),[featureTerm]);
  const favoriteModules=modules.filter(m=>favorites.includes(m[0]));
  const toggleFavorite=name=>setFavorites(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name]);
