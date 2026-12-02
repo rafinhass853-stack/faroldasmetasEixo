@@ -143,7 +143,7 @@
 .fleet-source-list{display:grid;gap:12px;padding:3px 0}
 .fleet-source-list span{display:flex;align-items:center;gap:8px;font-size:9px;color:#62667b}
 .source-dot{width:8px;height:8px;border-radius:50%;background:#777}
-.source-dot.nextfleet{background:#4b58ad}.source-dot.ticket{background:#269b72}.source-dot.cobli{background:#df9b34}
+.source-dot.imported{background:#4b58ad}.source-dot.fuel{background:#269b72}.source-dot.telematics{background:#df9b34}
 .fleet-empty-map{display:grid;justify-items:center;text-align:center;padding:45px 20px;gap:10px}
 .fleet-empty-map>svg{color:#5962a9}
 .fleet-empty-map h3{font:800 14px Manrope;margin:0;color:#30334a}
@@ -188,7 +188,7 @@
 @media(max-width:1000px){.fleet-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.fleet-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.fleet-toolbar{align-items:flex-start;flex-direction:column}.fleet-source-strip{grid-template-columns:1fr}.fleet-two-columns,.fleet-workspace-grid{grid-template-columns:1fr}.fleet-form{grid-template-columns:1fr}.fleet-form .fleet-wide{grid-column:auto}.fleet-form-footer{align-items:flex-start;flex-direction:column}.fleet-form-footer .solid-btn{width:100%}.fleet-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* Nova central inspirada na navegação do NextFleet */
+/* Identidade visual da central EIXO SP */
 .new-shell{display:block;background:#f5f7fb;min-height:100vh}.new-shell .main-area{width:100%}
 .new-topbar{min-height:76px;display:flex;align-items:center;gap:26px;padding:12px clamp(16px,3vw,46px);background:#fff;border-bottom:1px solid #e8eaf1;position:sticky;top:0;z-index:20}
 .new-brand{display:flex;align-items:center;gap:12px;border:0;background:transparent;text-align:left;flex-shrink:0;color:#20263a}
