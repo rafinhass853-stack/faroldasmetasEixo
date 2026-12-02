@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { Activity, ArrowDownToLine, Bell, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, Fuel, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
+import { Activity, ArrowDownToLine, ArrowRight, Bell, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, Fuel, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
 import { metas as baseMetas } from "./data/metas";
 import DriversPanel from "./components/DriversPanel.jsx";
 import FleetHub from "./components/FleetHub.jsx";
@@ -71,6 +71,7 @@ export default function App() {
   const [openTopMenu, setOpenTopMenu] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState("Todos os grupos");
+  const [selectedUnit, setSelectedUnit] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const globalSearchRef = useRef(null);
@@ -509,7 +510,7 @@ export default function App() {
     <main className="main-area">
       <aside className={sidebarCollapsed ? "unified-sidebar collapsed" : "unified-sidebar"}>
         <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>FROTA UNIFICADA</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
-        <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰" : "☰  Recolher menu"}</button>
+        <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰  Menu" : "☰  Menu · Recolher"}</button>
         <div className="sidebar-caption">PLATAFORMA</div>
         {[
           ["Cobli IA","dashboard"],["Início","dashboard"],["Cadastros","condutores"],["Financeiro","checklist:despesas"],["Operação / Operacional","abastecimento:paineis:painel_abastecimento"],["Segurança","alertas:listas:base_gestao"],["Eficiência","objetivo"],["Relatórios","dashboard"],["Outros painéis","dashboard"],["Regras","checklist:configuracao"],["Move for Good","dashboard"],["TED","dashboard"],["Integrações","checklist:configuracao"],["Fale Conosco","dashboard"]
@@ -523,12 +524,13 @@ export default function App() {
       <header className="new-topbar">
         <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
         <div className="global-context">
-          <label className="global-search"><Search size={16}/><input ref={globalSearchRef} value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));if(hit)setPage(hit[1]);}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais…"/><kbd>Ctrl K</kbd></label>
-          <select aria-label="Filtrar grupos" value={selectedGroup} onChange={e=>setSelectedGroup(e.target.value)}><option>Todos os grupos</option><option>Leves</option><option>Pesados</option><option>Administrativo</option><option>Operacional</option></select>
+          <label className="global-search"><Search size={16}/><input ref={globalSearchRef} value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));if(hit)setPage(hit[1]);}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais..."/><kbd>Ctrl K</kbd></label>
+          <select aria-label="Filtrar grupos" title="Filtrar grupos" value={selectedGroup} onChange={e=>setSelectedGroup(e.target.value)}><option>Filtrar grupos</option><option>Todos os grupos</option><option>Leves</option><option>Pesados</option><option>Administrativo</option><option>Operacional</option></select>
+          <input className="unit-context-input" aria-label="Unidade, filial ou código" value={selectedUnit} onChange={e=>setSelectedUnit(e.target.value)} placeholder="Unidade / filial / código"/>
         </div>
         <nav className="top-menu">
           {[
-            ["Recursos",[["Home","dashboard"],["Novo Condutor","condutores"],["Cadastrar Novos Condutores em Lote","condutores"],["Condutores","condutores"]]],
+            ["Recursos",[["Home","dashboard"],["Novo Condutor","condutores"],["Cadastrar Novos Condutores em Lote","condutores"],["Condutores","condutores"],["Alterar/Cadastrar Dados Condutor em Lote","condutores"]]],
             ["Gestão",[["Abastecimento","abastecimento:paineis:painel_abastecimento"],["Alertas","alertas:listas:base_gestao"],["Checklist","checklist:condutor"],["Multas","dashboard"],["Veículos","checklist:veiculo"],["Manutenção","checklist:manutencao"]]],
             ["Visibilidade",[["Painel geral","dashboard"],["Condutores","condutores"],["Objetivos","objetivo"]]],
             ["Configurações",[["Equipe e usuários","equipe"],["Parâmetros","checklist:configuracao"]]]
