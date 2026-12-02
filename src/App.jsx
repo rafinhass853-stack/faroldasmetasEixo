@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Activity, ArrowDownToLine, Check, ChevronRight, CircleHelp, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
 import { metas as baseMetas } from "./data/metas";
+import DriversPanel from "./components/DriversPanel.jsx";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from "firebase/firestore";
@@ -80,6 +81,7 @@ export default function App() {
   const [objectiveForm, setObjectiveForm] = useState(null);
   const [records, setRecords] = useState([]);
   const [vehicleDocs, setVehicleDocs] = useState([]);
+  const [selectedVehicleHistory, setSelectedVehicleHistory] = useState(null);
   const [docPlate, setDocPlate] = useState("");
   const [docFile, setDocFile] = useState(null);
   const [docSearch, setDocSearch] = useState("");
@@ -137,6 +139,7 @@ export default function App() {
   const greenCount = records.length;
   const menu = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "condutores", label: "Condutores", icon: ClipboardList },
     { id: "objetivo", label: "Objetivo", icon: Target },
     { id: "equipe", label: "Equipe", icon: Users }
   ];
@@ -385,21 +388,29 @@ export default function App() {
     setSavingCrvl(true);
     setCrvlMessage("");
     try {
-      const fileRef = ref(storage, `crlv/${plateId}/documento`);
+      const existingSnapshot = await getDoc(doc(db, "documentacao_veiculos", plateId));
+      const existingRecord = existingSnapshot.exists() ? existingSnapshot.data() : vehicleDocs.find(item => item.id === plateId);
+      const previousHistory = Array.isArray(existingRecord?.crlvHistory)
+        ? existingRecord.crlvHistory
+        : existingRecord?.crlv?.storagePath ? [existingRecord.crlv] : [];
+      const safeFileName = docFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
+      const fileRef = ref(storage, `crlv/${plateId}/${Date.now()}-${safeFileName}`);
       await uploadBytes(fileRef, docFile, {
         contentType: docFile.type,
         cacheControl: "private,max-age=3600"
       });
-      const downloadURL = await getDownloadURL(fileRef);
+      const nextCrvl = {
+        fileName: docFile.name,
+        storagePath: fileRef.fullPath,
+        contentType: docFile.type,
+        size: docFile.size,
+        updatedAt: new Date().toISOString(),
+        updatedBy: user?.email || ""
+      };
       const savedRecord = {
         placa,
-        crlv: {
-          fileName: docFile.name,
-          storagePath: fileRef.fullPath,
-          contentType: docFile.type,
-          size: docFile.size,
-          updatedAt: new Date().toISOString()
-        },
+        crlv: nextCrvl,
+        crlvHistory: [...previousHistory, nextCrvl],
         updatedAt: new Date().toISOString()
       };
       await setDoc(doc(db, "documentacao_veiculos", plateId), savedRecord, { merge: true });
@@ -481,7 +492,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar"><div><span>FAROL DAS METAS</span><b>/ {menu.find(x => x.id === page)?.label}</b></div><div className="top-actions"><span className="today">{today}</span>{canEdit ? <button onClick={() => signOut(auth)}><LogOut size={15}/> Sair</button> : <button onClick={() => setLoginOpen(true)}><LogIn size={15}/> Entrar</button>}<div className="avatar">GF</div></div></header>
       <div className="content-area">
-        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : "Gestão da equipe"}</h1><p>{page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
+        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Farol de condutores" : "Gestão da equipe"}</h1><p>{page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : page === "condutores" ? "Auditoria operacional de condutores com regras e dados da planilha." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
@@ -538,24 +549,28 @@ export default function App() {
               <label className="document-search"><Search size={15}/><input value={docSearch} onChange={e => setDocSearch(e.target.value)} placeholder="Buscar placa…" /></label>
             </div>
             {filteredVehicleDocs.length ? <div className="table-scroll document-table">
-              <table><thead><tr><th>Placa</th><th>Documento</th><th>Última atualização</th><th>Arquivo</th><th>Ações</th></tr></thead>
+              <table><thead><tr><th>Placa</th><th>Documento</th><th>Última atualização</th><th>Arquivo atual</th><th>Versões</th><th>Ações</th></tr></thead>
                 <tbody>{filteredVehicleDocs.map(item => <tr key={item.id}>
                   <td><b>{item.placa}</b></td>
                   <td><span className={item.crlv?.storagePath ? "document-status" : "document-status document-status-pending"}>{item.crlv?.storagePath ? "CRLV anexado" : "CRLV pendente"}</span></td>
                   <td>{item.crlv?.updatedAt ? new Date(item.crlv.updatedAt).toLocaleDateString("pt-BR") : "—"}</td>
                   <td>{item.crlv?.fileName || "CRLV"}</td>
+                  <td>{fmt(item.crlvHistory?.length || (item.crlv?.storagePath ? 1 : 0))}</td>
                   <td><div className="document-row-actions">
                     {canEdit && item.crlv?.storagePath && <><button onClick={() => openCrvl(item, false)}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl(item, true)}><Download size={13}/> Baixar</button></>}
+                    {canEdit && (item.crlvHistory?.length || 0) > 0 && <button onClick={() => setSelectedVehicleHistory(item)}><ClipboardList size={13}/> Histórico</button>}
                     {canEdit && <button onClick={() => { setDocPlate(item.placa); setCrvlMessage("Selecione o novo arquivo e clique em Anexar / atualizar CRLV."); crlvFileInput.current?.click(); }}><Upload size={13}/> Substituir</button>}
                   </div></td>
                 </tr>)}</tbody>
               </table>
             </div> : <div className="document-empty"><FileText size={22}/><b>{docSearch ? "Nenhuma placa encontrada" : "Nenhum CRLV anexado ainda"}</b><span>{docSearch ? "Confira a placa digitada." : "Informe a placa e selecione o primeiro arquivo para iniciar o controle."}</span></div>}
-            <small className="document-footnote">A base cadastra todos os veículos encontrados na planilha; a ausência de arquivo mantém o CRLV como pendente. O arquivo é vinculado à placa. Ao anexar outro CRLV para a mesma placa, o arquivo anterior é substituído.</small>
+            <small className="document-footnote">A base cadastra todos os veículos encontrados na planilha; a ausência de arquivo mantém o CRLV como pendente. O arquivo é vinculado à placa. Ao anexar uma nova versão para a mesma placa, o arquivo anterior permanece disponível no histórico.</small>
           </section>
 
           <section className="panel objective-overview"><div className="section-title"><div><h2>Objetivos do ciclo</h2><p>Pesos e descrições cadastrados para acompanhamento.</p></div><button className="text-btn" onClick={() => setPage("objetivo")}>Ver objetivos <ChevronRight size={15}/></button></div><div className="objective-list">{objectives.map(item => <div key={item.id} className="objective-line"><div className="objective-number">{item.numero}</div><div><b>{item.titulo}</b><small>{item.descricao}</small></div><strong>{fmt(item.peso)} pts</strong></div>)}</div></section>
         </>}
+
+        {page === "condutores" && <DriversPanel canEdit={canEdit}/>}
 
         {page === "objetivo" && <section className="panel objective-panel"><div className="section-title"><div><h2>Objetivos cadastrados</h2><p>Os campos refletem o que a gestão definiu. Só altere com a definição oficial em mãos.</p></div>{canEdit && <button className="solid-btn" onClick={() => openObjective()}><Plus size={16}/> Novo objetivo</button>}</div><div className="objective-cards">{objectives.map(item => <article className="objective-card" key={item.id}><div className="objective-card-top"><span>OBJETIVO {item.numero}</span><b>{fmt(item.peso)} pontos</b></div><h3>{item.titulo}</h3><p>{item.descricao}</p><dl><div><dt>Indicador / evidência</dt><dd>{item.indicador || item.evidencia || "Não detalhado no cadastro original."}</dd></div><div><dt>Meta definida</dt><dd>{item.meta || "Não detalhada no cadastro original."}</dd></div><div><dt>Critério de avaliação</dt><dd>{item.criterio || "Aguardando definição oficial da gestão."}</dd></div></dl>{canEdit && <div className="card-actions"><button onClick={() => openObjective(item)}>Editar</button><button className="delete-btn" onClick={() => deleteObjective(item.id)}><Trash2 size={14}/> Excluir</button></div>}</article>)}</div>{canEdit && <button className="solid-btn save-objectives" onClick={saveObjectives}><Save size={15}/> Salvar alterações</button>}</section>}
 
@@ -563,6 +578,8 @@ export default function App() {
         <footer className="page-footer">FAROL DAS METAS · EQUIPE DANIEL <span>2026 · EIXO SP</span></footer>
       </div>
     </main>
+
+    {selectedVehicleHistory && <div className="modal-backdrop" onClick={() => setSelectedVehicleHistory(null)}><section className="detail-modal vehicle-history-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedVehicleHistory(null)}><X/></button><div className="eyebrow">HISTÓRICO DOCUMENTAL</div><h2>CRLV · {selectedVehicleHistory.placa}</h2><p>Versões anteriores são mantidas no Storage; anexar um novo arquivo não apaga o histórico.</p><div className="vehicle-history-list">{[...(selectedVehicleHistory.crlvHistory || [])].reverse().map((version, index) => <div key={version.storagePath || index}><span><b>{version.fileName || "CRLV"}</b><small>{version.updatedAt ? new Date(version.updatedAt).toLocaleString("pt-BR") : "Data não informada"} · {(Number(version.size || 0) / (1024 * 1024)).toFixed(2)} MB</small></span><div className="document-row-actions"><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version })}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version }, true)}><Download size={13}/> Baixar</button></div></div>)}</div><button className="outline-btn modal-done" onClick={() => setSelectedVehicleHistory(null)}>Fechar</button></section></div>}
 
     {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados do NextFleet. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}
 
