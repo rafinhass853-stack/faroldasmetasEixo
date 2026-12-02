@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { addDoc, collection, doc, getDocs, setDoc } from "firebase/firestore";
+import { addDoc, collection, doc, getDocs, setDoc, writeBatch } from "firebase/firestore";
 import { Activity, ArrowDownToLine, Bell, CheckCircle2, ClipboardList, Database, FileSpreadsheet, Fuel, Gauge, MapPin, Plus, RefreshCw, Save, Search, ShieldCheck, Upload, Users, Wrench } from "lucide-react";
 import { db } from "../services/firebase";
 import { ALERT_CATEGORIES, FLEET_MENU, fleetPageLabel } from "../data/fleetMenu";
@@ -192,7 +192,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
       const importCategory = alertImport ? "alert_" + alertCategory : item === "importar_bombas" ? "bombas_internas" : item === "importar_cartoes" ? "cartoes_combustivel" : "";
       if (item === "importar_transacoes") {
         for (let start = 0; start < importPreview.length; start += 350) {
-          const batch = (await import("firebase/firestore")).writeBatch(db);
+          const batch = writeBatch(db);
           importPreview.slice(start, start + 350).forEach(({ raw, index }) => batch.set(doc(db, "fleet_operacoes", batchId + "_" + index), {
             tipo: "transacao_cartao", dadosOriginais: raw, origem: "Ticket Log", loteImportacao: batchId,
             importadoEm: new Date().toISOString(), importadoPor: user?.email || ""
