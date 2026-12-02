@@ -73,6 +73,7 @@ export default function App() {
   const [selectedGroup, setSelectedGroup] = useState("Todos os grupos");
   const [globalSearch, setGlobalSearch] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const globalSearchRef = useRef(null);
   const [expandedMenus, setExpandedMenus] = useState({ abastecimento: true, alertas: false, checklist: false });
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -110,6 +111,17 @@ export default function App() {
   const vehicleBaseInput = useRef(null);
   const canEdit = Boolean(user?.email && EDITORS.includes(user.email.toLowerCase()));
   const today = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date());
+
+  useEffect(() => {
+    const handleShortcut = event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        globalSearchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   useEffect(() => onAuthStateChanged(auth, current => {
     setUser(current);
@@ -511,7 +523,7 @@ export default function App() {
       <header className="new-topbar">
         <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
         <div className="global-context">
-          <label className="global-search"><Search size={16}/><input value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));if(hit)setPage(hit[1]);}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais…"/><kbd>Ctrl K</kbd></label>
+          <label className="global-search"><Search size={16}/><input ref={globalSearchRef} value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));if(hit)setPage(hit[1]);}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais…"/><kbd>Ctrl K</kbd></label>
           <select aria-label="Filtrar grupos" value={selectedGroup} onChange={e=>setSelectedGroup(e.target.value)}><option>Todos os grupos</option><option>Leves</option><option>Pesados</option><option>Administrativo</option><option>Operacional</option></select>
         </div>
         <nav className="top-menu">
