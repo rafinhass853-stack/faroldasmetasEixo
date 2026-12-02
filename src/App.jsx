@@ -68,6 +68,7 @@ function Field({ label, value, onChange, type = "text", placeholder = "" }) {
 
 export default function App() {
   const [page, setPage] = useState("dashboard");
+  const [openTopMenu, setOpenTopMenu] = useState("");
   const [expandedMenus, setExpandedMenus] = useState({ abastecimento: true, alertas: false, checklist: false });
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -493,10 +494,15 @@ export default function App() {
       <header className="new-topbar">
         <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
         <nav className="top-menu">
-          <button onClick={() => setPage("condutores")}>Recursos <ChevronDown size={14}/></button>
-          <button onClick={() => setPage("abastecimento:paineis:painel_abastecimento")}>Gestão <ChevronDown size={14}/></button>
-          <button onClick={() => setPage("dashboard")}>Visibilidade <ChevronDown size={14}/></button>
-          <button onClick={() => setPage("equipe")}>Configurações <ChevronDown size={14}/></button>
+          {[
+            ["Recursos",[["Home","dashboard"],["Novo Condutor","condutores"],["Cadastrar Novos Condutores em Lote","condutores"],["Condutores","condutores"]]],
+            ["Gestão",[["Abastecimento","abastecimento:paineis:painel_abastecimento"],["Alertas","alertas:listas:base_gestao"],["Checklist","checklist:condutor"],["Multas","dashboard"],["Veículos","checklist:veiculo"],["Manutenção","checklist:manutencao"]]],
+            ["Visibilidade",[["Painel geral","dashboard"],["Condutores","condutores"],["Objetivos","objetivo"]]],
+            ["Configurações",[["Equipe e usuários","equipe"],["Parâmetros","checklist:configuracao"]]]
+          ].map(([label,links])=><div className="top-menu-group" key={label}>
+            <button className={openTopMenu===label?"top-menu-trigger open": "top-menu-trigger"} onClick={()=>setOpenTopMenu(old=>old===label?"":label)}>{label}<ChevronDown size={14}/></button>
+            {openTopMenu===label&&<div className="top-menu-dropdown">{links.map(([name,route])=><button key={name} onClick={()=>{setPage(route);setOpenTopMenu("");}}>{name}<ArrowRight size={13}/></button>)}</div>}
+          </div>)}
         </nav>
         <div className="new-user-area">
           <span className="new-date">{today}</span>
