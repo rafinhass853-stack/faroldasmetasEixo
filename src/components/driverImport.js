@@ -1,0 +1,157 @@
+import * as XLSX from "xlsx";
+
+export const CONDUTOR_COLUMNS = [
+  "id","Nome","CPF","RG","Data Nascimento","Idade","Telefone","Email","Copiar Email","Endereço","Município","UF","Matrícula","Status","Tipo Vínculo","Data Admissão","Data Demissão","Tempo Empresa","Cargo","Cargo Agrupador","Cargo Sub Agrupador","Aplicação","Grupo Economico","Região","Sub Região","Unidade","Base Gestão","Base Operacional","Divisão","Vice Presidência","Diretoria","Gerencia","Coordenação","Supervisão","Centro Custo","Centro Custo Descrição","Ordem Custeio","Em Afastamento","Motivo Afastamento","Inicio Afastamento","Término Afastamento","Possui Responsáveis","Responsável Imediato","Responsável 2º Nível","Responsável 3º Nível","Responsável 4º Nível","Responsável 5º Nível","Responsável 6º Nível","Habilitado à Dirigir","Número CNH","Categoria CNH","Validade CNH","CNH Vencimento Status","Data Primeira CNH","Data Emissão CNH","UF CNH","CNH Exerce Atividade Remunerada","CNH Renach","CNH Validada","Data Última Atualização CNH","Tipo Atualização CNH","Tem Recorte Assinatura CNH","Observação CNH","Tem Exame Toxicológico","Exame Toxicológico Validade","Curso Direção Defensiva","Termo Responsabilidade","Documentação","Status Condutor","Dirige Veículo Frota","Tipo Condutor Veículo","Cargo Elegível à Veículo","Categoria Veículo Conforme Cargo","Condutor Principal","Placa Veículo","Locadora Veículo","Tipo Veículo","Situação Veículo","Condutor Secundário","Placa Veículo Secundário","Permite Uso Pool Veículos","Permite Uso Carona Corporativa","Pertence Multi Condutores","Multi Condutores Grupo","RFID","Número Ibutton","Data Último Abastecimento","Placa Último Abastecimento","Quantidade Infrações Frota","Valor Total Infrações Frota (R$)","Data Última Infração Empresa","Total Pontuação CNH Frota","Total Pontuação Ativa CNH Frota","Consulta CNH Pontuação Ativa","Consulta CNH Data","Consulta CNH Suspensa","Consulta CNH Impedimento","Consulta CNH Observação","Tem Extrato Pontuação CNH","Tem Chamado INC","Data Ultima INC","Status Solicitação INC","Tem Acesso Sistema","Token Acesso","Nível de Acesso","Delegado Para Usuário Id","Banco","Banco Agência","Banco Conta","Banco Operação","Informação Adicional 1","Informação Adicional 2","Atualizado em","Atualizado Por"
+];
+
+export const BOOL_FIELDS = new Set([
+  "Em Afastamento","Possui Responsáveis","Habilitado à Dirigir","CNH Exerce Atividade Remunerada",
+  "Tem Recorte Assinatura CNH","Tem Exame Toxicológico","Curso Direção Defensiva","Termo Responsabilidade",
+  "Documentação","Dirige Veículo Frota","Cargo Elegível à Veículo","Condutor Principal",
+  "Condutor Secundário","Permite Uso Pool Veículos","Permite Uso Carona Corporativa",
+  "Pertence Multi Condutores","Consulta CNH Suspensa","Tem Extrato Pontuação CNH",
+  "Tem Acesso Sistema"
+]);
+
+const DATE_FIELDS = new Set([
+  "Data Nascimento","Data Admissão","Data Demissão","Inicio Afastamento","Término Afastamento",
+  "Validade CNH","Data Primeira CNH","Data Emissão CNH","Data Última Atualização CNH",
+  "Exame Toxicológico Validade","Data Último Abastecimento","Data Última Infração Empresa",
+  "Consulta CNH Data","Data Ultima INC","Atualizado em"
+]);
+const norm = value => String(value ?? "").trim().toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const digits = value => String(value ?? "").replace(/\D/g, "");
+const textValue = value => {
+  if (value == null) return "";
+  if (typeof value === "number" && Number.isFinite(value)) return Number.isInteger(value) ? String(value) : String(value).replace(/\.0+$/, "");
+  return String(value).trim().replace(/^'/, "").trim();
+};
+function excelDate(value) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+  if (typeof value === "number" && value > 0 && value < 100000) {
+    const parts = XLSX.SSF.parse_date_code(value);
+    if (parts) return new Date(parts.y, parts.m - 1, parts.d, parts.H || 0, parts.M || 0, Math.floor(parts.S || 0));
+  }
+  return null;
+}
+function isoDate(value) {
+  if (value == null || value === "") return null;
+  const dateObj = excelDate(value);
+  if (dateObj) {
+    const y = dateObj.getFullYear(), m = String(dateObj.getMonth()+1).padStart(2,"0"), d = String(dateObj.getDate()).padStart(2,"0");
+    const hh = String(dateObj.getHours()).padStart(2,"0"), mm = String(dateObj.getMinutes()).padStart(2,"0"), ss = String(dateObj.getSeconds()).padStart(2,"0");
+    return /[T ]\d{1,2}:\d{2}/.test(String(value)) || (value instanceof Date && (value.getHours() || value.getMinutes() || value.getSeconds()))
+      ? `${y}-${m}-${d}T${hh}:${mm}:${ss}` : `${y}-${m}-${d}`;
+  }
+  const s = textValue(value);
+  if (!s || /^(00\/00\/0000|0{4}-0{2}-0{2})/.test(s)) return null;
+  let match = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (match) {
+    const [,dd,mm,yyyy,hh,mi,ss] = match;
+    const day=Number(dd), month=Number(mm), year=Number(yyyy);
+    const check=new Date(year,month-1,day);
+    if(check.getFullYear()!==year||check.getMonth()!==month-1||check.getDate()!==day)return null;
+    const base=`${yyyy}-${mm.padStart(2,"0")}-${dd.padStart(2,"0")}`;
+    return hh ? `${base}T${hh.padStart(2,"0")}:${mi}:${(ss||"00").padStart(2,"0")}` : base;
+  }
+  match=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if(match){const [,y,m,d,hh,mi,ss]=match;const check=new Date(+y,+m-1,+d);if(check.getFullYear()!==+y||check.getMonth()!==+m-1||check.getDate()!==+d)return null;return hh?`${y}-${m}-${d}T${hh}:${mi}:${(ss||"00")}`:`${y}-${m}-${d}`;}
+  return null;
+}
+function normalizeCell(field, value) {
+  if (DATE_FIELDS.has(field)) return isoDate(value);
+  if (BOOL_FIELDS.has(field)) {
+    const v = norm(value);
+    return ["sim","s","yes","true","1"].includes(v);
+  }
+  if (field === "CPF") return digits(textValue(value)).slice(0,11);
+  if (field === "Telefone") {
+    if (typeof value === "number" && Number.isFinite(value)) return String(Math.trunc(value));
+    return textValue(value).replace(/\.0+$/, "");
+  }
+  return textValue(value);
+}
+function readCsv(text) {
+  const lines = String(text).replace(/^\uFEFF/,"").split(/\r?\n/);
+  const first = lines.find(line => line.trim()) || "";
+  const candidates = [",",";","\t"];
+  const delimiter = candidates.sort((a,b)=>(first.split(b).length-first.split(a).length))[0];
+  const rows=[]; let row=[], cell="", quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
+    else if(c===delimiter&&!quoted){row.push(cell);cell="";}
+    else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);row=[];cell="";}
+    else cell+=c;
+  }
+  row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);
+  return rows;
+}
+export async function parseCondutoresFile(file) {
+  const ext=String(file?.name||"").toLowerCase().split(".").pop();
+  if(!["xlsx","xls","csv"].includes(ext))throw new Error("Formato inválido. Utilize XLSX, XLS ou CSV.");
+  let rows=[],sheetName="CSV";
+  if(ext==="csv") rows=readCsv(await file.text());
+  else {
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true,raw:true});
+    if(!wb.SheetNames.length)throw new Error("O arquivo não possui abas.");
+    sheetName=wb.SheetNames.find(name=>norm(name)==="condutores")||wb.SheetNames[0];
+    rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:"",raw:true,blankrows:false});
+  }
+  const headerIndex=rows.findIndex(row=>{
+    const normalized=row.map(norm);
+    return normalized.includes("nome")&&normalized.includes("cpf")&&normalized.includes("matricula")&&normalized.includes("id");
+  });
+  if(headerIndex<0)throw new Error("Cabeçalho não localizado. Esperado: id, Nome, CPF e Matrícula.");
+  const headers=rows[headerIndex].map(v=>String(v??"").trim());
+  const indexes=new Map();
+  headers.forEach((header,index)=>{const key=norm(header);if(key&&!indexes.has(key))indexes.set(key,index);});
+  const dataRows=rows.slice(headerIndex+1).map((row,index)=>({row,line:headerIndex+index+2}))
+    .filter(({row})=>row.some(value=>String(value??"").trim()!==""));
+  if(dataRows.length>2000)throw new Error(`Limite excedido: foram encontradas ${dataRows.length} linhas. O máximo permitido é 2.000.`);
+  const records=dataRows.map(({row,line})=>{
+    const record={};
+    CONDUTOR_COLUMNS.forEach(field=>{
+      const index=indexes.get(norm(field));
+      record[field]=index===undefined?(DATE_FIELDS.has(field)?null:BOOL_FIELDS.has(field)?false:""):normalizeCell(field,row[index]);
+    });
+    return {record,line};
+  });
+  return {records,sheetName,headersFound:headers.length,sourceColumnCount:headers.filter(Boolean).length,totalRows:records.length};
+}
+export function cpfDigits(value){return digits(value);}
+export function stableDriverId(value){let h=2166136261;for(const c of String(value)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+export function prepareDriverImport(parsed, existingRecords) {
+  const byCpf=new Map(),byExternalId=new Map();
+  (existingRecords||[]).forEach(item=>{
+    const cpf=digits(item.CPF||item.cpf||item.dadosOriginais?.CPF);
+    const external=String(item.idExterno||item.idOrigem||item.dadosOriginais?.id||item.id||"").trim();
+    if(cpf)byCpf.set(cpf,item);
+    if(external)byExternalId.set(external,item);
+  });
+  const seen=new Set();
+  return parsed.records.map(({record,line})=>{
+    const cpf=digits(record.CPF),external=String(record.id||"").trim();
+    const key=cpf?`cpf:${cpf}`:external?`id:${external}`:"";
+    let error="";
+    if(!record.Nome)error="Nome não informado.";
+    if(!key)error="Informe CPF válido ou ID externo.";
+    else if(cpf&&cpf.length!==11)error="CPF deve conter 11 dígitos.";
+    else if(seen.has(key))error="Registro duplicado dentro do próprio arquivo.";
+    if(key)seen.add(key);
+    const existing=(cpf&&byCpf.get(cpf))||(external&&byExternalId.get(external))||null;
+    const docId=existing?.id||stableDriverId(cpf?`cpf:${cpf}`:`id:${external}`);
+    const payload={};
+    CONDUTOR_COLUMNS.forEach(field=>{
+      const incoming=record[field];
+      const empty=incoming===""||incoming===null||incoming===undefined;
+      const existingValue=existing?.[field]??existing?.dadosOriginais?.[field];
+      payload[field]=empty&&existingValue!==undefined&&existingValue!==null&&existingValue!==""?existingValue:incoming;
+    });
+    payload.id=external||existing?.idExterno||existing?.dadosOriginais?.id||"";
+    payload.CPF=cpf||digits(existing?.CPF||"");
+    payload.dadosOriginais={...(existing?.dadosOriginais||{}),...Object.fromEntries(CONDUTOR_COLUMNS.map(field=>[field,payload[field]]))};
+    return {...record,...payload,_line:line,_error:error,_duplicate:Boolean(error),_action:existing?"Atualizar":"Novo",_docId:docId};
+  });
+}
