@@ -8,9 +8,9 @@ export const BOOL_FIELDS = new Set([
   "Em Afastamento","Possui Responsáveis","Habilitado à Dirigir","CNH Exerce Atividade Remunerada",
   "Tem Recorte Assinatura CNH","Tem Exame Toxicológico","Curso Direção Defensiva","Termo Responsabilidade",
   "Documentação","Dirige Veículo Frota","Cargo Elegível à Veículo","Condutor Principal",
-  "Condutor Secundário","Permite Uso Pool Veículos","Permite Uso Carona Corporativa",
+  "Permite Uso Pool Veículos","Permite Uso Carona Corporativa",
   "Pertence Multi Condutores","Consulta CNH Suspensa","Tem Extrato Pontuação CNH",
-  "Tem Acesso Sistema"
+  "Tem Acesso Sistema","Tem Chamado INC","Consulta CNH Impedimento"
 ]);
 
 const DATE_FIELDS = new Set([
