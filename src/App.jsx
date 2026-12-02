@@ -524,7 +524,7 @@ export default function App() {
       <header className="new-topbar">
         <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
         <div className="global-context">
-          <label className="global-search"><Search size={16}/><input ref={globalSearchRef} value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));if(hit)setPage(hit[1]);}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais..."/><kbd>Ctrl K</kbd></label>
+          <label className="global-search"><Search size={16}/><input ref={globalSearchRef} value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));setPage(hit?hit[1]:"dashboard");}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais..."/><kbd>Ctrl K</kbd></label>
           <select aria-label="Filtrar grupos" title="Filtrar grupos" value={selectedGroup} onChange={e=>setSelectedGroup(e.target.value)}><option>Filtrar grupos</option><option>Todos os grupos</option><option>Leves</option><option>Pesados</option><option>Administrativo</option><option>Operacional</option></select>
           <input className="unit-context-input" aria-label="Unidade, filial ou código" value={selectedUnit} onChange={e=>setSelectedUnit(e.target.value)} placeholder="Unidade / filial / código"/>
         </div>
@@ -553,6 +553,7 @@ export default function App() {
 
         {page === "dashboard" && <HomeHub
           canEdit={canEdit}
+          globalSearch={globalSearch}
           user={user}
           recordsCount={records.length}
           vehicleCount={vehicleDocs.length}
