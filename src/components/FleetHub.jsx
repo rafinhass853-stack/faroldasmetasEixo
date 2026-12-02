@@ -11,7 +11,7 @@ const fmt = value => Number(value || 0).toLocaleString("pt-BR");
 const slug = value => norm(value).replace(/\s+/g, "_").slice(0, 90);
 const money = value => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const rawValue = (row, names) => { const entry = Object.entries(row?.dadosOriginais || {}).find(([key]) => names.includes(norm(key))); return entry?.[1] ?? ""; };
-const numeric = value => { const parsed = Number(String(value ?? "0").replace(/R\$/g, "").replace(/\./g, "").replace(",", ".").replace(/[^0-9.-]/g, "")); return Number.isFinite(parsed) ? parsed : 0; };
+const numeric = value => { const text = String(value ?? "0").replace(/R\$/g, "").replace(/\s/g, "").replace(/[^\d,.-]/g, ""); const normalized = text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text; const parsed = Number(normalized); return Number.isFinite(parsed) ? parsed : 0; };
 const hash = value => { let h = 2166136261; for (const char of String(value)) { h ^= char.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const sourceLabels = ["NextFleet", "Cobli", "Ticket Log", "Importação manual"];
 const checklistDescription = {
