@@ -69,6 +69,10 @@ function Field({ label, value, onChange, type = "text", placeholder = "" }) {
 export default function App() {
   const [page, setPage] = useState("dashboard");
   const [openTopMenu, setOpenTopMenu] = useState("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState("Todos os grupos");
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState({ abastecimento: true, alertas: false, checklist: false });
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -489,10 +493,27 @@ export default function App() {
     return vehicleDocs.filter(item => normalize(item.placa).includes(term));
   }, [vehicleDocs, docSearch]);
 
-  return <div className="app-shell new-shell">
+  return <div className={sidebarCollapsed ? "app-shell new-shell sidebar-is-collapsed" : "app-shell new-shell"}>
     <main className="main-area">
+      <aside className={sidebarCollapsed ? "unified-sidebar collapsed" : "unified-sidebar"}>
+        <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>FROTA UNIFICADA</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
+        <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰" : "☰  Recolher menu"}</button>
+        <div className="sidebar-caption">PLATAFORMA</div>
+        {[
+          ["Cobli IA","dashboard"],["Início","dashboard"],["Cadastros","condutores"],["Financeiro","checklist:despesas"],["Operação / Operacional","abastecimento:paineis:painel_abastecimento"],["Segurança","alertas:listas:base_gestao"],["Eficiência","objetivo"],["Relatórios","dashboard"],["Outros painéis","dashboard"],["Regras","checklist:configuracao"],["Move for Good","dashboard"],["TED","dashboard"],["Integrações","checklist:configuracao"],["Fale Conosco","dashboard"]
+        ].map(([label,route],i)=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>setPage(route)}><span className="sidebar-symbol">{["✦","⌂","▤","$","⇄","⬡","◉","▥","▦","⚙","♧","⇧","⛓","?"][i]}</span>{!sidebarCollapsed && <span>{label}</span>}</button>)}
+        <div className="sidebar-caption">MINHA FROTA</div>
+        {[
+          ["Veículos","checklist:veiculo"],["Grupos de veículos","checklist:veiculo"],["Dispositivos","checklist:equipamento_veiculo"],["Motoristas","condutores"],["Identificadores","checklist:equipamento_veiculo"],["Situação operacional","checklist:veiculo"],["Pedidos","checklist:solicitacoes"]
+        ].map(([label,route])=><button key={label} title={label} className="sidebar-link" onClick={()=>setPage(route)}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed && <span>{label}</span>}</button>)}
+        {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>NEXTfleet · COBLI · TICKET LOG</small></div>}
+      </aside>
       <header className="new-topbar">
         <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
+        <div className="global-context">
+          <label className="global-search"><Search size={16}/><input value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));if(hit)setPage(hit[1]);}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais…"/><kbd>Ctrl K</kbd></label>
+          <select aria-label="Filtrar grupos" value={selectedGroup} onChange={e=>setSelectedGroup(e.target.value)}><option>Todos os grupos</option><option>Leves</option><option>Pesados</option><option>Administrativo</option><option>Operacional</option></select>
+        </div>
         <nav className="top-menu">
           {[
             ["Recursos",[["Home","dashboard"],["Novo Condutor","condutores"],["Cadastrar Novos Condutores em Lote","condutores"],["Condutores","condutores"]]],
@@ -506,7 +527,9 @@ export default function App() {
         </nav>
         <div className="new-user-area">
           <span className="new-date">{today}</span>
-          {canEdit ? <button className="user-pill" onClick={() => signOut(auth)}><span className="user-avatar">{initials(user?.email || "GF")}</span><span><b>{user?.email?.split("@")[0]}</b><small>Sair da conta</small></span><LogOut size={14}/></button> : <button className="user-pill" onClick={() => setLoginOpen(true)}><span className="user-avatar">GF</span><span><b>Gestão de Frotas</b><small>Entrar</small></span><LogIn size={14}/></button>}
+          <button className="top-icon-button" title="Notificações" onClick={()=>setNotificationsOpen(v=>!v)}>♧<i/></button>
+          {notificationsOpen&&<div className="notification-popover"><b>Notificações</b><p>Nenhuma notificação pendente.</p></div>}
+          {canEdit ? <button className="user-pill" onClick={() => signOut(auth)}><span className="user-avatar">{initials(user?.email || "GF")}</span><span><b>{user?.email?.split("@")[0]}</b><small>Atalhos do usuário · Sair</small></span><LogOut size={14}/></button> : <button className="user-pill" onClick={() => setLoginOpen(true)}><span className="user-avatar">GF</span><span><b>Gestão de Frotas</b><small>Atalhos do usuário · Entrar</small></span><LogIn size={14}/></button>}
         </div>
       </header>
       <div className="content-area">
