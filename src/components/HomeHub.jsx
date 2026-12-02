@@ -33,7 +33,7 @@ const recent = [
 ];
 const norm = v => String(v ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
 
-export default function HomeHub({canEdit,user,recordsCount,vehicleCount,crlvCount,onNavigate,onLogin}) {
+export default function HomeHub({canEdit,user,globalSearch="",recordsCount,vehicleCount,crlvCount,onNavigate,onLogin}) {
  const [driverTerm,setDriverTerm]=useState("");
  const [featureTerm,setFeatureTerm]=useState("");
  const [drivers,setDrivers]=useState([]);
@@ -42,6 +42,7 @@ export default function HomeHub({canEdit,user,recordsCount,vehicleCount,crlvCoun
  const [showDriverResults,setShowDriverResults]=useState(false);
  useEffect(()=>{let alive=true;if(!canEdit||!db)return;setDriverBusy(true);getDocs(collection(db,"condutores_farol")).then(s=>{if(alive)setDrivers(s.docs.map(d=>({id:d.id,...d.data()})));}).catch(()=>{}).finally(()=>{if(alive)setDriverBusy(false);});return()=>{alive=false};},[canEdit]);
  useEffect(()=>{try{window.localStorage.setItem("farol-favorites",JSON.stringify(favorites))}catch{}},[favorites]);
+ useEffect(()=>{if(globalSearch){setDriverTerm(globalSearch);setShowDriverResults(globalSearch.trim().length>=2)}},[globalSearch]);
  const matchedDrivers=useMemo(()=>{const q=norm(driverTerm);if(q.length<2)return[];return drivers.filter(d=>{const fields=[d.nome,d.Nome,d.condutor,d.name,d.matricula,d.Matrícula,d.cpf,d.CPF,d.email,d.Email,d.id];return norm(fields.join(" ")).includes(q)}).slice(0,8)},[drivers,driverTerm]);
  const visibleModules=useMemo(()=>modules.filter(m=>norm(m[0]+" "+m[3]).includes(norm(featureTerm))),[featureTerm]);
  const favoriteModules=modules.filter(m=>favorites.includes(m[0]));
