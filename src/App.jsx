@@ -508,10 +508,6 @@ export default function App() {
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
-        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{isFleetPage ? activeMenuLabel : page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Farol de condutores" : "Gestão da equipe"}</h1><p>{isFleetPage ? "Gestão integrada da frota · NextFleet + Cobli + Ticket Log." : page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : page === "condutores" ? "Auditoria operacional de condutores com regras e dados da planilha." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
-        {loadError && <div className="alert warning">{loadError}</div>}
-        {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
-
         {page === "dashboard" && <HomeHub
           canEdit={canEdit}
           user={user}
