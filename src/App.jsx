@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { Activity, ArrowDownToLine, Check, ChevronRight, CircleHelp, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
+import { Activity, ArrowDownToLine, Bell, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, Fuel, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
 import { metas as baseMetas } from "./data/metas";
 import DriversPanel from "./components/DriversPanel.jsx";
+import FleetHub from "./components/FleetHub.jsx";
+import { FLEET_MENU, fleetPageLabel } from "./data/fleetMenu.js";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from "firebase/firestore";
@@ -65,6 +67,7 @@ function Field({ label, value, onChange, type = "text", placeholder = "" }) {
 
 export default function App() {
   const [page, setPage] = useState("dashboard");
+  const [expandedMenus, setExpandedMenus] = useState({ abastecimento: true, alertas: false, checklist: false });
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -140,9 +143,12 @@ export default function App() {
   const menu = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "condutores", label: "Condutores", icon: ClipboardList },
-    { id: "objetivo", label: "Objetivo", icon: Target },
+    ...FLEET_MENU.map(group => ({ ...group, icon: group.id === "abastecimento" ? Fuel : group.id === "alertas" ? Bell : ClipboardCheck })),
+    { id: "objetivo", label: "Objetivos", icon: Target },
     { id: "equipe", label: "Equipe", icon: Users }
   ];
+  const activeMenuLabel = page.includes(":") ? fleetPageLabel(page) : (menu.find(entry => entry.id === page)?.label || "Gestão integrada");
+  const isFleetPage = page.startsWith("abastecimento:") || page.startsWith("alertas:") || page.startsWith("checklist:");
 
   async function login(event) {
     event.preventDefault(); setLoginError("");
@@ -485,14 +491,25 @@ export default function App() {
     <aside className="sidebar">
       <div className="brand"><img src={LOGO} alt="EIXO SP"/><span/><div><b>FAROL DAS METAS</b><small>EQUIPE DANIEL · 2026</small></div></div>
       <div className="team-tag"><i/> EQUIPE DANIEL <small>ACESSO POR LINK</small></div>
-      <p className="nav-caption">PAINEL EXECUTIVO</p>
-      <nav>{menu.map(item => { const Icon = item.icon; return <button key={item.id} className={page === item.id ? "nav-item active" : "nav-item"} onClick={() => setPage(item.id)}><Icon size={18}/>{item.label}<ChevronRight size={15}/></button>; })}</nav>
+      <p className="nav-caption">MÓDULOS DA GESTÃO</p>
+      <nav className="main-navigation">{menu.map(entry => {
+        const Icon = entry.icon;
+        if (!entry.sections && !entry.items) return <button key={entry.id} className={page === entry.id ? "nav-item active" : "nav-item"} onClick={() => setPage(entry.id)}><Icon size={18}/>{entry.label}<ChevronRight size={15}/></button>;
+        const expanded = Boolean(expandedMenus[entry.id]);
+        const active = page.startsWith(entry.id + ":");
+        return <div className="nav-group" key={entry.id}>
+          <button className={active ? "nav-item nav-group-trigger active" : "nav-item nav-group-trigger"} onClick={() => setExpandedMenus(old => ({ ...old, [entry.id]: !old[entry.id] }))}><Icon size={18}/>{entry.label}<ChevronDown className={expanded ? "nav-chevron expanded" : "nav-chevron"} size={14}/></button>
+          {expanded && <div className="nav-submenu">
+            {entry.sections ? entry.sections.map(section => <div className="nav-subsection" key={section.id}><small>{section.label}</small>{section.items.map(([id,label]) => { const route = entry.id + ":" + section.id + ":" + id; return <button key={id} className={page === route ? "nav-subitem active" : "nav-subitem"} onClick={() => setPage(route)}>{label}</button>; })}</div>) : <div className="nav-subsection checklist-links">{entry.items.map(([id,label]) => { const route = entry.id + ":" + id; return <button key={id} className={page === route ? "nav-subitem active" : "nav-subitem"} onClick={() => setPage(route)}>{label}</button>; })}</div>}
+          </div>}
+        </div>;
+      })}</nav>
       <div className="sidebar-bottom"><div className="side-note"><ShieldCheck/><b>Dados centralizados</b><p>Atualizações salvas no Firestore para consulta da equipe.</p></div><div className="side-user"><div>GF</div><span><b>Gestão de Frotas</b><small>Farol 2026</small></span></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div><span>FAROL DAS METAS</span><b>/ {menu.find(x => x.id === page)?.label}</b></div><div className="top-actions"><span className="today">{today}</span>{canEdit ? <button onClick={() => signOut(auth)}><LogOut size={15}/> Sair</button> : <button onClick={() => setLoginOpen(true)}><LogIn size={15}/> Entrar</button>}<div className="avatar">GF</div></div></header>
+      <header className="topbar"><div><span>FAROL DAS METAS</span><b>/ {activeMenuLabel}</b></div><div className="top-actions"><span className="today">{today}</span>{canEdit ? <button onClick={() => signOut(auth)}><LogOut size={15}/> Sair</button> : <button onClick={() => setLoginOpen(true)}><LogIn size={15}/> Entrar</button>}<div className="avatar">GF</div></div></header>
       <div className="content-area">
-        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Farol de condutores" : "Gestão da equipe"}</h1><p>{page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : page === "condutores" ? "Auditoria operacional de condutores com regras e dados da planilha." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
+        <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · EQUIPE DANIEL</div><h1>{isFleetPage ? activeMenuLabel : page === "dashboard" ? "Visão geral das metas" : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Farol de condutores" : "Gestão da equipe"}</h1><p>{isFleetPage ? "Gestão integrada da frota · NextFleet + Cobli + Ticket Log." : page === "dashboard" ? "Indicadores para acompanhar resultados e orientar decisões." : page === "objetivo" ? "Cadastro fiel às definições gerenciais, sem criar critérios automaticamente." : page === "condutores" ? "Auditoria operacional de condutores com regras e dados da planilha." : "Integrantes, fotos e mensagens da equipe responsável."}</p></div>{page === "dashboard" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
@@ -571,6 +588,7 @@ export default function App() {
         </>}
 
         {page === "condutores" && <DriversPanel canEdit={canEdit}/>}
+        {isFleetPage && <FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/>}
 
         {page === "objetivo" && <section className="panel objective-panel"><div className="section-title"><div><h2>Objetivos cadastrados</h2><p>Os campos refletem o que a gestão definiu. Só altere com a definição oficial em mãos.</p></div>{canEdit && <button className="solid-btn" onClick={() => openObjective()}><Plus size={16}/> Novo objetivo</button>}</div><div className="objective-cards">{objectives.map(item => <article className="objective-card" key={item.id}><div className="objective-card-top"><span>OBJETIVO {item.numero}</span><b>{fmt(item.peso)} pontos</b></div><h3>{item.titulo}</h3><p>{item.descricao}</p><dl><div><dt>Indicador / evidência</dt><dd>{item.indicador || item.evidencia || "Não detalhado no cadastro original."}</dd></div><div><dt>Meta definida</dt><dd>{item.meta || "Não detalhada no cadastro original."}</dd></div><div><dt>Critério de avaliação</dt><dd>{item.criterio || "Aguardando definição oficial da gestão."}</dd></div></dl>{canEdit && <div className="card-actions"><button onClick={() => openObjective(item)}>Editar</button><button className="delete-btn" onClick={() => deleteObjective(item.id)}><Trash2 size={14}/> Excluir</button></div>}</article>)}</div>{canEdit && <button className="solid-btn save-objectives" onClick={saveObjectives}><Save size={15}/> Salvar alterações</button>}</section>}
 
