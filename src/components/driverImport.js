@@ -151,7 +151,7 @@ export function prepareDriverImport(parsed, existingRecords) {
       const incoming=record[field];
       const empty=incoming===""||incoming===null||incoming===undefined;
       const existingValue=existing?.[field]??existing?.dadosOriginais?.[field];
-      payload[field]=empty&&existingValue!==undefined&&existingValue!==null&&existingValue!==""?existingValue:incoming;
+      payload[field]=empty&&!DATE_FIELDS.has(field)&&existingValue!==undefined&&existingValue!==null&&existingValue!==""?existingValue:incoming;
     });
     payload.id=external||existing?.idExterno||existing?.dadosOriginais?.id||"";
     payload.CPF=cpf||digits(existing?.CPF||"");
