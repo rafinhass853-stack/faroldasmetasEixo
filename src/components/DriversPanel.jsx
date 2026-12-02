@@ -81,6 +81,7 @@ export default function DriversPanel({ canEdit }) {
 
   async function loadRecords() {
     if (!db) { setMessage("Firebase não configurado."); setLoading(false); return; }
+    if (!canEdit) { setRecords([]); setMessage("Entre com uma conta autorizada para consultar a base de condutores."); setLoading(false); return; }
     setLoading(true);
     try {
       const snapshot = await getDocs(collection(db, "condutores_farol"));
@@ -91,7 +92,7 @@ export default function DriversPanel({ canEdit }) {
       setMessage("Não foi possível carregar a base de condutores. Confira as regras do Firestore.");
     } finally { setLoading(false); }
   }
-  useEffect(() => { loadRecords(); }, []);
+  useEffect(() => { loadRecords(); }, [canEdit]);
 
   async function readWorkbook(file) {
     if (!file) return;
