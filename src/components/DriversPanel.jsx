@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { collection, doc, getDocs, setDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDocs, writeBatch } from "firebase/firestore";
 import { AlertTriangle, CheckCircle2, CircleHelp, FileSpreadsheet, RefreshCw, Search, ShieldAlert, Upload, Users } from "lucide-react";
 import { db } from "../services/firebase";
 
@@ -126,11 +126,11 @@ export default function DriversPanel({ canEdit }) {
     const headers = matrix[headerRowIndex].map((value, index) => clean(value) || `Coluna ${index + 1}`);
     const rows = matrix.slice(headerRowIndex + 1)
       .filter(row => getCell(row, headers, ["matricula condutor"]) || getCell(row, headers, ["nome condutor"]))
-      .map(row => {
+      .map((row, sourceIndex) => {
         const matricula = getCell(row, headers, ["matricula condutor"]);
         const nome = getCell(row, headers, ["nome condutor"]);
         const matriculaNormalizada = getCell(row, headers, ["matricula normalizada"]) || normalizeMatricula(matricula);
-        return { matricula, matriculaNormalizada, nome, raw: Object.fromEntries(headers.map((header, index) => [header, clean(row[index])])), sourceRow: row };
+        return { matricula, matriculaNormalizada, nome, sourceIndex, raw: Object.fromEntries(headers.map((header, index) => [header, clean(row[index])])), sourceRow: row };
       });
     if (!rows.length) { setPreview(null); setMessage("A aba foi localizada, mas não encontrei registros de condutores abaixo do cabeçalho."); return; }
     const frequencies = rows.reduce((acc, item) => { const key = item.matriculaNormalizada; if (key) acc[key] = (acc[key] || 0) + 1; return acc; }, {});
@@ -159,7 +159,7 @@ export default function DriversPanel({ canEdit }) {
       for (let start = 0; start < preview.rows.length; start += 400) {
         const batch = writeBatch(db);
         preview.rows.slice(start, start + 400).forEach(item => {
-          const id = hash(`${item.matriculaNormalizada}|${norm(item.nome)}`);
+          const id = hash(`${item.matriculaNormalizada}|${norm(item.nome)}|${item.sourceIndex}`);
           batch.set(doc(db, "condutores_farol", id), {
             matricula: item.matricula,
             matriculaNormalizada: item.matriculaNormalizada,
@@ -172,6 +172,7 @@ export default function DriversPanel({ canEdit }) {
             pendencias: item.pendencias,
             dadosOriginais: item.raw,
             origemAba: preview.sheetName,
+            linhaOrigem: item.sourceIndex + 1,
             atualizadoEm: importedAt
           }, { merge: true });
         });
@@ -221,7 +222,7 @@ export default function DriversPanel({ canEdit }) {
         <button className="solid-btn" onClick={preparePreview} disabled={!canEdit || !workbook || !sheetName || importing}>Gerar prévia</button>
         <button className="solid-btn" onClick={importDrivers} disabled={!canEdit || !preview || importing}><Upload size={15}/>{importing ? "Importando…" : "Confirmar importação"}</button>
       </div>
-      {preview && <div className="drivers-preview"><b>Prévia: {fmt(preview.rows.length)} registros · {preview.sheetName}</b><div className="drivers-preview-stats">{priorities.map(item => <span key={item.id}>{item.label}: <strong>{fmt(preview.rows.filter(row => row.prioridade === item.id).length)}</strong></span>)}</div><small>Os dados só serão gravados após clicar em “Confirmar importação”. A atualização usa matrícula + nome como chave e não apaga registros anteriores.</small></div>}
+      {preview && <div className="drivers-preview"><b>Prévia: {fmt(preview.rows.length)} registros · {preview.sheetName}</b><div className="drivers-preview-stats">{priorities.map(item => <span key={item.id}>{item.label}: <strong>{fmt(preview.rows.filter(row => row.prioridade === item.id).length)}</strong></span>)}</div><div className="table-scroll drivers-preview-table"><table><thead><tr><th>Matrícula</th><th>Condutor</th><th>Prioridade</th><th>Validade CNH</th></tr></thead><tbody>{preview.rows.slice(0, 8).map((row, index) => <tr key={`${row.matriculaNormalizada}-${index}`}><td>{row.matricula || "—"}</td><td>{row.nome || "—"}</td><td>{row.prioridade}</td><td>{row.cnh || row.alertaCnh || "—"}</td></tr>)}</tbody></table></div><small>Mostrando até 8 linhas. Os dados só serão gravados após clicar em “Confirmar importação”. A chave usa matrícula, nome e posição na planilha; nenhum registro existente é excluído.</small></div>}
       {!canEdit && <p className="permission-note">Entre com uma conta autorizada para importar ou alterar a base.</p>}
     </div>
 
