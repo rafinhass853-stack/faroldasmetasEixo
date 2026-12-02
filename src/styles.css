@@ -247,3 +247,64 @@
 .shortcut-grid button>svg{color:#a2a6b5;flex-shrink:0}
 @media(max-width:1050px){.new-shell{padding-left:70px}.unified-sidebar{width:70px;align-items:center;padding-left:9px;padding-right:9px}.sidebar-brand{justify-content:center;padding-left:0;padding-right:0}.sidebar-brand span,.sidebar-link>span:not(.sidebar-symbol),.sidebar-caption,.sidebar-collapse{font-size:0}.sidebar-link{justify-content:center;padding:7px}.sidebar-symbol{font-size:13px}.sidebar-bottom-note{display:none}.global-context{order:3;flex-basis:100%}.new-topbar{padding-top:9px;padding-bottom:9px}}
 @media(max-width:760px){.new-shell,.sidebar-is-collapsed{padding-left:0}.unified-sidebar,.unified-sidebar.collapsed{position:static;width:100%;height:auto;max-height:210px;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;overflow:auto;padding:8px 10px}.sidebar-brand{min-width:100%;min-height:35px;border:0;padding:0}.sidebar-brand img{width:42px}.sidebar-brand span{display:grid}.sidebar-collapse{width:auto;font-size:8px}.sidebar-caption,.sidebar-bottom-note{display:none}.sidebar-link{width:auto;min-height:30px;flex:0 0 auto;padding:6px 8px}.sidebar-link>span:not(.sidebar-symbol){display:inline!important;font-size:8px}.sidebar-symbol{width:17px;height:17px;flex-basis:17px;font-size:10px}.new-topbar{position:static}.shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.new-user-area{margin-left:0}.global-context{min-width:100%}.global-context select{max-width:115px}}
+
+
+/* Tema institucional EIXO SP — frota unificada */
+:root{
+  --blue:#1D5B96;
+  --blue2:#0B2545;
+  --ink:#111827;
+  --muted:#5A6577;
+  --line:#DCE3EC;
+  color:#111827;
+  background:#F4F6F9;
+}
+body{background:#F4F6F9;color:#111827}
+.new-shell{background:#F4F6F9}
+.unified-sidebar{background:#0B2545;color:#fff}
+.sidebar-link{color:#E6EDF5}
+.sidebar-link:hover,.sidebar-link.active{background:#1D5B96;color:#fff}
+.sidebar-link.active{box-shadow:inset 3px 0 #fff}
+.sidebar-symbol{background:#ffffff16;color:#dce9f7}
+.sidebar-caption{color:#a9bfd7}
+.sidebar-collapse{border-color:#ffffff35;background:#ffffff12}
+.new-topbar{background:#fff;border-bottom-color:#DCE3EC}
+.new-brand,.new-brand b{color:#0B2545}
+.top-menu .top-menu-trigger{color:#334155}
+.top-menu .top-menu-trigger:hover,.top-menu .top-menu-trigger.open{background:#EAF1F8;color:#1D5B96}
+.top-menu-dropdown{border-color:#DCE3EC}
+.top-menu-dropdown button:hover{background:#F4F6F9;color:#1D5B96}
+.global-search{background:#F8FAFC;border-color:#DCE3EC;color:#5A6577}
+.global-search:focus-within{border-color:#1D5B96;box-shadow:0 0 0 3px #1D5B9618}
+.global-search input,.unit-context-input{color:#111827}
+.global-context select,.unit-context-input{height:38px;max-width:160px;min-width:120px;border:1px solid #DCE3EC;border-radius:7px;background:#fff;padding:0 9px;color:#5A6577;font-size:8px}
+.global-context select:focus,.unit-context-input:focus{outline:0;border-color:#1D5B96;box-shadow:0 0 0 3px #1D5B9618}
+.top-icon-button{border-color:#DCE3EC;color:#0B2545}
+.user-pill{border-color:#DCE3EC;color:#334155}
+.user-avatar{background:#0B2545}
+.home-welcome{border-color:#DCE3EC;background:linear-gradient(110deg,#fff,#F4F7FB)}
+.home-kicker,.home-section-title>div{color:#1D5B96}
+.home-welcome h1,.home-section-title h2{color:#111827}
+.home-welcome p,.home-muted{color:#5A6577}
+.home-kpis>div,.recent-actions button,.favorite-chips button,.module-tile,.shortcut-grid button{border-color:#DCE3EC;background:#fff}
+.home-kpis b{color:#0B2545}
+.quick-driver-search,.feature-search{border-color:#DCE3EC;background:#fff;color:#5A6577}
+.quick-driver-search input,.feature-search input{color:#111827}
+.quick-driver-search:focus-within,.feature-search:focus-within{border-color:#1D5B96;box-shadow:0 0 0 3px #1D5B9618}
+.driver-search-results{border-color:#DCE3EC}
+.driver-search-results button:hover,.recent-actions button:hover,.shortcut-grid button:hover{background:#F4F7FA;border-color:#9DB7D0}
+.recent-actions button>svg:first-child,.shortcut-grid button>span{color:#1D5B96}
+.module-icon{background:#EAF1F8;color:#1D5B96}
+.module-copy b{color:#111827}
+.module-copy small{color:#5A6577}
+.module-tile:hover{border-color:#9DB7D0;box-shadow:0 8px 20px #0B254510}
+.module-open em{background:#EAF5EF;color:#18794E}
+.module-star.selected,.favorite-chips button svg{color:#1D5B96}
+.favorite-chips button{color:#0B2545}
+.shortcut-grid button>span{background:#EAF1F8}
+.notification-popover{border-color:#DCE3EC}
+.new-shell .content-area{background:#F4F6F9}
+.new-shell .page-heading h1{color:#111827}
+.new-shell .page-heading p{color:#5A6577}
+@media(max-width:1050px){.global-context select,.unit-context-input{max-width:145px;min-width:105px}}
+@media(max-width:760px){.global-context{gap:6px;flex-wrap:wrap}.global-context select,.unit-context-input{flex:1;max-width:none;min-width:0}.global-search{flex-basis:100%}}
