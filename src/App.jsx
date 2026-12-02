@@ -491,7 +491,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="brand"><img src={LOGO} alt="EIXO SP"/><span/><div><b>FAROL DAS METAS</b><small>EQUIPE DANIEL · 2026</small></div></div>
       <div className="team-tag"><i/> EQUIPE DANIEL <small>ACESSO POR LINK</small></div>
-      <p className="nav-caption">PAINEL EXECUTIVO</p>
+      <p className="nav-caption">MÓDULOS DA GESTÃO</p>
       <nav className="main-navigation">{menu.map(entry => {
         const Icon = entry.icon;
         if (!entry.sections && !entry.items) return <button key={entry.id} className={page === entry.id ? "nav-item active" : "nav-item"} onClick={() => setPage(entry.id)}><Icon size={18}/>{entry.label}<ChevronRight size={15}/></button>;
