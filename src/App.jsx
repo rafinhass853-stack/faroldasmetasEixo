@@ -269,7 +269,7 @@ export default function App() {
           const rowIndex = start + offset;
           const id = rowKey(row, rowIndex);
           batch.set(doc(db, "multas_importadas", id), {
-            ...row, _importBatch: batchId, _importedAt: new Date().toISOString(), _source: "NextFleet"
+            ...row, _importBatch: batchId, _importedAt: new Date().toISOString(), _source: "Importação externa"
           }, { merge: true });
         });
         await batch.commit();
@@ -359,7 +359,7 @@ export default function App() {
           veiculo: pickFields(row, metadataFields),
           dadosDocumentais: pickFields(row, documentFields),
           baseImportada: true,
-          origemBase: "NextFleet",
+          origemBase: "Base importada",
           baseAtualizadaEm: new Date().toISOString()
         });
       }
@@ -493,7 +493,7 @@ export default function App() {
     const csv = [headers.map(escape).join(";"), ...records.map(r => headers.map(h => escape(r[h])).join(";"))].join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href = url; a.download = "Farol_Multas_NextFleet.csv"; a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = "Farol_Multas_EixoSP.csv"; a.click(); URL.revokeObjectURL(url);
   }
 
   const selectedRecords = useMemo(() => {
@@ -513,13 +513,13 @@ export default function App() {
         <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰  Menu" : "☰  Menu · Recolher"}</button>
         <div className="sidebar-caption">PLATAFORMA</div>
         {[
-          ["Cobli IA","dashboard"],["Início","dashboard"],["Cadastros","condutores"],["Financeiro","checklist:despesas"],["Operação / Operacional","abastecimento:paineis:painel_abastecimento"],["Segurança","alertas:listas:base_gestao"],["Eficiência","objetivo"],["Relatórios","dashboard"],["Outros painéis","dashboard"],["Regras","checklist:configuracao"],["Move for Good","dashboard"],["TED","dashboard"],["Integrações","checklist:configuracao"],["Fale Conosco","dashboard"]
+          ["Assistente IA","dashboard"],["Início","dashboard"],["Cadastros","condutores"],["Financeiro","checklist:despesas"],["Operação / Operacional","abastecimento:paineis:painel_abastecimento"],["Segurança","alertas:listas:base_gestao"],["Eficiência","objetivo"],["Relatórios","dashboard"],["Outros painéis","dashboard"],["Regras","checklist:configuracao"],["Move for Good","dashboard"],["TED","dashboard"],["Integrações","checklist:configuracao"],["Fale Conosco","dashboard"]
         ].map(([label,route],i)=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>setPage(route)}><span className="sidebar-symbol">{["✦","⌂","▤","$","⇄","⬡","◉","▥","▦","⚙","♧","⇧","⛓","?"][i]}</span>{!sidebarCollapsed && <span>{label}</span>}</button>)}
         <div className="sidebar-caption">MINHA FROTA</div>
         {[
           ["Veículos","checklist:veiculo"],["Grupos de veículos","checklist:veiculo"],["Dispositivos","checklist:equipamento_veiculo"],["Motoristas","condutores"],["Identificadores","checklist:equipamento_veiculo"],["Situação operacional","checklist:veiculo"],["Pedidos","checklist:solicitacoes"]
         ].map(([label,route])=><button key={label} title={label} className="sidebar-link" onClick={()=>setPage(route)}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed && <span>{label}</span>}</button>)}
-        {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>NEXTfleet · COBLI · TICKET LOG</small></div>}
+        {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
       </aside>
       <header className="new-topbar">
         <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
@@ -547,7 +547,7 @@ export default function App() {
         </div>
       </header>
       <div className="content-area">
-        {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Condutores" : "Gestão da equipe"}</h1><p>{isFleetPage ? "Gestão integrada da frota · NextFleet + Cobli + Ticket Log." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
+        {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Condutores" : "Gestão da equipe"}</h1><p>{isFleetPage ? "Gestão integrada da frota EIXO SP." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
@@ -574,7 +574,7 @@ export default function App() {
 
     {selectedVehicleHistory && <div className="modal-backdrop" onClick={() => setSelectedVehicleHistory(null)}><section className="detail-modal vehicle-history-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedVehicleHistory(null)}><X/></button><div className="eyebrow">HISTÓRICO DOCUMENTAL</div><h2>CRLV · {selectedVehicleHistory.placa}</h2><p>Versões anteriores são mantidas no Storage; anexar um novo arquivo não apaga o histórico.</p><div className="vehicle-history-list">{[...(selectedVehicleHistory.crlvHistory || [])].reverse().map((version, index) => <div key={version.storagePath || index}><span><b>{version.fileName || "CRLV"}</b><small>{version.updatedAt ? new Date(version.updatedAt).toLocaleString("pt-BR") : "Data não informada"} · {(Number(version.size || 0) / (1024 * 1024)).toFixed(2)} MB</small></span><div className="document-row-actions"><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version })}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version }, true)}><Download size={13}/> Baixar</button></div></div>)}</div><button className="outline-btn modal-done" onClick={() => setSelectedVehicleHistory(null)}>Fechar</button></section></div>}
 
-    {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados do NextFleet. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}
+    {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados para o sistema. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}
 
     {objectiveForm && <div className="modal-backdrop" onClick={() => setObjectiveForm(null)}><form className="detail-modal edit-modal" onSubmit={commitObjective} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setObjectiveForm(null)}><X/></button><h2>{objectives.some(x => x.id === objectiveForm.id) ? "Editar objetivo" : "Novo objetivo"}</h2><p>Preencha somente com as informações oficiais fornecidas pela gestão.</p><Field label="Título" value={objectiveForm.titulo} onChange={v => setObjectiveForm(o => ({ ...o, titulo: v }))}/><Field label="Descrição oficial" value={objectiveForm.descricao} onChange={v => setObjectiveForm(o => ({ ...o, descricao: v }))}/><Field label="Indicador / evidência" value={objectiveForm.indicador || objectiveForm.evidencia} onChange={v => setObjectiveForm(o => ({ ...o, indicador: v }))}/><Field label="Meta definida" value={objectiveForm.meta} onChange={v => setObjectiveForm(o => ({ ...o, meta: v }))}/><Field label="Peso em pontos" type="number" value={objectiveForm.peso} onChange={v => setObjectiveForm(o => ({ ...o, peso: Number(v) }))}/><label className="field"><span>Critério oficial de avaliação</span><textarea value={objectiveForm.criterio || ""} onChange={e => setObjectiveForm(o => ({ ...o, criterio: e.target.value }))}/></label><button className="solid-btn" type="submit"><Save size={15}/> Salvar objetivo</button></form></div>}
 
