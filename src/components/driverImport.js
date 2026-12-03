@@ -10,7 +10,7 @@ export const BOOL_FIELDS = new Set([
   "Documentação","Dirige Veículo Frota","Cargo Elegível à Veículo","Condutor Principal",
   "Permite Uso Pool Veículos","Permite Uso Carona Corporativa",
   "Pertence Multi Condutores","Consulta CNH Suspensa","Tem Extrato Pontuação CNH",
-  "Tem Acesso Sistema","Tem Chamado INC","Consulta CNH Impedimento"
+  "Tem Acesso Sistema","Consulta CNH Impedimento","Consulta CNH Impedimento"
 ]);
 
 const DATE_FIELDS = new Set([
@@ -72,7 +72,11 @@ function normalizeCell(field, value) {
     if (/^-?\d+(?:\.\d+)?e[+-]?\d+$/i.test(phone)) { const n=Number(phone); return Number.isFinite(n) ? String(Math.trunc(n)) : phone; }
     return phone;
   }
-  return textValue(value);
+  const v=textValue(value);
+  if(field==="Email"||field==="Copiar Email")return v.toLowerCase();
+  if(field==="Informação Adicional 1")return v;
+  if(["Matrícula","Centro Custo","Número CNH","CNH Renach"].includes(field))return v;
+  return v.toLocaleUpperCase("pt-BR");
 }
 function readCsv(text) {
   const lines = String(text).replace(/^\uFEFF/,"").split(/\r?\n/);
@@ -89,6 +93,34 @@ function readCsv(text) {
   }
   row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);
   return rows;
+}
+
+// Completa os campos oficiais vazios com os dados complementares do RH.
+const SUPPLEMENT_ALIASES={
+ "Matrícula":["Matricula","Matrícula3"],"Nome":["Nome3","Nome2","Nome9"],"Status":["Status2","Sit. Folha"],
+ "Data Admissão":["Data Admissao"],"Data Demissão":["Dt. Demissao"],"Cargo":["Funcao Descricao"],
+ "Centro Custo":["C Custo"],"Centro Custo Descrição":["C Custo Descricao"],"Diretoria":["Diretoria4"],
+ "CPF":["CPF5","CPF4"],"Data Nascimento":["Data Nascimento6"],"Município":["Municipio de Trabalho","Municipio","Nome Muni"],
+ "RG":["R.G."],"Responsável Imediato":["Gestor"],"Email":["Email8"],"Número CNH":["Numero Cart.Habil."],
+ "Categoria CNH":["Categoria CNH11","Categoria CNH6"],"Validade CNH":["Data de Validade CNH","Validade CNH7"],
+ "Data Primeira CNH":["Primeira Habilitacao CNH","Data da primeira CNH"],"Data Emissão CNH":["Data Emissao CNH"],"UF CNH":["UF CNH10"]
+};
+function sourceSupplement(field,source){
+ const get=name=>source.get(norm(name))??"";
+ for(const alias of SUPPLEMENT_ALIASES[field]||[]){const value=get(alias);if(textValue(value)!=="")return value;}
+ if(field==="Endereço"){
+  const street=[textValue(get("Tipo Logradouro")),textValue(get("Endereco"))].filter(Boolean).join(" ");
+  const parts=[[street,textValue(get("Numero"))].filter(Boolean).join(", "),[textValue(get("Complemento")),textValue(get("Bairro"))].filter(Boolean).join(" - "),[textValue(get("Municipio")),textValue(get("Estado"))].filter(Boolean).join(" - "),textValue(get("Cep"))?("CEP: "+textValue(get("Cep"))):""].filter(Boolean);
+  return parts.join(", ").toLocaleUpperCase("pt-BR");
+ }
+ if(field==="Telefone"){
+  const ddd=textValue(get("DDD Celular")),phone=textValue(get("Numero Celular"));
+  if(ddd&&phone)return "("+ddd+") "+phone;
+  const ddd2=textValue(get("DDD Telefone")),phone2=textValue(get("Telefone7"));
+  if(ddd2&&phone2)return "("+ddd2+") "+phone2;
+ }
+ if(field==="UF"){const state=textValue(get("Estado"));if(/^[A-Za-z]{2}$/.test(state))return state;}
+ return "";
 }
 export async function parseCondutoresFile(file) {
   const ext=String(file?.name||"").toLowerCase().split(".").pop();
@@ -108,21 +140,21 @@ export async function parseCondutoresFile(file) {
   if(headerIndex<0)throw new Error("Cabeçalho não localizado. Esperado: id, Nome, CPF e Matrícula.");
   const headers=rows[headerIndex].map(v=>String(v??"").trim());
   const mismatches=CONDUTOR_COLUMNS.map((expected,index)=>({expected,actual:headers[index]||"",index:index+1})).filter(item=>norm(item.expected)!==norm(item.actual));
-  if(headers.filter(Boolean).length!==114||mismatches.length){const detail=mismatches.slice(0,5).map(item=>"coluna "+item.index+": esperado '"+item.expected+"', recebido '"+(item.actual||"vazio")+"'").join("; ");throw new Error("Layout inválido: esperado exatamente 114 colunas na ordem oficial. "+detail);}
+  if(headers.filter(Boolean).length<114||mismatches.length){const detail=mismatches.slice(0,5).map(item=>"coluna "+item.index+": esperado '"+item.expected+"', recebido '"+(item.actual||"vazio")+"'").join("; ");throw new Error("Layout incompatível: as 114 primeiras colunas devem seguir a ordem oficial. "+detail);}
   const indexes=new Map();
   headers.forEach((header,index)=>{const key=norm(header);if(key&&!indexes.has(key))indexes.set(key,index);});
   const dataRows=rows.slice(headerIndex+1).map((row,index)=>({row,line:headerIndex+index+2}))
     .filter(({row})=>row.some(value=>String(value??"").trim()!==""));
   if(dataRows.length>2000)throw new Error(`Limite excedido: foram encontradas ${dataRows.length} linhas. O máximo permitido é 2.000.`);
   const records=dataRows.map(({row,line})=>{
+    const source=new Map();headers.forEach((header,index)=>{const key=norm(header);if(key)source.set(key,row[index]??"");});
     const record={};
-    CONDUTOR_COLUMNS.forEach(field=>{
-      const index=indexes.get(norm(field));
-      record[field]=index===undefined?(DATE_FIELDS.has(field)?null:BOOL_FIELDS.has(field)?false:""):normalizeCell(field,row[index]);
-    });
+    CONDUTOR_COLUMNS.forEach(field=>{let value=source.get(norm(field));if(value===undefined||textValue(value)==="")value=sourceSupplement(field,source);record[field]=normalizeCell(field,value);});
+    const dadosComplementares={};headers.slice(CONDUTOR_COLUMNS.length).forEach((header,index)=>{const value=row[CONDUTOR_COLUMNS.length+index];if(String(header||"").trim()&&String(value??"").trim()!=="")dadosComplementares[header]=textValue(value);});
+    record.dadosComplementares=dadosComplementares;
     return {record,line};
   });
-  return {records,sheetName,headersFound:headers.length,sourceColumnCount:headers.filter(Boolean).length,totalRows:records.length};
+  return {records,sheetName,headersFound:headers.length,sourceColumnCount:headers.filter(Boolean).length,complementaryColumnCount:Math.max(0,headers.filter(Boolean).length-114),totalRows:records.length};
 }
 export function cpfDigits(value){return digits(value);}
 export function stableDriverId(value){let h=2166136261;for(const c of String(value)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
@@ -155,7 +187,28 @@ export function prepareDriverImport(parsed, existingRecords) {
     });
     payload.id=external||existing?.idExterno||existing?.dadosOriginais?.id||"";
     payload.CPF=cpf||digits(existing?.CPF||"");
+    payload.dadosComplementares={...(existing?.dadosComplementares||{}),...(record.dadosComplementares||{})};
     payload.dadosOriginais={...(existing?.dadosOriginais||{}),...Object.fromEntries(CONDUTOR_COLUMNS.map(field=>[field,payload[field]]))};
     return {...record,...payload,_line:line,_error:error,_duplicate:Boolean(error),_action:existing?"Atualizar":"Novo",_docId:docId};
   });
+}
+
+function exportDate(value,withTime=false){
+ if(!value)return withTime?"00/00/0000 00:00:00":"00/00/0000";
+ const parts=String(value).split("T"),date=parts[0].split("-");
+ if(date.length!==3)return String(value);
+ const time=(parts[1]||"00:00:00").slice(0,8);
+ return date[2]+"/"+date[1]+"/"+date[0]+(withTime?" "+time:"");
+}
+export function buildNextFleetExport(records){
+ const timeFields=new Set(["Data Última Atualização CNH","Data Último Abastecimento","Atualizado em"]);
+ return [CONDUTOR_COLUMNS,...(records||[]).map(record=>CONDUTOR_COLUMNS.map(field=>{
+  const value=record?.[field]??record?.dadosOriginais?.[field]??"";
+  if(DATE_FIELDS.has(field))return exportDate(value,timeFields.has(field));
+  if(BOOL_FIELDS.has(field)){const yes=typeof value==="boolean"?value:["sim","s","yes","true","1"].includes(norm(value));return yes?"SIM":"NÃO";}
+  if(["Matrícula","Centro Custo","Número CNH"].includes(field)&&value!=="")return String.fromCharCode(39)+String(value).replace(/^'/,"");
+  if(field==="Email"||field==="Copiar Email")return String(value).toLowerCase();
+  if(field==="Informação Adicional 1")return String(value);
+  return typeof value==="string"?value.toLocaleUpperCase("pt-BR"):value;
+ }))];
 }
