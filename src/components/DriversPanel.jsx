@@ -15,7 +15,9 @@ const TAB_GROUPS=[
  {label:"Auditoria e Atualizações",test:f=>["id","Atualizado em","Atualizado Por","Data Último Abastecimento","Placa Último Abastecimento","Quantidade Infrações Frota","Valor Total Infrações Frota (R$)","Data Última Infração Empresa"].includes(f)}
 ];
 const TABS=TAB_GROUPS.map((group,index)=>({label:group.label,fields:CONDUTOR_COLUMNS.filter(field=>TAB_GROUPS.findIndex(item=>item.test(field))===index)})).filter(tab=>tab.fields.length);
-const assignedDriverFields=new Set(TABS.flatMap(tab=>tab.fields));\nconst unassignedDriverFields=CONDUTOR_COLUMNS.filter(field=>!assignedDriverFields.has(field));\nif(unassignedDriverFields.length)TABS.push({label:"Outros Campos",fields:unassignedDriverFields});
+const assignedDriverFields=new Set(TABS.flatMap(tab=>tab.fields));
+const unassignedDriverFields=CONDUTOR_COLUMNS.filter(field=>!assignedDriverFields.has(field));
+if(unassignedDriverFields.length)TABS.push({label:"Outros Campos",fields:unassignedDriverFields});
 const FIELDS=TABS.flatMap(t=>t.fields);
 const SOURCE_HEADERS=CONDUTOR_COLUMNS
 const BOOL=new Set(["Em Afastamento","Possui Responsáveis","Habilitado à Dirigir","CNH Exerce Atividade Remunerada","Tem Recorte Assinatura CNH","Tem Exame Toxicológico","Curso Direção Defensiva","Termo Responsabilidade","Documentação","Dirige Veículo Frota","Cargo Elegível à Veículo","Condutor Principal","Condutor Secundário","Permite Uso Pool Veículos","Permite Uso Carona Corporativa","Pertence Multi Condutores","Consulta CNH Suspensa","Consulta CNH Impedimento","Tem Extrato Pontuação CNH","Tem Acesso Sistema"]);
