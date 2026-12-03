@@ -168,7 +168,7 @@ export function prepareDriverImport(parsed, existingRecords) {
   const seen=new Set();
   return parsed.records.map(({record,line})=>{
     const cpf=digits(record.CPF),external=String(record.id||"").trim();
-    const key=cpf?`cpf:${cpf}`:external?`id:${external}`:"";
+    const matricula=String(record["Matrícula"]||"").trim();\n    const key=cpf?`cpf:${cpf}`:external?`id:${external}`:matricula?`matricula:${norm(matricula)}`:`linha:${line}:${stableDriverId(JSON.stringify(record))}`;
     let error="";
     if(!record.Nome)error="Nome não informado.";
     if(!key)error="Informe CPF válido ou ID externo.";
