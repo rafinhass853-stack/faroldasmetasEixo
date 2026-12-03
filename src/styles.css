@@ -363,3 +363,42 @@ body{background:#F4F6F9;color:#111827}
 .drivers-import-report h3{font-size:14px;font-weight:800;margin:0 0 12px}
 .drivers-import-errors{max-height:190px;overflow:auto;margin-top:12px;padding:9px 11px;border-radius:8px;background:#fff6f5;color:#9c3028;font-size:11px}
 .drivers-import-errors p{margin:3px 0}
+
+/* Cards individuais de condutores */
+.driver-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.driver-person-card{position:relative;display:flex;flex-direction:column;gap:13px;min-width:0;padding:15px;border:1px solid #e7e8f1;border-radius:13px;background:linear-gradient(155deg,#fff 0%,#fbfbff 100%);box-shadow:0 4px 15px #20245b08;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;overflow:hidden}
+.driver-person-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#8b91a7}
+.driver-person-card:hover{transform:translateY(-3px);box-shadow:0 12px 25px #25295b12;border-color:#cfd2ef}
+.driver-person-card.active:before{background:#16a36d}
+.driver-person-card.inactive:before{background:#e2a32e}
+.driver-person-card.blocked:before{background:#dc4b55}
+.driver-card-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.driver-card-status{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:30px;background:#f0f1f6;color:#777b8b;font-size:8px;font-weight:900;letter-spacing:.35px}
+.driver-card-status i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.driver-card-status.active{background:#e7f7ef;color:#16865e}
+.driver-card-status.inactive{background:#fff5df;color:#a87512}
+.driver-card-status.blocked{background:#fdebed;color:#bf3d44}
+.driver-card-code{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#81859a;font:800 8px 'DM Sans',sans-serif;letter-spacing:.3px}
+.driver-card-identity{display:flex;align-items:center;gap:11px;min-width:0}
+.driver-card-avatar{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#e9ebff,#dce0ff);color:#343c91;font:900 13px Manrope}
+.driver-card-name{min-width:0}
+.driver-card-name h4{margin:0 0 4px;color:#272a3d;font:800 12px/1.3 Manrope;overflow-wrap:anywhere}
+.driver-card-name p{margin:0;color:#7d8194;font-size:9px;line-height:1.4;overflow-wrap:anywhere}
+.driver-card-tags{display:flex;flex-wrap:wrap;gap:6px}
+.driver-card-tags span{padding:5px 7px;border-radius:6px;background:#f0f1ff;color:#414995;font-size:7px;font-weight:900;letter-spacing:.3px}
+.driver-card-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:11px 0;border-top:1px solid #eff0f5;border-bottom:1px solid #eff0f5}
+.driver-card-details>div{display:grid;align-content:start;gap:5px;min-width:0}
+.driver-card-details small{display:flex;align-items:center;gap:5px;color:#8b8ea0;font-size:7px;font-weight:900;letter-spacing:.55px}
+.driver-card-details small svg{color:#666eaa}
+.driver-card-details b{color:#373a50;font-size:9px;overflow-wrap:anywhere}
+.driver-card-cnh{grid-column:1/-1;grid-template-columns:1fr auto;align-items:center}
+.driver-card-cnh small{grid-column:1/-1}
+.driver-card-cnh em{padding:4px 7px;border-radius:20px;background:#e7f7ef;color:#16865e;font-size:7px;font-style:normal;font-weight:900}
+.driver-card-cnh em.warning{background:#fff5df;color:#a87512}
+.driver-card-cnh em.expired{background:#fdebed;color:#bf3d44}
+.driver-card-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
+.driver-card-footer>span{display:flex;align-items:center;gap:5px;color:#9699a7;font-size:7px;min-width:0}
+.driver-card-footer button{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;border:1px solid #dfe1f2;border-radius:7px;background:#fff;padding:7px 9px;color:#303894;font-size:8px;font-weight:900}
+.driver-card-footer button:hover{background:#eef0ff;border-color:#c9cdef}
+@media(max-width:1150px){.driver-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.driver-card-grid{grid-template-columns:1fr}.driver-card-footer{align-items:flex-start;flex-direction:column}.driver-card-footer button{width:100%;justify-content:center}}
