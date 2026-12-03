@@ -31,6 +31,15 @@ const hash = value => {
   return (h >>> 0).toString(36);
 };
 const normalize = value => String(value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const pageToSlug = page => "/farol/" + String(page || "dashboard").split(":").map(part =>
+  normalize(part).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+).join("/");
+const slugToPage = pathname => {
+  const prefix = "/farol/";
+  if (!pathname.startsWith(prefix)) return "dashboard";
+  return pathname.slice(prefix.length).split("/").filter(Boolean)
+    .map(part => part.replace(/-/g, "_")).join(":") || "dashboard";
+};
 function parsePasted(text) {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim() !== "");
   if (lines.length < 2) return { headers: [], rows: [] };
@@ -67,7 +76,12 @@ function Field({ label, value, onChange, type = "text", placeholder = "" }) {
 }
 
 export default function App() {
-  const [page, setPage] = useState("dashboard");
+  const [page, setPageState] = useState(() => slugToPage(window.location.pathname));
+  const setPage = nextPage => {
+    setPageState(nextPage);
+    const nextUrl = pageToSlug(nextPage);
+    if (window.location.pathname !== nextUrl) window.history.pushState({ page: nextPage }, "", nextUrl);
+  };
   const [openTopMenu, setOpenTopMenu] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState("Todos os grupos");
@@ -112,6 +126,15 @@ export default function App() {
   const vehicleBaseInput = useRef(null);
   const canEdit = Boolean(user?.email && EDITORS.includes(user.email.toLowerCase()));
   const today = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date());
+
+  useEffect(() => {
+    const handlePopState = () => setPageState(slugToPage(window.location.pathname));
+    window.addEventListener("popstate", handlePopState);
+    if (window.location.pathname === "/" || window.location.pathname === "/index.html") {
+      window.history.replaceState({ page: "dashboard" }, "", pageToSlug("dashboard"));
+    }
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     const handleShortcut = event => {
