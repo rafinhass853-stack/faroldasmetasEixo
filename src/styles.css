@@ -409,3 +409,132 @@ body{background:#F4F6F9;color:#111827}
 .driver-card-actions .driver-card-view{color:#174ea6;border-color:#c9d9f5;background:#f4f8ff}
 .driver-card-actions .driver-card-delete{color:#b42318;border-color:#f2c7c4;background:#fff7f6}
 .driver-card-actions button:hover{filter:brightness(.97);transform:translateY(-1px)}
+
+
+/* IDENTIDADE VISUAL GLOBAL — DARK + AMARELO + VERDES */
+:root{
+  color-scheme:dark;
+  --blue:#F4C430;
+  --blue2:#D9A900;
+  --ink:#F3F4F6;
+  --muted:#A1A1AA;
+  --line:#343A40;
+  --green:#22A06B;
+  --yellow:#F4C430;
+  --red:#EF6262;
+  --surface:#1C2127;
+  --surface-2:#232A31;
+  --surface-3:#2B333B;
+  --app-bg:#111519;
+  color:#F3F4F6;
+  background:#111519;
+}
+html,body,#root{background:#111519;color:#F3F4F6}
+body,.new-shell,.app-shell,.main-area,.content-area,.new-shell .content-area{background:#111519;color:#F3F4F6}
+.unified-sidebar,.sidebar{background:linear-gradient(180deg,#20272D 0%,#151A1F 100%);color:#F8FAFC;border-right:1px solid #343A40}
+.sidebar-brand,.brand{border-color:#343A40}
+.sidebar-brand small,.sidebar-caption,.sidebar-bottom-note small,.team-tag small,.nav-caption{color:#A1A1AA}
+.sidebar-link{color:#D1D5DB}
+.sidebar-link:hover,.sidebar-link.active{background:#F4C430;color:#171A1D}
+.sidebar-link.active{box-shadow:inset 3px 0 #22A06B}
+.sidebar-symbol{background:#343A40;color:#F4C430}
+.sidebar-collapse{border-color:#4B5563;background:#252C32;color:#F3F4F6}
+.new-topbar,.topbar{background:#1C2127;color:#E5E7EB;border-bottom:1px solid #343A40}
+.new-brand,.new-brand b,.topbar>div:first-child b{color:#F4C430}
+.topbar>div:first-child,.today{color:#A1A1AA}
+.top-menu .top-menu-trigger{color:#D1D5DB}
+.top-menu .top-menu-trigger:hover,.top-menu .top-menu-trigger.open{background:#343A40;color:#F4C430}
+.top-menu-dropdown,.notification-popover{background:#232A31;border-color:#414A53;color:#F3F4F6;box-shadow:0 14px 32px #0008}
+.top-menu-dropdown button{background:transparent;color:#D1D5DB}
+.top-menu-dropdown button:hover{background:#343A40;color:#F4C430}
+.global-search,.quick-driver-search,.feature-search{background:#171C21;border-color:#414A53;color:#D1D5DB}
+.global-search input,.quick-driver-search input,.feature-search input{color:#F3F4F6}
+.global-search:focus-within,.quick-driver-search:focus-within,.feature-search:focus-within{border-color:#F4C430;box-shadow:0 0 0 3px #F4C43022}
+.global-context select,.unit-context-input{background:#232A31;border-color:#414A53;color:#E5E7EB}
+.top-icon-button,.user-pill{background:#232A31;border-color:#414A53;color:#F4C430}
+.user-avatar,.avatar{background:#F4C430;color:#171A1D}
+h1,h2,h3,h4,.page-heading h1,.section-title h2,.home-welcome h1,.home-section-title h2{color:#F3F4F6}
+.page-heading p,.section-title p,.home-welcome p,.home-muted,.module-copy small{color:#A1A1AA}
+.eyebrow,.home-kicker,.home-section-title>div,.drivers-kicker{color:#F4C430}
+.eyebrow i{background:#F4C430;box-shadow:0 0 0 4px #F4C43022}
+.panel,.summary-card,.home-kpis>div,.recent-actions button,.favorite-chips button,.module-tile,.shortcut-grid button,.member-card,.objective-card,.driver-count,.drivers-progress,.drivers-import-report,.driver-person-card,.vehicle-base-import{
+  background:#1C2127;color:#F3F4F6;border-color:#343A40;box-shadow:0 5px 18px #0003
+}
+.primary-card,.home-welcome{background:linear-gradient(120deg,#2B333B,#20272D);border-color:#4B5563}
+.primary-card span,.primary-card small{color:#D1D5DB}
+.primary-card strong{color:#F4C430}
+.summary-card span,.summary-card small,.home-welcome p{color:#A1A1AA}
+.summary-card strong,.home-kpis b{color:#F4C430}
+.traffic-card,.objective-card,.member-card,.driver-count,.shortcut-grid button,.recent-actions button,.favorite-chips button,.module-tile{background:#232A31;border-color:#3B444D;color:#E5E7EB}
+.traffic-card b,.traffic-card strong,.objective-card h3,.objective-card dt,.member-card h3,.module-copy b{color:#F3F4F6}
+.traffic-card small,.objective-card p,.objective-card dd,.member-phrase,.module-copy small{color:#A1A1AA}
+.traffic-card:hover,.driver-count:hover,.driver-count.active,.module-tile:hover{border-color:#F4C430;box-shadow:0 8px 22px #0005}
+.green-light{background:#22A06B;box-shadow:0 0 0 4px #22A06B2A}
+.yellow-light{background:#F4C430;box-shadow:0 0 0 4px #F4C4302A}
+.green-card{border-color:#246B4D}.yellow-card{border-color:#80651D}.red-card{border-color:#713B40}
+.solid-btn{background:#F4C430;border-color:#F4C430;color:#171A1D}
+.solid-btn:hover{background:#D9A900;border-color:#D9A900}
+.outline-btn,.text-btn,.drivers-refresh,.driver-row-action{background:#232A31;border-color:#4B5563;color:#F4C430}
+.definition-tag,.cloud-mark,.objective-number,.module-icon,.shortcut-grid button>span{background:#3A321B;color:#F4C430}
+.paste-box,.field input,.field textarea,.driver-field input,.driver-field select,.driver-field textarea,.drivers-sheet select,.document-search,.document-search input{
+  background:#171C21;color:#F3F4F6;border-color:#414A53
+}
+.field>span,.driver-field>span,.driver-read-field>span{color:#D1D5DB}
+.field input:focus,.field textarea:focus,.driver-field input:focus,.driver-field select:focus,.driver-field textarea:focus{border-color:#F4C430;box-shadow:0 0 0 3px #F4C43022}
+.field input[readonly],.driver-field input[readonly],.driver-field .readonly-field{background:#2B333B;color:#A1A1AA}
+.preview-box,.detail-table,.drivers-table,.document-table{border-color:#343A40}
+.preview-head,th{background:#2B333B;color:#D1D5DB}
+th,td{border-color:#343A40}
+td{color:#D1D5DB}
+.preview-head span,.preview-box>small{color:#A1A1AA}
+.feedback,.loading-line,.drivers-preview{background:#2B333B;border-color:#414A53;color:#F4C430}
+.drivers-preview>b{color:#F4C430}
+.drivers-preview-stats span{background:#171C21;border-color:#414A53;color:#D1D5DB}
+.driver-count>span,.driver-count>small{color:#A1A1AA}
+.driver-count>strong{color:#F3F4F6}
+.driver-count.ok>span,.driver-count.ok>strong,.document-status,.driver-status.active{color:#4ADE80}
+.driver-count.attention>span,.driver-count.attention>strong{color:#F4C430}
+.driver-count.critical>span,.driver-count.critical>strong{color:#FB923C}
+.driver-count.block>span,.driver-count.block>strong{color:#F87171}
+.driver-person-card{background:linear-gradient(155deg,#232A31,#1C2127);border-color:#343A40}
+.driver-person-card:hover{border-color:#F4C430}
+.driver-card-name h4,.driver-card-details b{color:#F3F4F6}
+.driver-card-name p,.driver-card-code,.driver-card-footer>span{color:#A1A1AA}
+.driver-card-avatar,.driver-profile-avatar{background:#3A321B;color:#F4C430}
+.driver-card-tags span{background:#343A40;color:#F4C430}
+.driver-card-details{border-color:#343A40}
+.driver-card-details small{color:#A1A1AA}
+.driver-card-details small svg{color:#F4C430}
+.driver-card-status.active,.driver-status.active,.document-status{background:#173B2D;color:#4ADE80}
+.driver-card-status.inactive{background:#3A321B;color:#F4C430}
+.driver-card-status.blocked,.driver-status.inactive{background:#402326;color:#F87171}
+.driver-card-cnh em{background:#173B2D;color:#4ADE80}
+.driver-card-cnh em.warning{background:#3A321B;color:#F4C430}
+.driver-card-cnh em.expired{background:#402326;color:#F87171}
+.driver-card-footer button,.driver-card-actions button,.card-actions button,.delete-btn{background:#2B333B;border-color:#414A53;color:#F4C430}
+.driver-card-footer button:hover,.driver-card-actions .driver-card-view{background:#3A321B;border-color:#80651D;color:#F4C430}
+.driver-card-actions .driver-card-delete,.card-actions .delete-btn,.delete-btn{background:#402326;border-color:#713B40;color:#FCA5A5}
+.driver-tabs{border-color:#343A40}
+.driver-tabs button{background:#2B333B;color:#D1D5DB}
+.driver-tabs button.active{background:#3A321B;border-color:#80651D;color:#F4C430}
+.driver-tabs button small{background:#171C21;color:#F3F4F6}
+.driver-read-field{background:#232A31}
+.driver-read-field b{color:#F3F4F6}
+.driver-form-footer{border-color:#343A40}
+.detail-modal,.edit-modal,.login-modal{background:#1C2127;color:#F3F4F6;border:1px solid #414A53}
+.detail-modal>p,.driver-profile-header p{color:#A1A1AA}
+.modal-close{background:#343A40;color:#F3F4F6}
+.pending-criteria{background:#232A31;color:#F4C430}
+.pending-criteria p{color:#A1A1AA}
+.document-status-pending{background:#3A321B;color:#F4C430}
+.document-empty{border-color:#414A53;color:#A1A1AA}
+.document-empty b{color:#F3F4F6}
+.document-row-actions a,.document-row-actions button{color:#F4C430}
+.photo-frame{background:#232A31;border-color:#80651D}
+.photo-frame>div{color:#F4C430}
+.side-note,.team-tag{border-color:#414A53;background:#ffffff08}
+.page-footer{color:#737B84}
+a{color:#F4C430}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #F4C430;outline-offset:2px}
+::placeholder{color:#7C858F!important;opacity:1}
+@media(prefers-reduced-motion:no-preference){button,.module-tile,.driver-person-card{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}}
