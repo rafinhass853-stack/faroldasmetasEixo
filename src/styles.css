@@ -402,3 +402,10 @@ body{background:#F4F6F9;color:#111827}
 .driver-card-footer button:hover{background:#eef0ff;border-color:#c9cdef}
 @media(max-width:1150px){.driver-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.driver-card-grid{grid-template-columns:1fr}.driver-card-footer{align-items:flex-start;flex-direction:column}.driver-card-footer button{width:100%;justify-content:center}}
+
+
+.driver-card-actions{display:flex;align-items:center;gap:8px}
+.driver-card-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #dbe3ee;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:700;cursor:pointer;background:#fff}
+.driver-card-actions .driver-card-view{color:#174ea6;border-color:#c9d9f5;background:#f4f8ff}
+.driver-card-actions .driver-card-delete{color:#b42318;border-color:#f2c7c4;background:#fff7f6}
+.driver-card-actions button:hover{filter:brightness(.97);transform:translateY(-1px)}
