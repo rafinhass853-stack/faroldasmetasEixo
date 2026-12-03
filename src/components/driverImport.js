@@ -158,34 +158,36 @@ export async function parseCondutoresFile(file) {
 export function cpfDigits(value){return digits(value);}
 export function stableDriverId(value){let h=2166136261;for(const c of String(value)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 export function prepareDriverImport(parsed, existingRecords) {
-  const byCpf=new Map(),byExternalId=new Map(),byMatricula=new Map();
+  // O ID de origem da planilha é a chave prioritária; CPF e matrícula são alternativas.
+  const byId=new Map(),byCpf=new Map(),byMatricula=new Map();
   (existingRecords||[]).forEach(item=>{
+    const ids=[item.idExterno,item.idOrigem,item.dadosOriginais?.id,item.id].map(value=>String(value??"").trim()).filter(Boolean);
+    ids.forEach(id=>{if(!byId.has(id))byId.set(id,item);});
     const cpf=digits(item.CPF||item.cpf||item.dadosOriginais?.CPF);
-    const external=String(item.idExterno||item.idOrigem||item.dadosOriginais?.id||item.id||"").trim();
-    if(cpf)byCpf.set(cpf,item);
-    if(external)byExternalId.set(external,item);
+    if(cpf&&!byCpf.has(cpf))byCpf.set(cpf,item);
     const matricula=String(item["Matrícula"]||item.matricula||item.dadosOriginais?.["Matrícula"]||"").trim();
-    if(matricula)byMatricula.set(norm(matricula),item);
+    if(matricula&&!byMatricula.has(norm(matricula)))byMatricula.set(norm(matricula),item);
   });
   const seen=new Set();
   return parsed.records.map(({record,line})=>{
-    const cpf=digits(record.CPF),external=String(record.id||"").trim();
-    const matricula=String(record["Matrícula"]||"").trim();
-    const key=cpf?`cpf:${cpf}`:external?`id:${external}`:matricula?`matricula:${norm(matricula)}`:`linha:${line}:${stableDriverId(JSON.stringify(record))}`;
+    const external=String(record.id??"").trim();
+    const cpf=digits(record.CPF),matricula=String(record["Matrícula"]||"").trim();
+    const key=external?`id:${external}`:cpf?`cpf:${cpf}`:matricula?`matricula:${norm(matricula)}`:`linha:${line}:${stableDriverId(JSON.stringify(record))}`;
     let error="";
     if(cpf&&cpf.length!==11)error="CPF deve conter 11 dígitos.";
     else if(seen.has(key))error="Registro duplicado dentro do próprio arquivo.";
     if(key)seen.add(key);
-    const existing=(cpf&&byCpf.get(cpf))||(external&&byExternalId.get(external))||(matricula&&byMatricula.get(norm(matricula)))||null;
+    // Nunca cria um segundo cadastro quando o ID da planilha já existe.
+    const existing=(external&&byId.get(external))||(cpf&&byCpf.get(cpf))||(matricula&&byMatricula.get(norm(matricula)))||null;
     const docId=existing?.id||stableDriverId(key);
     const payload={};
     CONDUTOR_COLUMNS.forEach(field=>{
       const incoming=record[field];
       const empty=incoming===""||incoming===null||incoming===undefined;
       const existingValue=existing?.[field]??existing?.dadosOriginais?.[field];
-      payload[field]=empty&&!DATE_FIELDS.has(field)&&existingValue!==undefined&&existingValue!==null&&existingValue!==""?existingValue:incoming;
+      payload[field]=empty&&existingValue!==undefined&&existingValue!==null&&existingValue!==""?existingValue:incoming;
     });
-    payload.id=external||existing?.idExterno||existing?.dadosOriginais?.id||"";
+    payload.id=external||existing?.idExterno||existing?.idOrigem||existing?.dadosOriginais?.id||"";
     payload.CPF=cpf||digits(existing?.CPF||"");
     payload.dadosComplementares={...(existing?.dadosComplementares||{}),...(record.dadosComplementares||{})};
     payload.dadosOriginais={...(existing?.dadosOriginais||{}),...Object.fromEntries(CONDUTOR_COLUMNS.map(field=>[field,payload[field]]))};
