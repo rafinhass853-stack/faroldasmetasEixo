@@ -158,25 +158,25 @@ export async function parseCondutoresFile(file) {
 export function cpfDigits(value){return digits(value);}
 export function stableDriverId(value){let h=2166136261;for(const c of String(value)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 export function prepareDriverImport(parsed, existingRecords) {
-  const byCpf=new Map(),byExternalId=new Map();
+  const byCpf=new Map(),byExternalId=new Map(),byMatricula=new Map();
   (existingRecords||[]).forEach(item=>{
     const cpf=digits(item.CPF||item.cpf||item.dadosOriginais?.CPF);
     const external=String(item.idExterno||item.idOrigem||item.dadosOriginais?.id||item.id||"").trim();
     if(cpf)byCpf.set(cpf,item);
     if(external)byExternalId.set(external,item);
+    const matricula=String(item["Matrícula"]||item.matricula||item.dadosOriginais?.["Matrícula"]||"").trim();
+    if(matricula)byMatricula.set(norm(matricula),item);
   });
   const seen=new Set();
   return parsed.records.map(({record,line})=>{
     const cpf=digits(record.CPF),external=String(record.id||"").trim();
     const matricula=String(record["Matrícula"]||"").trim();\n    const key=cpf?`cpf:${cpf}`:external?`id:${external}`:matricula?`matricula:${norm(matricula)}`:`linha:${line}:${stableDriverId(JSON.stringify(record))}`;
     let error="";
-    if(!record.Nome)error="Nome não informado.";
-    if(!key)error="Informe CPF válido ou ID externo.";
-    else if(cpf&&cpf.length!==11)error="CPF deve conter 11 dígitos.";
+    if(cpf&&cpf.length!==11)error="CPF deve conter 11 dígitos.";
     else if(seen.has(key))error="Registro duplicado dentro do próprio arquivo.";
     if(key)seen.add(key);
-    const existing=(cpf&&byCpf.get(cpf))||(external&&byExternalId.get(external))||null;
-    const docId=existing?.id||stableDriverId(cpf?`cpf:${cpf}`:`id:${external}`);
+    const existing=(cpf&&byCpf.get(cpf))||(external&&byExternalId.get(external))||(matricula&&byMatricula.get(norm(matricula)))||null;
+    const docId=existing?.id||stableDriverId(key);
     const payload={};
     CONDUTOR_COLUMNS.forEach(field=>{
       const incoming=record[field];
