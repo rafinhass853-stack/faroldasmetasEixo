@@ -10,7 +10,7 @@ export const BOOL_FIELDS = new Set([
   "Documentação","Dirige Veículo Frota","Cargo Elegível à Veículo","Condutor Principal",
   "Permite Uso Pool Veículos","Permite Uso Carona Corporativa",
   "Pertence Multi Condutores","Consulta CNH Suspensa","Tem Extrato Pontuação CNH",
-  "Tem Acesso Sistema","Consulta CNH Impedimento","Consulta CNH Impedimento"
+  "Tem Acesso Sistema","Consulta CNH Impedimento"
 ]);
 
 const DATE_FIELDS = new Set([
