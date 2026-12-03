@@ -170,7 +170,8 @@ export function prepareDriverImport(parsed, existingRecords) {
   const seen=new Set();
   return parsed.records.map(({record,line})=>{
     const cpf=digits(record.CPF),external=String(record.id||"").trim();
-    const matricula=String(record["Matrícula"]||"").trim();\n    const key=cpf?`cpf:${cpf}`:external?`id:${external}`:matricula?`matricula:${norm(matricula)}`:`linha:${line}:${stableDriverId(JSON.stringify(record))}`;
+    const matricula=String(record["Matrícula"]||"").trim();
+    const key=cpf?`cpf:${cpf}`:external?`id:${external}`:matricula?`matricula:${norm(matricula)}`:`linha:${line}:${stableDriverId(JSON.stringify(record))}`;
     let error="";
     if(cpf&&cpf.length!==11)error="CPF deve conter 11 dígitos.";
     else if(seen.has(key))error="Registro duplicado dentro do próprio arquivo.";
