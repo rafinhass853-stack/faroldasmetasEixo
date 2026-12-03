@@ -60,6 +60,7 @@ function isoDate(value) {
   return null;
 }
 function normalizeCell(field, value) {
+  if (value == null || value === "") return DATE_FIELDS.has(field) ? null : "";
   if (DATE_FIELDS.has(field)) return isoDate(value);
   if (BOOL_FIELDS.has(field)) {
     const v = norm(value);
@@ -101,7 +102,7 @@ const SUPPLEMENT_ALIASES={
  "Data Admissão":["Data Admissao"],"Data Demissão":["Dt. Demissao"],"Cargo":["Funcao Descricao"],
  "Centro Custo":["C Custo"],"Centro Custo Descrição":["C Custo Descricao"],"Diretoria":["Diretoria4"],
  "CPF":["CPF5","CPF4"],"Data Nascimento":["Data Nascimento6"],"Município":["Municipio de Trabalho","Municipio","Nome Muni"],
- "RG":["R.G."],"Responsável Imediato":["Gestor"],"Email":["Email8"],"Número CNH":["Numero Cart.Habil."],
+ "RG":["R.G."],"Responsável Imediato":["Gestor"],"Email":["Email8"],"Número CNH":["Numero Cart.Habil.","CNH"],
  "Categoria CNH":["Categoria CNH11","Categoria CNH6"],"Validade CNH":["Data de Validade CNH","Validade CNH7"],
  "Data Primeira CNH":["Primeira Habilitacao CNH","Data da primeira CNH"],"Data Emissão CNH":["Data Emissao CNH"],"UF CNH":["UF CNH10"]
 };
@@ -147,7 +148,7 @@ export async function parseCondutoresFile(file) {
     .filter(({row})=>row.some(value=>String(value??"").trim()!==""));
   if(dataRows.length>2000)throw new Error(`Limite excedido: foram encontradas ${dataRows.length} linhas. O máximo permitido é 2.000.`);
   const records=dataRows.map(({row,line})=>{
-    const source=new Map();headers.forEach((header,index)=>{const key=norm(header);if(key)source.set(key,row[index]??"");});
+    const source=new Map();headers.forEach((header,index)=>{const key=norm(header),value=row[index]??"";if(key&&(!source.has(key)||textValue(source.get(key))===""))source.set(key,value);});
     const record={};
     CONDUTOR_COLUMNS.forEach(field=>{let value=source.get(norm(field));if(value===undefined||textValue(value)==="")value=sourceSupplement(field,source);record[field]=normalizeCell(field,value);});
     const dadosComplementares={};headers.slice(CONDUTOR_COLUMNS.length).forEach((header,index)=>{const value=row[CONDUTOR_COLUMNS.length+index];if(String(header||"").trim()&&String(value??"").trim()!=="")dadosComplementares[header]=textValue(value);});
@@ -205,7 +206,7 @@ export function buildNextFleetExport(records){
  return [CONDUTOR_COLUMNS,...(records||[]).map(record=>CONDUTOR_COLUMNS.map(field=>{
   const value=record?.[field]??record?.dadosOriginais?.[field]??"";
   if(DATE_FIELDS.has(field))return exportDate(value,timeFields.has(field));
-  if(BOOL_FIELDS.has(field)){const yes=typeof value==="boolean"?value:["sim","s","yes","true","1"].includes(norm(value));return yes?"SIM":"NÃO";}
+  if(BOOL_FIELDS.has(field)){if(value===""||value===null||value===undefined)return "";const yes=typeof value==="boolean"?value:["sim","s","yes","true","1"].includes(norm(value));return yes?"SIM":"NÃO";}
   if(["Matrícula","Centro Custo","Número CNH"].includes(field)&&value!=="")return String.fromCharCode(39)+String(value).replace(/^'/,"");
   if(field==="Email"||field==="Copiar Email")return String(value).toLowerCase();
   if(field==="Informação Adicional 1")return String(value);
