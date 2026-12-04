@@ -35,7 +35,7 @@ const quickFilters = [
  ["Condutor",Users],["Veículo",CarFront],["Cartão",CreditCard],
  ["Manutenção",Wrench],["Financeiro",Wallet],["Multas",ShieldAlert]
 ];
-const norm = v => String(v ?? "").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim();
+const norm = v => String(v ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
 
 export default function HomeHub({canEdit,user,globalSearch="",recordsCount,vehicleCount,crlvCount,onNavigate,onLogin}) {
  const [driverTerm,setDriverTerm]=useState("");
