@@ -563,7 +563,29 @@ export default function App() {
         <nav className="top-menu">
           {[
             ["Recursos",[["Home","dashboard"],["Novo Condutor","condutores"],["Cadastrar Novos Condutores em Lote","condutores"],["Condutores","condutores"],["Alterar/Cadastrar Dados Condutor em Lote","condutores"]]],
-            ["Gestão",[["Abastecimento","abastecimento:paineis:painel_abastecimento"],["Alertas","alertas:listas:base_gestao"],["Checklist","checklist:condutor"],["Multas","dashboard"],["Veículos","checklist:veiculo"],["Manutenção","checklist:manutencao"]]],
+            ["Módulos",[
+              ["Abastecimento","abastecimento:paineis:painel_abastecimento"],
+              ["Alertas","alertas:listas:base_gestao"],
+              ["Cadastro","checklist:cadastro"],
+              ["Checklist","checklist:checklist"],
+              ["Compartilhamento veículo pool","checklist:compartilhamento_veiculo_pool"],
+              ["Condutor","condutores"],
+              ["Configuração","checklist:configuracao"],
+              ["Desconto","checklist:desconto"],
+              ["Despesas","checklist:despesas"],
+              ["Equipamentos veículos","checklist:equipamento_veiculo"],
+              ["Manutenção","checklist:manutencao"],
+              ["Medição faturamento","checklist:medicao_faturamento"],
+              ["Multas","checklist:multas"],
+              ["Orçamento veículo","checklist:orcamento_veiculos"],
+              ["Pedágio","checklist:pedagio"],
+              ["Pneus","checklist:pneus"],
+              ["Roteirização","checklist:roteirizacao"],
+              ["Solicitações","checklist:solicitacoes"],
+              ["Tarefa","checklist:tarefa"],
+              ["Telemetria","checklist:telemetria"],
+              ["Veículo","checklist:veiculo"]
+            ]],
             ["Visibilidade",[["Visão geral dos dados","visibilidade:geral"],["Condutores","condutores"],["Objetivos","objetivo"]]],
             ["Configurações",[["Equipe e usuários","equipe"],["Parâmetros","checklist:configuracao"]]]
           ].map(([label,links])=><div className="top-menu-group" key={label}>
