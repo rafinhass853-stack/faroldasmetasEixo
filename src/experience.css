@@ -691,3 +691,13 @@ table tr:hover td{background:#edf4ff!important}
 @media(prefers-color-scheme:dark){
   html,body,#root{color-scheme:light!important;background:var(--farol-bg)!important;color:var(--farol-text)!important}
 }
+
+
+/* Dropdown de módulos — lista completa com rolagem */
+.top-menu-dropdown{min-width:285px!important;max-width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 150px);overflow-y:auto;overscroll-behavior:contain}
+.top-menu-dropdown button{min-height:39px!important;font-size:11px!important}
+.top-menu-dropdown::-webkit-scrollbar{width:7px}
+.top-menu-dropdown::-webkit-scrollbar-thumb{background:#b8c7d8;border-radius:8px}
+@media(max-width:760px){
+  .top-menu-dropdown{max-height:calc(100vh - 190px)!important;overflow-y:auto!important}
+}
