@@ -38,7 +38,7 @@ export const cobliSpeedWebhook = onRequest(
       return res.status(400).send("invalid_json");
     }
 
-    if (!event?.eventId || !event?.eventTime || !event?.eventType || !event?.eventData || typeof event.eventData !== "object") {
+    if (typeof event?.eventId !== "string" || !/^[a-f0-9-]{36}$/i.test(event.eventId) || !event?.eventTime || !event?.eventType || !event?.eventData || typeof event.eventData !== "object") {
       return res.status(400).send("invalid_event_envelope");
     }
 
