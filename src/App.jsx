@@ -32,10 +32,14 @@ const hash = value => {
   return (h >>> 0).toString(36);
 };
 const normalize = value => String(value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const pageToSlug = page => "/farol/" + String(page || "dashboard").split(":").map(part =>
-  normalize(part).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
-).join("/");
+const pageToSlug = page => String(page || "dashboard").startsWith("condutor:")
+  ? "/farol/condutor/" + encodeURIComponent(String(page).slice("condutor:".length))
+  : "/farol/" + String(page || "dashboard").split(":").map(part =>
+    normalize(part).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+  ).join("/");
 const slugToPage = pathname => {
+  const driverPrefix = "/farol/condutor/";
+  if (pathname.startsWith(driverPrefix)) return "condutor:" + decodeURIComponent(pathname.slice(driverPrefix.length));
   const prefix = "/farol/";
   if (!pathname.startsWith(prefix)) return "dashboard";
   return pathname.slice(prefix.length).split("/").filter(Boolean)
