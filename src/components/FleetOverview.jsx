@@ -7,7 +7,8 @@ const SOURCES = [
   { id: "documentacao_veiculos", label: "Veículos", description: "Veículos e documentação / CRLV", icon: CarFront },
   { id: "multas_importadas", label: "Multas", description: "Multas importadas para controle", icon: AlertTriangle },
   { id: "fleet_cadastros", label: "Cadastros da gestão", description: "Abastecimento, alertas e bases auxiliares", icon: ClipboardList },
-  { id: "fleet_operacoes", label: "Operações", description: "Lançamentos e movimentações operacionais", icon: Activity }
+  { id: "fleet_operacoes", label: "Operações", description: "Lançamentos e movimentações operacionais", icon: Activity },
+  { id: "publicConfig", label: "Configurações", description: "Documentos de parâmetros e configurações do sistema", icon: FileCheck2 }
 ];
 const fmt = value => Number(value || 0).toLocaleString("pt-BR");
 
@@ -56,7 +57,7 @@ export default function FleetOverview({ db }) {
     {error && <div className="overview-error"><AlertTriangle size={17}/>{error}</div>}
     <div className="overview-total">
       <div className="overview-total-icon"><Layers3 size={22}/></div>
-      <div><span>TOTAL DE REGISTROS NAS COLEÇÕES MAPEADAS</span><strong>{loading && !Object.keys(counts).length ? "—" : fmt(total)}</strong><small>Somatório das cinco coleções operacionais consultadas</small></div>
+      <div><span>TOTAL DE REGISTROS NAS COLEÇÕES MAPEADAS</span><strong>{loading && !Object.keys(counts).length ? "—" : fmt(total)}</strong><small>Somatório das seis coleções consultadas</small></div>
       <div className="overview-total-status">{loading ? "Consultando Firestore" : updatedAt ? "Dados atualizados" : "Aguardando consulta"}</div>
     </div>
     <div className="overview-grid">
