@@ -477,3 +477,75 @@ button:disabled{opacity:.55}
 .driver-standalone-page .driver-field input,.driver-standalone-page .driver-field select,.driver-standalone-page .driver-field textarea{min-height:40px;background:#fff!important;color:#0f172a!important;border:1px solid #cbd5e1!important}
 @media(max-width:900px){.driver-standalone-page .driver-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.driver-standalone-page{padding:13px}.driver-standalone-page .driver-field-grid{grid-template-columns:1fr}.driver-standalone-toolbar{align-items:stretch}.driver-standalone-actions{width:100%}.driver-standalone-actions button{flex:1}.driver-standalone-page .driver-form-footer{position:static}.driver-standalone-page .driver-form-footer>div{width:100%}.driver-standalone-page .driver-form-footer button{flex:1}}
+
+
+/* Ficha do condutor em largura total — edição confortável em desktop */
+.content-area:has(.driver-standalone-page){
+  width:100%!important;
+  max-width:none!important;
+  padding:14px clamp(12px,1.8vw,28px) 28px!important;
+}
+.driver-standalone-page{
+  width:100%!important;
+  max-width:none!important;
+  min-height:calc(100vh - 150px);
+  margin:0!important;
+  padding:clamp(20px,2vw,34px)!important;
+  border-radius:14px;
+}
+.driver-standalone-page .driver-form-body{
+  width:100%;
+  max-width:none;
+  padding:18px 4px 26px;
+}
+.driver-standalone-page .driver-field-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:18px 20px!important;
+}
+.driver-standalone-page .driver-field{
+  min-width:0;
+}
+.driver-standalone-page .driver-field input,
+.driver-standalone-page .driver-field select,
+.driver-standalone-page .driver-field textarea{
+  width:100%;
+  min-height:46px!important;
+  font-size:14px!important;
+  padding:10px 12px!important;
+}
+.driver-standalone-page .driver-tabs{
+  flex-wrap:wrap;
+  gap:9px;
+  padding:8px 2px 16px;
+}
+.driver-standalone-page .driver-tabs button{
+  min-height:42px;
+  padding:11px 16px;
+  font-size:12px;
+}
+.driver-standalone-page .driver-form-footer{
+  padding:18px 4px 4px;
+}
+.driver-standalone-page .driver-read-tabs{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+}
+.driver-standalone-page .driver-read-tabs>section{
+  min-width:0;
+  padding:20px;
+}
+.driver-standalone-page .driver-read-field b{
+  font-size:13px;
+}
+@media(max-width:1200px){
+  .driver-standalone-page .driver-field-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:800px){
+  .content-area:has(.driver-standalone-page){padding:10px!important}
+  .driver-standalone-page{padding:15px!important}
+  .driver-standalone-page .driver-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .driver-standalone-page .driver-read-tabs{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .driver-standalone-page .driver-field-grid{grid-template-columns:1fr!important}
+}
