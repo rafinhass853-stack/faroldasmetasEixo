@@ -33,7 +33,7 @@ export const FLEET_MENU = [
   {
     id: "checklist", label: "Checklist", icon: "ClipboardCheck",
     items: [
-      ["compartilhamento_veiculo_pool","Compartilhamento veículo pool"],["condutor","Condutor"],["configuracao","Configuração"],
+      ["cadastro","Cadastro"],["checklist","Checklist"],["compartilhamento_veiculo_pool","Compartilhamento veículo pool"],["condutor","Condutor"],["configuracao","Configuração"],
       ["desconto","Desconto"],["despesas","Despesas"],["equipamento_veiculo","Equipamento veículo"],
       ["manutencao","Manutenção"],["medicao_faturamento","Medição faturamento"],["multas","Multas"],
       ["orcamento_veiculos","Orçamento veículos"],["pedagio","Pedágio"],["pneus","Pneus"],
