@@ -547,6 +547,7 @@ export default function App() {
         {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
       </aside>
       <header className="new-topbar">
+        <button className="top-menu-trigger menu-hamburger" aria-label="Abrir menu de navegação" title="Abrir menu de navegação" onClick={()=>setOpenTopMenu(old=>old?"":"Recursos")}>☰</button>
         <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
         <div className="global-context">
           <label className="global-search"><Search size={16}/><input ref={globalSearchRef} value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));setPage(hit?hit[1]:"dashboard");}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais..."/><kbd>Ctrl K</kbd></label>
@@ -565,7 +566,9 @@ export default function App() {
           </div>)}
         </nav>
         <div className="new-user-area">
+          <span className="topbar-user-name">{(user?.displayName || user?.email?.split("@")[0] || "USUÁRIO").toUpperCase()}</span>
           <span className="new-date">{today}</span>
+          <button className="top-icon-button" title="Exportar relatório de multas" onClick={exportFines} disabled={!records.length}><Download size={15}/></button>
           <button className="top-icon-button" title="Notificações" onClick={()=>setNotificationsOpen(v=>!v)}>♧<i/></button>
           {notificationsOpen&&<div className="notification-popover"><b>Notificações</b><p>Nenhuma notificação pendente.</p></div>}
           {canEdit ? <button className="user-pill" onClick={() => signOut(auth)}><span className="user-avatar">{initials(user?.email || "GF")}</span><span><b>{user?.email?.split("@")[0]}</b><small>Atalhos do usuário · Sair</small></span><LogOut size={14}/></button> : <button className="user-pill" onClick={() => setLoginOpen(true)}><span className="user-avatar">GF</span><span><b>Gestão de Frotas</b><small>Atalhos do usuário · Entrar</small></span><LogIn size={14}/></button>}
