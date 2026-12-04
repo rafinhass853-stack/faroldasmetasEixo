@@ -15,20 +15,21 @@
 ## Configuração necessária antes do deploy
 
 1. Revogue qualquer API Key que tenha sido compartilhada em chat e gere uma nova no painel Cobli. A API Key não é necessária para receber estes webhooks.
-2. No terminal, na raiz do projeto:
+2. Gere um segredo aleatório forte (por exemplo, 32 bytes) e guarde-o em um gerenciador de senhas. Não o envie por chat nem o grave no Git.
+3. Instale a Firebase CLI e faça login na conta que administra o projeto `faroldasmetaseixo`.
+4. Na raiz do projeto, cadastre esse segredo no Firebase:
    ```bash
    firebase functions:secrets:set COBLI_WEBHOOK_SECRET
    ```
-   Informe o segredo HMAC da assinatura de webhook criada no painel Cobli. Não use a API Key nesse campo.
-3. Instale a Firebase CLI e faça login na conta que administra o projeto `faroldasmetaseixo`.
-4. Execute:
+   Cole o segredo gerado. Esse é o segredo HMAC, não a API Key da Cobli.
+5. Execute:
    ```bash
    npm install
    npm --prefix functions install
    firebase deploy --only functions:cobliSpeedWebhook,firestore:rules
    ```
-5. Copie a URL HTTPS exibida no deploy. No painel Cobli, em Integrações → Webhooks, crie uma assinatura com essa URL e o segredo HMAC correspondente. Selecione o tipo `speed`.
-6. Use o disparo de evento de teste da Cobli e confirme o recebimento em Checklist → Telemetria.
+6. Copie a URL HTTPS exibida no deploy. No painel Cobli, em Integrações → Webhooks, crie uma assinatura com essa URL e informe exatamente o mesmo segredo HMAC cadastrado no Firebase. Selecione o tipo `speed`.
+7. Use o disparo de evento de teste da Cobli e confirme o recebimento em Checklist → Telemetria.
 
 ## Contrato do webhook
 
