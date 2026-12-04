@@ -451,3 +451,29 @@ table td{color:#334155!important;background-color:#fff}
 table tr:nth-child(even) td{background-color:#f8fafc}
 table tr:hover td{background-color:#eff6ff!important}
 button:disabled{opacity:.55}
+
+/* Ficha individual do condutor — página dedicada */
+.driver-standalone-page{display:grid;gap:20px;padding:clamp(16px,2.5vw,30px);max-width:1500px;margin:0 auto;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 8px 28px rgba(15,23,42,.06)}
+.driver-standalone-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid #e2e8f0}
+.driver-standalone-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.driver-standalone-page .driver-profile-header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:18px;border:1px solid #dbeafe;border-radius:13px;background:#f8fbff}
+.driver-standalone-page .driver-profile-header h2{margin:4px 0;color:#0f172a;font-size:clamp(20px,2vw,27px)}
+.driver-standalone-page .driver-profile-header p{margin:0;color:#64748b;font-size:12px}
+.driver-standalone-page .driver-profile-avatar{display:grid;place-items:center;width:54px;height:54px;flex:0 0 54px;border-radius:14px;background:#dbeafe;color:#1d4ed8}
+.driver-standalone-page .driver-tabs{display:flex;gap:7px;overflow-x:auto;padding:4px 2px 12px;border-bottom:1px solid #e2e8f0}
+.driver-standalone-page .driver-tabs button{flex:0 0 auto;padding:10px 13px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;color:#475569;font-size:11px;font-weight:700}
+.driver-standalone-page .driver-tabs button.active{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8}
+.driver-standalone-page .driver-form-body{padding:8px 2px}
+.driver-standalone-page .driver-field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.driver-standalone-page .driver-read-tabs{display:grid;gap:20px}
+.driver-standalone-page .driver-read-tabs>section{padding:17px;border:1px solid #e2e8f0;border-radius:12px;background:#fff}
+.driver-standalone-page .driver-read-tabs h3{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;color:#1e40af;font-size:13px}
+.driver-standalone-page .driver-read-field{min-width:0;padding:9px 11px;border-radius:8px;background:#f8fafc}
+.driver-standalone-page .driver-read-field span{display:block;margin-bottom:5px;color:#64748b;font-size:10px}
+.driver-standalone-page .driver-read-field b{display:block;overflow-wrap:anywhere;color:#0f172a;font-size:12px;font-weight:700}
+.driver-standalone-page .driver-form-footer{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0 2px;border-top:1px solid #e2e8f0;background:#fff}
+.driver-standalone-page .driver-form-footer>div{display:flex;gap:8px;flex-wrap:wrap}
+.driver-standalone-page .driver-field>span{color:#334155!important}
+.driver-standalone-page .driver-field input,.driver-standalone-page .driver-field select,.driver-standalone-page .driver-field textarea{min-height:40px;background:#fff!important;color:#0f172a!important;border:1px solid #cbd5e1!important}
+@media(max-width:900px){.driver-standalone-page .driver-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.driver-standalone-page{padding:13px}.driver-standalone-page .driver-field-grid{grid-template-columns:1fr}.driver-standalone-toolbar{align-items:stretch}.driver-standalone-actions{width:100%}.driver-standalone-actions button{flex:1}.driver-standalone-page .driver-form-footer{position:static}.driver-standalone-page .driver-form-footer>div{width:100%}.driver-standalone-page .driver-form-footer button{flex:1}}
