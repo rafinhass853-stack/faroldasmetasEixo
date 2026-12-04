@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { addDoc, collection, doc, getDocs, setDoc, writeBatch } from "firebase/firestore";
 import { Activity, ArrowDownToLine, Bell, CheckCircle2, ClipboardList, Database, FileSpreadsheet, Fuel, Gauge, MapPin, Plus, RefreshCw, Save, Search, ShieldCheck, Upload, Users, Wrench } from "lucide-react";
 import { db } from "../services/firebase";
+import CobliTelemetryPanel from "./CobliTelemetryPanel.jsx";
 import { ALERT_CATEGORIES, FLEET_MENU, fleetPageLabel } from "../data/fleetMenu";
 
 const clean = value => String(value ?? "").trim();
@@ -243,6 +244,8 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
   const listTitle = item === "cartoes" ? "Cartões de combustível" : item === "bombas" ? "Bombas internas" :
     item === "abastecimentos" ? "Abastecimentos lançados" : item === "transacoes_bombas" ? "Transações de bombas internas" : "Emissão / frota";
   const isList = section === "listas";
+
+  if (isChecklist && section === "telemetria") return <CobliTelemetryPanel canEdit={canEdit} />;
 
   if (isChecklist) {
     const checklistItem = FLEET_MENU.find(x => x.id === "checklist").items.find(([id]) => id === section);
