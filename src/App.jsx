@@ -127,6 +127,8 @@ export default function App() {
   const vehicleBaseInput = useRef(null);
   const canEdit = Boolean(user?.email && EDITORS.includes(user.email.toLowerCase()));
   const today = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date());
+  const isDriverProfilePage = page.startsWith("condutor:");
+  const driverProfileId = isDriverProfilePage ? page.slice("condutor:".length) : "";
 
   useEffect(() => {
     const handlePopState = () => setPageState(slugToPage(window.location.pathname));
@@ -575,7 +577,7 @@ export default function App() {
         </div>
       </header>
       <div className="content-area">
-        {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isOverviewPage ? activeMenuLabel : isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : page === "condutores" ? "Condutores" : "Gestão da equipe"}</h1><p>{isOverviewPage ? "Consolidado quantitativo dos registros do Firestore." : isFleetPage ? "Gestão integrada da frota EIXO SP." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
+        {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isOverviewPage ? activeMenuLabel : isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : isDriverProfilePage ? "Ficha do condutor" : page === "condutores" ? "Condutores" : "Gestão da equipe"}</h1><p>{isOverviewPage ? "Consolidado quantitativo dos registros do Firestore." : isFleetPage ? "Gestão integrada da frota EIXO SP." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : isDriverProfilePage ? "Consulta e manutenção individual do cadastro." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
@@ -591,7 +593,7 @@ export default function App() {
         />}
 
         {isOverviewPage && <FleetOverview db={db}/>}
-        {page === "condutores" && <DriversPanel canEdit={canEdit} user={user}/>}
+        {(page === "condutores" || isDriverProfilePage) && <DriversPanel canEdit={canEdit} user={user} profileId={driverProfileId} onOpenProfile={id=>setPage("condutor:"+id)} onBackToList={()=>setPage("condutores")}/>}
         {isFleetPage && <FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/>}
 
         {page === "objetivo" && <section className="panel objective-panel"><div className="section-title"><div><h2>Objetivos cadastrados</h2><p>Os campos refletem o que a gestão definiu. Só altere com a definição oficial em mãos.</p></div>{canEdit && <button className="solid-btn" onClick={() => openObjective()}><Plus size={16}/> Novo objetivo</button>}</div><div className="objective-cards">{objectives.map(item => <article className="objective-card" key={item.id}><div className="objective-card-top"><span>OBJETIVO {item.numero}</span><b>{fmt(item.peso)} pontos</b></div><h3>{item.titulo}</h3><p>{item.descricao}</p><dl><div><dt>Indicador / evidência</dt><dd>{item.indicador || item.evidencia || "Não detalhado no cadastro original."}</dd></div><div><dt>Meta definida</dt><dd>{item.meta || "Não detalhada no cadastro original."}</dd></div><div><dt>Critério de avaliação</dt><dd>{item.criterio || "Aguardando definição oficial da gestão."}</dd></div></dl>{canEdit && <div className="card-actions"><button onClick={() => openObjective(item)}>Editar</button><button className="delete-btn" onClick={() => deleteObjective(item.id)}><Trash2 size={14}/> Excluir</button></div>}</article>)}</div>{canEdit && <button className="solid-btn save-objectives" onClick={saveObjectives}><Save size={15}/> Salvar alterações</button>}</section>}
