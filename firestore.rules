@@ -27,6 +27,10 @@ service cloud.firestore {
    allow read, create, update: if isEditor();
    allow delete: if false;
   }
+  match /cobli_speed_events/{eventId} {
+   allow read: if isEditor();
+   allow create, update, delete: if false;
+  }
   match /documentacao_veiculos/{plateId} {
    allow read: if true;
    allow create, update: if isEditor();
