@@ -5,6 +5,7 @@ import { metas as baseMetas } from "./data/metas";
 import DriversPanel from "./components/DriversPanel.jsx";
 import FleetHub from "./components/FleetHub.jsx";
 import HomeHub from "./components/HomeHub.jsx";
+import FleetOverview from "./components/FleetOverview.jsx";
 import { FLEET_MENU, fleetPageLabel } from "./data/fleetMenu.js";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
@@ -189,8 +190,9 @@ export default function App() {
     { id: "objetivo", label: "Objetivos", icon: Target },
     { id: "equipe", label: "Equipe", icon: Users }
   ];
-  const activeMenuLabel = page.includes(":") ? fleetPageLabel(page) : (menu.find(entry => entry.id === page)?.label || "Gestão integrada");
+  const activeMenuLabel = page === "visibilidade:geral" ? "Visão geral dos dados" : page.includes(":") ? fleetPageLabel(page) : (menu.find(entry => entry.id === page)?.label || "Gestão integrada");
   const isFleetPage = page.startsWith("abastecimento:") || page.startsWith("alertas:") || page.startsWith("checklist:");
+  const isOverviewPage = page === "visibilidade:geral";
 
   async function login(event) {
     event.preventDefault(); setLoginError("");
@@ -555,7 +557,7 @@ export default function App() {
           {[
             ["Recursos",[["Home","dashboard"],["Novo Condutor","condutores"],["Cadastrar Novos Condutores em Lote","condutores"],["Condutores","condutores"],["Alterar/Cadastrar Dados Condutor em Lote","condutores"]]],
             ["Gestão",[["Abastecimento","abastecimento:paineis:painel_abastecimento"],["Alertas","alertas:listas:base_gestao"],["Checklist","checklist:condutor"],["Multas","dashboard"],["Veículos","checklist:veiculo"],["Manutenção","checklist:manutencao"]]],
-            ["Visibilidade",[["Painel geral","dashboard"],["Condutores","condutores"],["Objetivos","objetivo"]]],
+            ["Visibilidade",[["Visão geral dos dados","visibilidade:geral"],["Condutores","condutores"],["Objetivos","objetivo"]]],
             ["Configurações",[["Equipe e usuários","equipe"],["Parâmetros","checklist:configuracao"]]]
           ].map(([label,links])=><div className="top-menu-group" key={label}>
             <button className={openTopMenu===label?"top-menu-trigger open": "top-menu-trigger"} onClick={()=>setOpenTopMenu(old=>old===label?"":label)}>{label}<ChevronDown size={14}/></button>
@@ -585,6 +587,7 @@ export default function App() {
           onLogin={() => setLoginOpen(true)}
         />}
 
+        {isOverviewPage && <FleetOverview db={db}/>}
         {page === "condutores" && <DriversPanel canEdit={canEdit} user={user}/>}
         {isFleetPage && <FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/>}
 
