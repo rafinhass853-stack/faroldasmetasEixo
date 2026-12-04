@@ -368,3 +368,86 @@ td{color:#334155!important;border-color:#e2e8f0!important}tr:hover td{background
 .badge-danger,.status-danger{background:#fee2e2!important;color:#dc2626!important}
 @media(max-width:850px){.menu-functions-heading{align-items:flex-start;flex-direction:column}.menu-feature-search{width:100%;min-width:0}}
 @media(prefers-color-scheme:dark){html,body,#root{color-scheme:light;background:#f3f4f6!important;color:#0f172a!important}}
+
+
+/* Correção de legibilidade — campos, formulários e textos no tema claro */
+:root{
+  --field-bg:#ffffff;
+  --field-border:#cbd5e1;
+  --field-text:#0f172a;
+  --field-placeholder:#64748b;
+  --field-label:#334155;
+}
+body, #root, .app-shell, .main-area, .content-area{
+  color:#0f172a!important;
+}
+label,.field>span,.driver-field>span,.form-label,.field-label,
+label span,.form-group label,.input-group label,
+.form-field label,.filter-group label{
+  color:#334155!important;
+  opacity:1!important;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,textarea,
+.field input,.field textarea,.field select,
+.driver-field input,.driver-field select,.driver-field textarea,
+.drivers-search,.drivers-file,.drivers-sheet,
+.paste-box,.quick-driver-search input,.feature-search input,
+.menu-feature-search input,.global-search input{
+  background-color:#fff!important;
+  color:#0f172a!important;
+  border:1px solid #cbd5e1!important;
+  -webkit-text-fill-color:#0f172a!important;
+  opacity:1!important;
+}
+input::placeholder,textarea::placeholder,
+.field input::placeholder,.field textarea::placeholder,
+.driver-field input::placeholder,.quick-driver-search input::placeholder,
+.feature-search input::placeholder,.menu-feature-search input::placeholder,
+.global-search input::placeholder{
+  color:#64748b!important;
+  -webkit-text-fill-color:#64748b!important;
+  opacity:1!important;
+}
+input:focus,select:focus,textarea:focus,
+.field input:focus,.field textarea:focus,
+.driver-field input:focus,.driver-field select:focus,.driver-field textarea:focus{
+  background-color:#fff!important;
+  border-color:#2563eb!important;
+  color:#0f172a!important;
+  outline:0!important;
+  box-shadow:0 0 0 3px rgba(37,99,235,.14)!important;
+}
+input:disabled,select:disabled,textarea:disabled{
+  background:#f1f5f9!important;
+  color:#64748b!important;
+  -webkit-text-fill-color:#64748b!important;
+  cursor:not-allowed;
+}
+input[type="checkbox"],input[type="radio"]{accent-color:#2563eb!important}
+input[type="file"]{background:#fff!important;color:#334155!important}
+input[type="file"]::file-selector-button{
+  margin-right:10px;padding:8px 12px;border:0;border-radius:6px;
+  background:#eff6ff;color:#1d4ed8;font-weight:700;cursor:pointer;
+}
+.panel,.detail-modal,.modal-content,.form-card,.form-section,
+.driver-form,.drivers-preview,.drivers-import-report,.drivers-progress,
+.preview-box,.detail-table,.document-table,.table-scroll,
+.drivers-table-panel,.overview-breakdown{
+  color:#1e293b!important;
+}
+.panel h1,.panel h2,.panel h3,.panel h4,
+.form-card h1,.form-card h2,.form-card h3,.form-section h2,
+.form-section h3,.detail-modal h2,.detail-modal h3,
+.modal-content h2,.modal-content h3{
+  color:#0f172a!important;
+}
+.panel p,.panel small,.form-help,.field small,.driver-field small,
+.helper-text,.hint,.muted,.detail-modal p{
+  color:#64748b!important;
+}
+table th{color:#334155!important;background:#f1f5f9!important}
+table td{color:#334155!important;background-color:#fff}
+table tr:nth-child(even) td{background-color:#f8fafc}
+table tr:hover td{background-color:#eff6ff!important}
+button:disabled{opacity:.55}
