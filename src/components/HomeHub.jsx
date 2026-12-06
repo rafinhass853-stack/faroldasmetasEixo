@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CarFront, Users, ShieldAlert, FolderCheck, FileText, Wrench, ClipboardCheck, CalendarClock, CircleDot, LayoutDashboard, ArrowRight, Search, Settings } from "lucide-react";
 const groups=[
 {title:"Gestão de Ativos",description:"Cadastros, conformidade e custos da frota",icon:CarFront,items:[
+["Importação e auditoria","migracao",FileText,"Bases de referência e conferência cadastral"],
 ["Veículos","checklist:veiculo",CarFront,"Cadastro e documentação veicular"],
 ["Condutores","condutores",Users,"CNH, termos e vínculos"],
 ["Multas","checklist:multas",ShieldAlert,"Infrações e acompanhamento"],
