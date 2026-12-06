@@ -56,7 +56,7 @@ export function parseCrlvContent(items, width, height) {
     cor: field(25, 100, 395, 415),
     combustivel: field(102, 295, 395, 415),
     categoria: field(312, 500, 73, 94),
-    carroceria: field(312, 590, 160, 181),
+    carroceria: field(312, 590, 169, 184),
     motor, potenciaCilindrada: field(312, 500, 109, 127),
     capacidade: field(502, 592, 86, 104),
     pesoBrutoTotal: field(502, 592, 109, 127),
