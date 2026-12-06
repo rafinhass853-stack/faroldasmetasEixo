@@ -922,3 +922,30 @@ html,body,#root{min-height:100%;background:var(--erp-bg)}
   .compact-topbar .new-brand span b{font-size:7px!important}
   .compact-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+/* Identidade EIXO SP — cores aproximadas do logotipo institucional */
+:root{--eixo-blue:#283593;--eixo-yellow:#ffd400;--erp-navy:var(--eixo-blue);--erp-ink:#20265e;--erp-bg:#f5f6fa;--farol-yellow:var(--eixo-blue);--farol-bg:#f5f6fa}
+.new-topbar.compact-topbar{background:#fff!important;border-bottom:4px solid var(--eixo-yellow)!important;height:66px!important;min-height:66px!important;box-shadow:0 2px 12px #20265e12!important}
+.compact-topbar .new-brand img,.fleet-login-brand img,.fleet-login-mobile-brand img,.sidebar-brand img{filter:none!important;object-fit:cover!important;object-position:center!important;aspect-ratio:4.7!important;background:white!important}
+.compact-topbar .new-brand img{width:150px!important;height:32px!important;max-height:none!important}
+.compact-topbar .new-brand span b,.compact-topbar-user,.compact-topbar .menu-hamburger,.compact-user-actions .top-icon-button{color:var(--eixo-blue)!important}
+.compact-user-actions .top-icon-button:hover{background:#eef0fa!important}
+.app-shell.new-shell:not(.sidebar-is-collapsed) .unified-sidebar{top:66px!important;max-height:calc(100vh - 66px)!important;background:#fff!important;border-right:1px solid #e1e4ef!important}
+.unified-sidebar .sidebar-link,.unified-sidebar .sidebar-caption,.unified-sidebar .sidebar-collapse,.unified-sidebar .sidebar-brand span,.unified-sidebar .sidebar-bottom-note{color:var(--eixo-blue)!important}
+.unified-sidebar .sidebar-link.active{background:#eef0fa!important;border-left:4px solid var(--eixo-yellow)!important}
+.fleet-login-visual{background:linear-gradient(145deg,#20265e,#283593 65%,#343f9b)!important;border-bottom:6px solid var(--eixo-yellow)}
+.fleet-login-brand{gap:20px!important}
+.fleet-login-brand img{width:185px!important;height:40px!important;max-height:none!important;outline:12px solid white;border-radius:1px}
+.fleet-login-panel{background:#f5f6fa!important}
+.fleet-login-card{background:white!important;border:1px solid #e0e4ef!important;border-radius:16px!important;padding:clamp(22px,4vw,42px)!important;box-shadow:0 14px 45px #20265e12!important}
+.fleet-login-submit,.solid-btn{background:var(--eixo-blue)!important;color:white!important;border-color:var(--eixo-blue)!important}
+.fleet-login-icon{color:var(--eixo-blue)!important;background:#eef0fa!important}
+.fleet-login-kicker i{background:var(--eixo-yellow)!important}
+.fleet-login-road span{background:var(--eixo-yellow)!important}
+.fc-hero{background:linear-gradient(120deg,#20265e,#283593)!important;border-bottom:5px solid var(--eixo-yellow)}
+.fc-nav button.active{background:var(--eixo-blue)!important;border-color:var(--eixo-blue)!important}
+.fc-tile svg,.fc-footer button,.outline-btn,.page-heading h1,.section-title h2{color:var(--eixo-blue)!important}
+.fc-tile:hover,.fc-metric:hover{border-color:var(--eixo-blue)!important}
+.fc-tile:focus-visible,.fc-nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #283593;outline-offset:2px}
+.content-area{background:var(--erp-bg)!important}
+@media(max-width:760px){.new-topbar.compact-topbar{height:56px!important;min-height:56px!important}.compact-topbar .new-brand img{width:105px!important;height:23px!important}.compact-topbar .new-brand span{display:none!important}.app-shell.new-shell:not(.sidebar-is-collapsed) .unified-sidebar{top:56px!important;max-height:calc(100vh - 56px)!important}.fleet-login-brand img{width:135px!important;height:29px!important}.fleet-login-mobile-brand img{width:145px!important;height:31px!important}.fleet-login-brand{gap:18px!important}}
