@@ -52,6 +52,14 @@ service cloud.firestore {
    allow read, create, update: if isEditor() && base in ['funcionarios','ticketlog','cobli_motoristas','cobli_veiculos','cobli_identificadores'];
    allow delete: if false;
   }
+  match /planilha_abas/{sheetId} {
+   allow read, create, update: if isEditor();
+   allow delete: if false;
+   match /linhas/{rowId} {
+    allow read, create, update: if isEditor();
+    allow delete: if false;
+   }
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }
