@@ -1,3 +1,4 @@
+import MigrationHub from "./components/MigrationHub.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Activity, ArrowDownToLine, ArrowRight, Bell, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, Fuel, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
@@ -585,7 +586,7 @@ export default function App() {
       <aside className={sidebarCollapsed ? "unified-sidebar collapsed" : "unified-sidebar"}>
         <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>FROTA UNIFICADA</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
         <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰  Menu" : "☰  Menu · Recolher"}</button>
-        {[["MENU",[["Início","dashboard"],["Visão geral","visibilidade:geral"]]],["GESTÃO DE ATIVOS",[["Veículos","checklist:veiculo"],["Condutores","condutores"],["Multas","checklist:multas"]]],["GESTÃO DE MANUTENÇÃO",[["Checklists","checklist:checklist"],["Manutenção","checklist:manutencao"],["Pneus","checklist:pneus"]]]].map(([group,links])=><div key={group}><div className="sidebar-caption">{group}</div>{links.map(([label,route])=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>{setPage(route);setSidebarCollapsed(true)}}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed&&<span>{label}</span>}</button>)}</div>)}
+        {[["MENU",[["Início","dashboard"],["Visão geral","visibilidade:geral"]]],["GESTÃO DE ATIVOS",[["Veículos","checklist:veiculo"],["Condutores","condutores"],["Multas","checklist:multas"],["Importação e auditoria","migracao"]]],["GESTÃO DE MANUTENÇÃO",[["Checklists","checklist:checklist"],["Manutenção","checklist:manutencao"],["Pneus","checklist:pneus"]]]].map(([group,links])=><div key={group}><div className="sidebar-caption">{group}</div>{links.map(([label,route])=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>{setPage(route);setSidebarCollapsed(true)}}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed&&<span>{label}</span>}</button>)}</div>)}
         {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
       </aside>
       <header className="new-topbar compact-topbar">
@@ -603,7 +604,7 @@ export default function App() {
         </div>
       </header>
       <div className="content-area">
-        {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isOverviewPage ? activeMenuLabel : isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : isDriverProfilePage ? "Ficha do condutor" : page === "condutores" ? "Condutores" : "Gestão da equipe"}</h1><p>{isOverviewPage ? "Consolidado quantitativo dos registros do Firestore." : isFleetPage ? "Gestão integrada da frota EIXO SP." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : isDriverProfilePage ? "Consulta e manutenção individual do cadastro." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
+        {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isOverviewPage ? activeMenuLabel : isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : isDriverProfilePage ? "Ficha do condutor" : page === "condutores" ? "Condutores" : page === "migracao" ? "Importação e auditoria" : "Gestão da equipe"}</h1><p>{isOverviewPage ? "Consolidado quantitativo dos registros do Firestore." : isFleetPage ? "Gestão integrada da frota EIXO SP." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : isDriverProfilePage ? "Consulta e manutenção individual do cadastro." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : page === "migracao" ? "Migração das bases de referência." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
@@ -619,6 +620,7 @@ export default function App() {
         />}
 
         {isOverviewPage && <FleetOverview db={db}/>}
+        {page === "migracao" && <MigrationHub db={db} canEdit={canEdit}/>}
         {(page === "condutores" || isDriverProfilePage) && <DriversPanel canEdit={canEdit} user={user} profileId={driverProfileId} onOpenProfile={id=>setPage("condutor:"+id)} onBackToList={()=>setPage("condutores")}/>}
         {isFleetPage && <FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/>}
 
