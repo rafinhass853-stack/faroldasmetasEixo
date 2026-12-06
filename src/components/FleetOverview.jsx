@@ -1,78 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { collection, getCountFromServer, getDocs } from "firebase/firestore";
-import { Activity, AlertTriangle, CarFront, ClipboardList, Database, Fuel, RefreshCw, Users, FileCheck2, Layers3 } from "lucide-react";
-
-const SOURCES = [
-  { id: "condutores", label: "Condutores", description: "Cadastros de condutores", icon: Users },
-  { id: "documentacao_veiculos", label: "Veículos", description: "Veículos e documentação / CRLV", icon: CarFront },
-  { id: "multas_importadas", label: "Multas", description: "Multas importadas para controle", icon: AlertTriangle },
-  { id: "fleet_cadastros", label: "Cadastros da gestão", description: "Abastecimento, alertas e bases auxiliares", icon: ClipboardList },
-  { id: "fleet_operacoes", label: "Operações", description: "Lançamentos e movimentações operacionais", icon: Activity },
-  { id: "publicConfig", label: "Configurações", description: "Documentos de parâmetros e configurações do sistema", icon: FileCheck2 }
-];
-const fmt = value => Number(value || 0).toLocaleString("pt-BR");
-
-export default function FleetOverview({ db }) {
-  const [counts, setCounts] = useState({});
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [updatedAt, setUpdatedAt] = useState(null);
-
-  const load = useCallback(async () => {
-    if (!db) { setError("Firebase não está configurado."); setLoading(false); return; }
-    setLoading(true); setError("");
-    try {
-      const results = await Promise.all(SOURCES.map(async source => {
-        const result = await getCountFromServer(collection(db, source.id));
-        return [source.id, result.data().count];
-      }));
-      const fleetSnapshot = await getDocs(collection(db, "fleet_cadastros"));
-      const grouped = new Map();
-      fleetSnapshot.docs.forEach(snapshot => {
-        const data = snapshot.data();
-        const category = String(data.categoria || data.tipo || "Sem categoria").trim() || "Sem categoria";
-        grouped.set(category, (grouped.get(category) || 0) + 1);
-      });
-      setCounts(Object.fromEntries(results));
-      setCategories([...grouped.entries()].map(([name, count]) => ({ name, count })).sort((a,b) => b.count-a.count));
-      setUpdatedAt(new Date());
-    } catch (e) {
-      console.error("Falha ao consolidar dados do Firestore:", e);
-      setError("Não foi possível consultar todas as coleções. Verifique as regras de leitura do Firestore.");
-    } finally { setLoading(false); }
-  }, [db]);
-
-  useEffect(() => { load(); }, [load]);
-  const total = useMemo(() => Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0), [counts]);
-
-  return <section className="fleet-overview">
-    <div className="overview-intro">
-      <div><div className="overview-eyebrow"><Database size={15}/> VISIBILIDADE · GESTÃO DE FROTA</div>
-        <h2>Visão geral dos dados</h2>
-        <p>Consolidado quantitativo dos registros armazenados no Firestore. Esta tela é somente para consulta.</p>
-      </div>
-      <button className="overview-refresh" onClick={load} disabled={loading}><RefreshCw size={15} className={loading ? "overview-spin" : ""}/>{loading ? "Atualizando…" : "Atualizar dados"}</button>
-    </div>
-    {error && <div className="overview-error"><AlertTriangle size={17}/>{error}</div>}
-    <div className="overview-total">
-      <div className="overview-total-icon"><Layers3 size={22}/></div>
-      <div><span>TOTAL DE REGISTROS NAS COLEÇÕES MAPEADAS</span><strong>{loading && !Object.keys(counts).length ? "—" : fmt(total)}</strong><small>Somatório das seis coleções consultadas</small></div>
-      <div className="overview-total-status">{loading ? "Consultando Firestore" : updatedAt ? "Dados atualizados" : "Aguardando consulta"}</div>
-    </div>
-    <div className="overview-grid">
-      {SOURCES.map(source => { const Icon = source.icon; return <article className="overview-card" key={source.id}>
-        <div className="overview-card-top"><span className="overview-card-icon"><Icon size={18}/></span><small>{source.id}</small></div>
-        <h3>{source.label}</h3><strong>{loading && counts[source.id] === undefined ? "—" : fmt(counts[source.id])}</strong>
-        <p>{source.description}</p>
-      </article>; })}
-    </div>
-    <section className="overview-breakdown">
-      <div className="overview-breakdown-heading"><div><h3>Composição dos cadastros da gestão</h3><p>Distribuição por categoria encontrada em <code>fleet_cadastros</code>.</p></div><span>{fmt(counts.fleet_cadastros)} registros</span></div>
-      {loading && !categories.length ? <p className="overview-empty">Carregando categorias…</p> : categories.length ? <div className="overview-category-list">
-        {categories.map(item => <div className="overview-category" key={item.name}><div><span>{item.name}</span><b>{fmt(item.count)}</b></div><div className="overview-bar"><i style={{width: (counts.fleet_cadastros ? item.count / counts.fleet_cadastros * 100 : 0) + "%"}}/></div></div>)}
-      </div> : <p className="overview-empty">Nenhum cadastro encontrado nesta coleção.</p>}
-    </section>
-    <div className="overview-footnote"><FileCheck2 size={14}/><span>Consulta somente quantitativa: nenhum cadastro é alterado ou excluído. Atualizado em: {updatedAt ? updatedAt.toLocaleString("pt-BR") : "—"}.</span></div>
-  </section>;
-}
+import {useEffect,useState,useMemo} from "react";
+import {collection,getDocs} from "firebase/firestore";
+import {Users,CarFront,RefreshCw,AlertTriangle,FileCheck2} from "lucide-react";
+const driverTypes=[["cnh","CNH"],["extrato_pontuacao","Extrato de pontuação"],["termo_veiculo","Termo de uso do veículo"],["termo_boton","Termo de uso do Boton"]];
+const vehicleTypes=[["crlv","CRLV"],["fumaca_preta","Fumaça preta"],["emissao_acustica","Emissão acústica"],["tacografo","Tacógrafo"],["seguro","Seguro"],["inspecao","Inspeção"],["contrato","Contrato de locação"],["antt","RNTRC / ANTT"],["csv","CSV"]];
+const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+function days(value){let s=String(value??"").trim(),m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)s=m[3]+"-"+m[2]+"-"+m[1];if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const d=new Date(s+"T00:00:00Z");if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==s)return null;const n=new Date();return Math.round((+d-Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()))/86400000);}
+function status(r){const s=norm(r.Status||r.status||r["Status Condutor"]);return /^(inativ|deslig|baixad|bloquead)/.test(s)?"inactive":/^ativ/.test(s)?"active":"unknown";}
+function evaluate(r,docs,kind){const raw=r.dadosOriginais||{},driver=kind==="condutores";return (driver?driverTypes:vehicleTypes).flatMap(([type,label])=>{const config=docs.find(d=>d.id==="config_"+type);if(config?.naoSeAplica)return [];const latest=docs.filter(d=>d.tipo===type&&!d.config).sort((a,b)=>(b.criadoEmLocal||0)-(a.criadoEmLocal||0))[0];const fallback=driver&&type==="cnh"?(r["Validade CNH"]||r.validadeCnh||raw["Validade CNH"]):!driver?({crlv:r.vencimentoCrlv||raw["Documento Data Limite (CRLV)"],fumaca_preta:raw["Fumaça Preta Data Limite"],tacografo:raw["Tacografo Data Validade"],contrato:r.fimContrato}[type]):null;const date=latest?.validade||fallback||"";const remaining=days(date);const states=[];if(remaining!==null&&remaining<0)states.push("expired");else if(remaining!==null&&remaining<=60)states.push("soon");if(!latest?.path||latest.status!=="Regular")states.push("pending");if(!driver&&type!=="crlv"&&!latest&&!config&&!fallback)return [{label,date,states:["applicability"]}];if(remaining===null&&(type==="cnh"||type==="crlv"||(!driver&&latest)))states.push("missingDate");return [{label,date,states}];});}
+const metrics=[["all","Total de cadastros","#283593"],["active","Ativos","#283593"],["inactive","Inativos / bloqueados","#64748b"],["unknown","Situação não informada","#64748b"],["soon","Documentos a vencer · 60 dias","#a16207"],["expired","Documentos vencidos","#b91c1c"],["pending","Documentos pendentes","#b45309"],["missingDate","Validade não informada","#64748b"],["applicability","Aplicabilidade a definir","#64748b"]];
+export default function FleetOverview({db}){const [data,setData]=useState({}),[busy,setBusy]=useState(true),[errors,setErrors]=useState([]),[filter,setFilter]=useState(null),[updated,setUpdated]=useState(null);
+async function load(){setBusy(true);setErrors([]);setData({});setFilter(null);const result={},fail=[];for(const kind of ["condutores","veiculos"]){try{const snap=await getDocs(collection(db,kind));const records=snap.docs.map(d=>({...d.data(),id:d.id}));const rows=[];for(let i=0;i<records.length;i+=12){await Promise.all(records.slice(i,i+12).map(async r=>{try{const ds=await getDocs(collection(db,kind,r.id,"documentos"));rows.push({...r,checks:evaluate(r,ds.docs.map(d=>({...d.data(),id:d.id})),kind)});}catch(e){rows.push({...r,checks:null});}}));}result[kind]=rows;if(rows.some(r=>!r.checks))fail.push(kind+": documentação parcialmente indisponível.");}catch(e){fail.push(kind+": não foi possível consultar a base.");}}setData(result);setErrors(fail);setUpdated(new Date());setBusy(false);}
+useEffect(()=>{if(db)load();else{setBusy(false);setErrors(["Firebase indisponível."]);}},[db]);
+const selected=useMemo(()=>{if(!filter)return [];return (data[filter.kind]||[]).flatMap(r=>{if(filter.key==="all"||status(r)===filter.key)return [{r,label:"Cadastro",date:""}];if(status(r)==="inactive")return [];return (r.checks||[]).filter(c=>c.states.includes(filter.key)).map(c=>({r,...c}));});},[data,filter]);
+return <section className="fleet-overview"><div className="overview-intro"><div><div className="overview-eyebrow">EIXO SP · GESTÃO DE ATIVOS</div><h2>Visão geral de conformidade</h2><p>Monitoramento de condutores e veículos · alerta de vencimento com 60 dias de antecedência.</p></div><button className="overview-refresh" onClick={load} disabled={busy}><RefreshCw size={16}/>{busy?"Consultando documentos…":"Atualizar dados"}</button></div>{errors.map(e=><p className="overview-error" key={e}><AlertTriangle size={16}/>{e}</p>)}{["condutores","veiculos"].map(kind=>{const rows=data[kind],Icon=kind==="condutores"?Users:CarFront;return <section key={kind} style={{marginBottom:24}}><h3 style={{display:"flex",gap:10,alignItems:"center",color:"#283593"}}><Icon size={22}/>{kind==="condutores"?"Condutores":"Veículos"}</h3><div className="overview-grid">{metrics.filter(([key])=>kind==="veiculos"||key!=="applicability").map(([key,label,color])=>{const count=key==="all"?rows?.length:["active","inactive","unknown"].includes(key)?rows?.filter(r=>status(r)===key).length:rows?.filter(r=>status(r)!=="inactive").reduce((n,r)=>n+(r.checks||[]).filter(c=>c.states.includes(key)).length,0);return <button type="button" key={key} className="overview-card" disabled={!rows||busy} onClick={()=>setFilter({kind,key,label})} style={{textAlign:"left",cursor:"pointer",borderTop:"4px solid "+color,outline:filter?.kind===kind&&filter?.key===key?"2px solid "+color:undefined}}><h3>{label}</h3><strong style={{color}}>{count===undefined?"—":count.toLocaleString("pt-BR")}</strong><p>{["all","active","inactive","unknown"].includes(key)?"Cadastros":"Documentos · consultar detalhes"}</p></button>;})}</div></section>;})}{filter&&<section className="overview-breakdown"><div className="overview-breakdown-heading"><h3>{filter.kind} · {filter.label} ({selected.length})</h3><button className="outline-btn" onClick={()=>setFilter(null)}>Fechar</button></div><div style={{maxHeight:480,overflow:"auto"}}><table style={{width:"100%",textAlign:"left"}}><thead><tr><th>Cadastro</th><th>Documento</th><th>Validade</th><th>Dias restantes</th></tr></thead><tbody>{selected.map(({r,label,date},i)=><tr key={r.id+"-"+i}><td>{r.Nome||r.nome||r.placa||r.id}</td><td>{label}</td><td>{date||"—"}</td><td>{days(date)??"—"}</td></tr>)}</tbody></table>{!selected.length&&<p>Nenhum registro encontrado.</p>}</div></section>}<div className="overview-footnote"><FileCheck2 size={15}/><span>Indicadores documentais excluem inativos e bloqueados; incluem situação desconhecida. Um documento pode aparecer em mais de um indicador. Pendência inclui ausência de arquivo ou conferência não aprovada. Dados consultados em {updated?.toLocaleString("pt-BR")||"—"}.</span></div></section>;}
