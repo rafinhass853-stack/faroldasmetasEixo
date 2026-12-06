@@ -45,7 +45,7 @@ export default function HomeHub({canEdit,user,globalSearch="",recordsCount,vehic
  const [favorites,setFavorites]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("farol-favorites")||'["Abastecimento","Condutor","Multas","Veículo"]')}catch{return ["Abastecimento","Condutor","Multas","Veículo"]}});
  const [showDriverResults,setShowDriverResults]=useState(false);
  const [onlyFavorites,setOnlyFavorites]=useState(false);
- useEffect(()=>{let alive=true;if(!canEdit||!db)return;setDriverBusy(true);getDocs(collection(db,"condutores_farol")).then(s=>{if(alive)setDrivers(s.docs.map(d=>({id:d.id,...d.data()})));}).catch(()=>{}).finally(()=>{if(alive)setDriverBusy(false);});return()=>{alive=false};},[canEdit]);
+ useEffect(()=>{let alive=true;if(!canEdit||!db)return;setDriverBusy(true);getDocs(collection(db,"condutores")).then(s=>{if(alive)setDrivers(s.docs.map(d=>({id:d.id,...d.data()})));}).catch(()=>{}).finally(()=>{if(alive)setDriverBusy(false);});return()=>{alive=false};},[canEdit]);
  useEffect(()=>{try{window.localStorage.setItem("farol-favorites",JSON.stringify(favorites))}catch{}},[favorites]);
  useEffect(()=>{if(globalSearch){setDriverTerm(globalSearch);setShowDriverResults(globalSearch.trim().length>=2)}},[globalSearch]);
  const matchedDrivers=useMemo(()=>{const q=norm(driverTerm);if(q.length<2)return[];return drivers.filter(d=>{const fields=[d.nome,d.Nome,d.condutor,d.name,d.matricula,d.Matrícula,d.cpf,d.CPF,d.email,d.Email,d.id];return norm(fields.join(" ")).includes(q)}).slice(0,8)},[drivers,driverTerm]);
