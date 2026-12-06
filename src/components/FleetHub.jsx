@@ -4,6 +4,7 @@ import { addDoc, collection, doc, getDocs, setDoc, writeBatch } from "firebase/f
 import { Activity, ArrowDownToLine, Bell, CheckCircle2, ClipboardList, Database, FileSpreadsheet, Fuel, Gauge, MapPin, Plus, RefreshCw, Save, Search, ShieldCheck, Upload, Users, Wrench } from "lucide-react";
 import { db } from "../services/firebase";
 import { ALERT_CATEGORIES, FLEET_MENU, fleetPageLabel } from "../data/fleetMenu";
+import FleetModuleWorkspace from "./FleetModuleWorkspace.jsx";
 
 const clean = value => String(value ?? "").trim();
 const norm = value => clean(value).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -244,14 +245,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     item === "abastecimentos" ? "Abastecimentos lançados" : item === "transacoes_bombas" ? "Transações de bombas internas" : "Emissão / frota";
   const isList = section === "listas";
 
-  if (isChecklist) {
-    const checklistItem = FLEET_MENU.find(x => x.id === "checklist").items.find(([id]) => id === section);
-    return <section className="fleet-page">
-      <div className="fleet-toolbar"><div><span className="fleet-kicker"><ClipboardList size={15}/> MODELO NEXTFLEET · CHECKLIST</span><h2>{checklistItem?.[1] || "Checklist"}</h2><p>{checklistDescription[section] || "Módulo do catálogo operacional de frota."}</p></div><span className="fleet-status">MÓDULO MAPEADO</span></div>
-      <div className="fleet-source-strip"><span><b>NextFleet</b> Sistema de referência</span><span><b>Cobli</b> Telemetria / viagens</span><span><b>Ticket Log</b> Abastecimento</span></div>
-      <div className="panel fleet-module-card"><div className="fleet-icon"><Wrench size={21}/></div><h3>Centralização do módulo {checklistItem?.[1] || ""}</h3><p>{checklistDescription[section]}</p><div className="fleet-module-meta"><span>Cadastro mestre: NextFleet</span><span>Histórico e evidências: repositório central</span><span>Integrações externas: conforme disponibilidade de API</span></div><div className="fleet-pending-note"><ShieldCheck size={17}/><span><b>Próxima configuração</b>Mapear os campos, status, etapas, responsáveis e regras atuais do NextFleet antes de ativar gravações operacionais neste módulo.</span></div></div>
-    </section>;
-  }
+  if (isChecklist) return <FleetModuleWorkspace moduleId={section} records={operacoes} canEdit={canEdit} user={user} onRefresh={loadData}/>;
 
   if (group === "abastecimento" && section === "paineis") {
     return <section className="fleet-page">
