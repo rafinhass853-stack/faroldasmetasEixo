@@ -69,9 +69,10 @@ function normalizeCell(field, value) {
     if (typeof value === "number" && Number.isFinite(value)) return String(Math.trunc(value));
     const phone=textValue(value).replace(/\.0+$/, "");
     if (/^-?\d+(?:\.\d+)?e[+-]?\d+$/i.test(phone)) { const n=Number(phone); return Number.isFinite(n) ? String(Math.trunc(n)) : phone; }
-    return phone;
+    return digits(phone);
   }
   const v=textValue(value);
+  if(["Quantidade Infrações Frota","Total Pontuação Ativa CNH Frota","Valor Total Infrações Frota (R$)"].includes(field)){const t=v.replace(/R\$|\s/g,"");const n=Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):t);return Number.isFinite(n)?n:null;}
   if(field==="Email"||field==="Copiar Email")return v.toLowerCase();
   if(field==="Informação Adicional 1")return v;
   if(["Matrícula","Centro Custo","Número CNH","CNH Renach"].includes(field))return v;
@@ -129,7 +130,7 @@ export async function parseCondutoresFile(file) {
   else {
     const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true,raw:true});
     if(!wb.SheetNames.length)throw new Error("O arquivo não possui abas.");
-    sheetName=wb.SheetNames.find(name=>norm(name)==="condutores")||wb.SheetNames[0];
+    sheetName=wb.SheetNames.find(name=>norm(name)==="dados")||wb.SheetNames.find(name=>norm(name)==="condutores")||wb.SheetNames[0];
     rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:"",raw:false,blankrows:false});
   }
   const headerIndex=rows.findIndex(row=>{
@@ -179,7 +180,10 @@ export function prepareDriverImport(parsed, existingRecords) {
     if(key)seen.add(key);
     // Nunca cria um segundo cadastro quando o ID da planilha já existe.
     const existing=(external&&byId.get(external))||(cpf&&byCpf.get(cpf))||(matricula&&byMatricula.get(norm(matricula)))||null;
-    const docId=existing?.id||stableDriverId(key);
+    const docId=existing?.id||external||cpf;
+    if(!docId||docId.includes("/")||docId==="."||docId==="..")error="ID ou CPF válido obrigatório.";
+    if(docId&&seen.has("doc:"+docId))error="Documento duplicado no arquivo.";
+    if(docId)seen.add("doc:"+docId);
     const payload={};
     CONDUTOR_COLUMNS.forEach(field=>{
       const incoming=record[field];
@@ -213,4 +217,11 @@ export function buildNextFleetExport(records){
   if(field==="Informação Adicional 1")return String(value);
   return typeof value==="string"?value.toLocaleUpperCase("pt-BR"):value;
  }))];
+}
+
+export function normalizedDriverFields(r){
+ const mapping={idSistema:"id",nome:"Nome",matricula:"Matrícula",cpf:"CPF",rg:"RG",status:"Status",statusCondutor:"Status Condutor",cargo:"Cargo",unidade:"Unidade",divisao:"Divisão",centroCusto:"Centro Custo",centroCustoDescricao:"Centro Custo Descrição",telefone:"Telefone",email:"Email",numeroCnh:"Número CNH",categoriaCnh:"Categoria CNH",validadeCnh:"Validade CNH",statusCnh:"CNH Vencimento Status",numeroIbutton:"Número Ibutton",rfid:"RFID",placaVeiculo:"Placa Veículo",locadoraVeiculo:"Locadora Veículo",qtdInfracoes:"Quantidade Infrações Frota",pontuacaoAtiva:"Total Pontuação Ativa CNH Frota",valorTotalInfracoes:"Valor Total Infrações Frota (R$)",responsavelImediato:"Responsável Imediato",dataUltimoAbastecimento:"Data Último Abastecimento",placaUltimoAbastecimento:"Placa Último Abastecimento"};
+ const out=Object.fromEntries(Object.entries(mapping).filter(([,f])=>r[f]!==undefined).map(([k,f])=>[k,normalizeCell(f,r[f])]));
+ if(out.cpf!==undefined)out.cpfFormatado=out.cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4");
+ return out;
 }
