@@ -701,3 +701,57 @@ table tr:hover td{background:#edf4ff!important}
 @media(max-width:760px){
   .top-menu-dropdown{max-height:calc(100vh - 190px)!important;overflow-y:auto!important}
 }
+
+
+/* Tela de acesso — Gestão de frota Eixo SP */
+.fleet-login-page{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr);background:#fff;color:#172b4d;font-family:inherit;overflow:hidden}
+.fleet-login-visual{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:100vh;padding:clamp(30px,5vw,76px);overflow:hidden;background:radial-gradient(ellipse at 75% 72%,#1d5484 0%,transparent 36%),linear-gradient(145deg,#102a43 0%,#123b61 58%,#0d2944 100%);color:#fff}
+.fleet-login-visual:before{content:"";position:absolute;z-index:-1;width:660px;height:660px;right:-280px;top:-280px;border:1px solid #ffffff18;border-radius:50%;box-shadow:0 0 0 55px #ffffff08,0 0 0 110px #ffffff06}
+.fleet-login-brand{display:flex;align-items:center;gap:15px;color:#fff;font-size:12px;font-weight:800;letter-spacing:2px}
+.fleet-login-brand img{width:130px;max-height:48px;object-fit:contain;filter:brightness(0) invert(1)}
+.fleet-login-visual-copy{position:relative;z-index:2;max-width:590px;margin:50px 0 0}
+.fleet-login-kicker{display:inline-flex;align-items:center;gap:10px;color:#b9d4ec;font-size:10px;font-weight:800;letter-spacing:2px}
+.fleet-login-kicker i{width:8px;height:8px;border-radius:50%;background:#55d69b;box-shadow:0 0 0 5px #55d69b20}
+.fleet-login-visual-copy h1{margin:22px 0 18px;color:#fff;font-size:clamp(42px,5.5vw,76px);line-height:1.04;letter-spacing:-2.8px;font-weight:800}
+.fleet-login-visual-copy h1 em{font-style:normal;color:#8eb8ff}
+.fleet-login-visual-copy p{max-width:420px;margin:0;color:#c2d4e5;font-size:16px;line-height:1.8}
+.fleet-login-art{position:relative;height:260px;max-width:620px;margin:12px auto 20px;width:100%}
+.fleet-login-orbit{position:absolute;border:1px solid #9dc6ef28;border-radius:50%;transform:rotate(-18deg)}
+.orbit-one{width:460px;height:170px;left:50%;top:38px;translate:-50% 0}
+.orbit-two{width:570px;height:220px;left:50%;top:12px;translate:-50% 0}
+.fleet-login-road{position:absolute;left:3%;right:3%;bottom:35px;height:78px;border:2px solid #7fa7c74d;border-left:0;border-right:0;transform:skewY(-8deg);background:linear-gradient(180deg,#ffffff08,#ffffff02)}
+.fleet-login-road span{position:relative;display:inline-block;width:12%;height:3px;margin:35px 3%;background:#9dc6ef88;border-radius:4px}
+.fleet-login-vehicle{position:absolute;width:210px;height:76px;left:50%;bottom:72px;translate:-50% 0;border-radius:35px 48px 17px 17px;background:linear-gradient(145deg,#f8fbff,#cbdcf0);box-shadow:0 18px 38px #06182c88;transform:skewX(-8deg)}
+.fleet-login-vehicle:before{content:"";position:absolute;left:42px;top:-31px;width:112px;height:42px;border-radius:36px 38px 0 0;background:linear-gradient(145deg,#b9d6f1,#edf5ff);border:5px solid #e8f1fa;border-bottom:0}
+.vehicle-window{position:absolute;z-index:1;left:58px;top:-24px;width:82px;height:27px;border-radius:22px 22px 2px 2px;background:#245171}
+.vehicle-wheel{position:absolute;bottom:-12px;width:32px;height:32px;border:7px solid #c4d5e6;border-radius:50%;background:#102a43}
+.wheel-left{left:30px}.wheel-right{right:27px}
+.fleet-login-stat{position:absolute;display:grid;gap:3px;padding:12px 16px;border:1px solid #c6e0fa35;border-radius:12px;background:#163e60cc;backdrop-filter:blur(8px);box-shadow:0 12px 28px #06182c35}
+.fleet-login-stat b{font-size:18px;color:#fff}.fleet-login-stat span{font-size:8px;letter-spacing:1.5px;color:#b9d4ec;font-weight:800}
+.stat-one{left:2%;top:35px}.stat-two{right:2%;top:10px}
+.fleet-login-footer{color:#9db6ce;font-size:9px;font-weight:800;letter-spacing:1.6px}.fleet-login-footer span{padding:0 8px;color:#68a3ec}
+.fleet-login-panel{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:clamp(24px,5vw,76px);background:linear-gradient(145deg,#fff,#f5f8fc)}
+.fleet-login-card{width:100%;max-width:410px;padding:0;border:0;background:transparent;box-shadow:none}
+.fleet-login-icon{display:grid;place-items:center;width:54px;height:54px;margin-bottom:28px;border:1px solid #d6e4fa;border-radius:16px;background:#edf4ff;color:#2457c5}
+.fleet-login-overline{color:#55708c;font-size:10px;font-weight:800;letter-spacing:1.8px}
+.fleet-login-card h2{margin:10px 0 8px;color:#102a43;font-size:34px;letter-spacing:-1px}
+.fleet-login-card>p{margin:0 0 34px;color:#64788d;font-size:14px;line-height:1.6}
+.fleet-login-field{display:block;margin:0 0 20px}
+.fleet-login-field>span{display:block;margin-bottom:9px;color:#29445f;font-size:12px;font-weight:750}
+.fleet-login-field>div{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 15px;border:1px solid #d4deea;border-radius:10px;background:#fff;color:#7890a8;transition:border-color .2s,box-shadow .2s}
+.fleet-login-field>div:focus-within{border-color:#2457c5;box-shadow:0 0 0 4px #2457c51c}
+.fleet-login-field input{width:100%;min-width:0;height:52px;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:#172b4d!important;font-size:14px}
+.fleet-login-field input::placeholder{color:#9aaabd!important}
+.fleet-login-submit{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;margin-top:10px;padding:0 19px;border:0;border-radius:10px;background:linear-gradient(105deg,#2457c5,#1b469f);color:#fff;font-size:13px;font-weight:800;box-shadow:0 9px 20px #2457c52b;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.fleet-login-submit:hover{transform:translateY(-2px);box-shadow:0 13px 25px #2457c538}
+.fleet-login-submit:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.fleet-login-error{margin:12px 0;padding:11px 13px;border:1px solid #fecaca;border-radius:8px;background:#fff1f2;color:#b42318;font-size:12px;line-height:1.5}
+.fleet-login-secure{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:24px;color:#74869a;font-size:11px}
+.fleet-login-secure svg{color:#16834a}
+.fleet-login-panel-footer{margin-top:56px;color:#94a3b8;font-size:10px}
+.fleet-login-mobile-brand{display:none}
+.fleet-login-loading{display:flex;min-height:100vh;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#102a43;color:#d7e5f3;font-size:13px}
+.fleet-login-spinner{width:34px;height:34px;border:3px solid #ffffff35;border-top-color:#8eb8ff;border-radius:50%;animation:fleet-spin .8s linear infinite}
+@keyframes fleet-spin{to{transform:rotate(360deg)}}
+@media(max-width:900px){.fleet-login-page{grid-template-columns:1fr}.fleet-login-visual{min-height:330px;padding:28px 7vw 10px}.fleet-login-brand img{width:105px}.fleet-login-visual-copy{margin:36px 0 0}.fleet-login-visual-copy h1{font-size:46px;margin:14px 0 10px}.fleet-login-visual-copy p{font-size:13px}.fleet-login-art{height:130px;margin:0 auto}.fleet-login-road{bottom:13px;height:45px}.fleet-login-vehicle{scale:.68;bottom:23px}.fleet-login-stat{scale:.8}.stat-one{top:0}.stat-two{top:0}.orbit-one{top:0}.orbit-two{top:-12px}.fleet-login-footer{display:none}.fleet-login-panel{padding:40px 7vw 28px}.fleet-login-card{max-width:460px}.fleet-login-icon{display:none}.fleet-login-mobile-brand{display:block;margin-bottom:22px}.fleet-login-mobile-brand img{width:112px;max-height:42px;object-fit:contain}.fleet-login-panel-footer{margin-top:32px}}
+@media(max-width:480px){.fleet-login-visual{min-height:300px}.fleet-login-visual-copy h1{font-size:39px}.fleet-login-art{height:105px}.fleet-login-panel{padding-top:30px}.fleet-login-card h2{font-size:29px}.fleet-login-card>p{margin-bottom:25px}}
