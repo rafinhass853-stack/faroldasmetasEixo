@@ -88,7 +88,7 @@ export default function App() {
     if (window.location.pathname !== nextUrl) window.history.pushState({ page: nextPage }, "", nextUrl);
   };
   const [openTopMenu, setOpenTopMenu] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [selectedGroup, setSelectedGroup] = useState("Todos os grupos");
   const [selectedUnit, setSelectedUnit] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
@@ -595,54 +595,18 @@ export default function App() {
         ].map(([label,route])=><button key={label} title={label} className="sidebar-link" onClick={()=>setPage(route)}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed && <span>{label}</span>}</button>)}
         {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
       </aside>
-      <header className="new-topbar">
-        <button className="top-menu-trigger menu-hamburger" aria-label="Abrir menu de navegação" title="Abrir menu de navegação" onClick={()=>setOpenTopMenu(old=>old?"":"Recursos")}>☰</button>
-        <button className="new-brand" onClick={() => setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b><small>EIXO SP · CENTRAL OPERACIONAL</small></span></button>
-        <div className="global-context">
-          <label className="global-search"><Search size={16}/><input ref={globalSearchRef} value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){const q=normalize(globalSearch);const routes=[["condutor","condutores"],["motorista","condutores"],["multa","dashboard"],["abastecimento","abastecimento:paineis:painel_abastecimento"],["veiculo","checklist:veiculo"],["telemetria","checklist:telemetria"],["manutencao","checklist:manutencao"]];const hit=routes.find(([term])=>q.includes(term));setPage(hit?hit[1]:"dashboard");}}} placeholder="Procurar veículos, motoristas, menus, cadastros e muito mais..."/><kbd>Ctrl K</kbd></label>
-          <select aria-label="Filtrar grupos" title="Filtrar grupos" value={selectedGroup} onChange={e=>setSelectedGroup(e.target.value)}><option>Filtrar grupos</option><option>Todos os grupos</option><option>Leves</option><option>Pesados</option><option>Administrativo</option><option>Operacional</option></select>
-          <input className="unit-context-input" aria-label="Unidade, filial ou código" value={selectedUnit} onChange={e=>setSelectedUnit(e.target.value)} placeholder="Unidade / filial / código"/>
+      <header className="new-topbar compact-topbar">
+        <div className="compact-brand-group">
+          <button className="top-menu-trigger menu-hamburger" aria-label="Abrir navegação" title="Abrir navegação" onClick={()=>setSidebarCollapsed(v=>!v)}><span>☰</span></button>
+          <button className="new-brand compact-brand" onClick={()=>setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b></span></button>
         </div>
-        <nav className="top-menu">
-          {[
-            ["Recursos",[["Home","dashboard"],["Novo Condutor","condutores"],["Cadastrar Novos Condutores em Lote","condutores"],["Condutores","condutores"],["Alterar/Cadastrar Dados Condutor em Lote","condutores"]]],
-            ["Módulos",[
-              ["Abastecimento","abastecimento:paineis:painel_abastecimento"],
-              ["Alertas","alertas:listas:base_gestao"],
-              ["Cadastro","checklist:cadastro"],
-              ["Checklist","checklist:checklist"],
-              ["Compartilhamento veículo pool","checklist:compartilhamento_veiculo_pool"],
-              ["Condutor","condutores"],
-              ["Configuração","checklist:configuracao"],
-              ["Desconto","checklist:desconto"],
-              ["Despesas","checklist:despesas"],
-              ["Equipamentos veículos","checklist:equipamento_veiculo"],
-              ["Manutenção","checklist:manutencao"],
-              ["Medição faturamento","checklist:medicao_faturamento"],
-              ["Multas","checklist:multas"],
-              ["Orçamento veículo","checklist:orcamento_veiculos"],
-              ["Pedágio","checklist:pedagio"],
-              ["Pneus","checklist:pneus"],
-              ["Roteirização","checklist:roteirizacao"],
-              ["Solicitações","checklist:solicitacoes"],
-              ["Tarefa","checklist:tarefa"],
-              ["Telemetria","checklist:telemetria"],
-              ["Veículo","checklist:veiculo"]
-            ]],
-            ["Visibilidade",[["Visão geral dos dados","visibilidade:geral"],["Condutores","condutores"],["Objetivos","objetivo"]]],
-            ["Configurações",[["Equipe e usuários","equipe"],["Parâmetros","checklist:configuracao"]]]
-          ].map(([label,links])=><div className="top-menu-group" key={label}>
-            <button className={openTopMenu===label?"top-menu-trigger open": "top-menu-trigger"} onClick={()=>setOpenTopMenu(old=>old===label?"":label)}>{label}<ChevronDown size={14}/></button>
-            {openTopMenu===label&&<div className="top-menu-dropdown">{links.map(([name,route])=><button key={name} onClick={()=>{setPage(route);setOpenTopMenu("");}}>{name}<ArrowRight size={13}/></button>)}</div>}
-          </div>)}
-        </nav>
-        <div className="new-user-area">
-          <span className="topbar-user-name">{(user?.displayName || user?.email?.split("@")[0] || "USUÁRIO").toUpperCase()}</span>
-          <span className="new-date">{today}</span>
-          <button className="top-icon-button" title="Exportar relatório de multas" onClick={exportFines} disabled={!records.length}><Download size={15}/></button>
-          <button className="top-icon-button" title="Notificações" onClick={()=>setNotificationsOpen(v=>!v)}>♧<i/></button>
+        <div className="compact-topbar-user">{(user?.displayName || user?.email?.split("@")[0] || "USUÁRIO").toUpperCase()}</div>
+        <div className="new-user-area compact-user-actions">
+          <button className="top-icon-button" title="Notificações" onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={17}/>{records.length>0&&<i/>}</button>
           {notificationsOpen&&<div className="notification-popover"><b>Notificações</b><p>Nenhuma notificação pendente.</p></div>}
-          {canEdit ? <button className="user-pill" onClick={() => signOut(auth)}><span className="user-avatar">{initials(user?.email || "GF")}</span><span><b>{user?.email?.split("@")[0]}</b><small>Atalhos do usuário · Sair</small></span><LogOut size={14}/></button> : <button className="user-pill" onClick={() => setLoginOpen(true)}><span className="user-avatar">GF</span><span><b>Gestão de Frotas</b><small>Atalhos do usuário · Entrar</small></span><LogIn size={14}/></button>}
+          <button className="top-icon-button" title="Exportar relatório de multas" onClick={exportFines} disabled={!records.length}><FileText size={16}/></button>
+          <button className="top-icon-button compact-profile" title={user?.email||"Perfil"}><span className="user-avatar">{initials(user?.email||"GF")}</span></button>
+          {canEdit ? <button className="top-icon-button" title="Sair" onClick={()=>signOut(auth)}><LogOut size={17}/></button> : <button className="top-icon-button" title="Entrar" onClick={()=>setLoginOpen(true)}><LogIn size={17}/></button>}
         </div>
       </header>
       <div className="content-area">
