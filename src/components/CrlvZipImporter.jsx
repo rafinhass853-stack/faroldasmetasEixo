@@ -117,7 +117,7 @@ export default function CrlvZipImporter({canEdit,onImported}) {
       const [fleetSnap,archiveSnap] = await Promise.all([
         getDocs(collection(db,"veiculos")),getDocs(collection(db,"documentacao_veiculos"))
       ]);
-      const fleet = fleetSnap.docs.map(d=>({id:d.id,...d.data()}));
+      const fleet = fleetSnap.docs.map(d=>({...d.data(),id:d.id}));
       const index = indexVehicles(fleet);
       const archivePlates = new Set(archiveSnap.docs.map(d=>plate(d.data().placa || d.id)));
       const hashes = new Set();
