@@ -154,12 +154,18 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  useEffect(() => onAuthStateChanged(auth, current => {
-    setUser(current);
+  useEffect(() => onAuthStateChanged(auth, async current => {
+    if (current && !EDITORS.includes(current.email?.toLowerCase())) {
+      await signOut(auth);
+      setUser(null);
+    } else {
+      setUser(current);
+    }
     setAuthReady(true);
   }), []);
 
   useEffect(() => {
+    if (!authReady || !user) { setLoadingData(false); return; }
     if (!db) { setLoadingData(false); setLoadError("Firebase não configurado."); return; }
     let alive = true;
     (async () => {
@@ -186,7 +192,7 @@ export default function App() {
       } finally { if (alive) setLoadingData(false); }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [authReady, user]);
 
   const greenCount = records.length;
   const menu = [
