@@ -3,7 +3,7 @@ import { collection, getCountFromServer, getDocs } from "firebase/firestore";
 import { Activity, AlertTriangle, CarFront, ClipboardList, Database, Fuel, RefreshCw, Users, FileCheck2, Layers3 } from "lucide-react";
 
 const SOURCES = [
-  { id: "condutores_farol", label: "Condutores", description: "Cadastros de condutores", icon: Users },
+  { id: "condutores", label: "Condutores", description: "Cadastros de condutores", icon: Users },
   { id: "documentacao_veiculos", label: "Veículos", description: "Veículos e documentação / CRLV", icon: CarFront },
   { id: "multas_importadas", label: "Multas", description: "Multas importadas para controle", icon: AlertTriangle },
   { id: "fleet_cadastros", label: "Cadastros da gestão", description: "Abastecimento, alertas e bases auxiliares", icon: ClipboardList },
