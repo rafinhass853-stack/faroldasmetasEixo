@@ -16,6 +16,10 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /veiculos/{plateId} {
+   match /documentos/{documentId} {
+    allow read, create, update: if isEditor();
+    allow delete: if false;
+   }
    allow read, create, update: if isEditor();
    allow delete: if false;
   }
