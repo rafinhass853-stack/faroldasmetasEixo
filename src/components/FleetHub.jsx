@@ -1,3 +1,4 @@
+import VehicleImport from "./VehicleImport";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { addDoc, collection, doc, getDocs, setDoc, writeBatch } from "firebase/firestore";
@@ -245,6 +246,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     item === "abastecimentos" ? "Abastecimentos lançados" : item === "transacoes_bombas" ? "Transações de bombas internas" : "Emissão / frota";
   const isList = section === "listas";
 
+  if (isChecklist && section === "veiculo") return <VehicleImport canEdit={canEdit}/>;
   if (isChecklist) return <FleetModuleWorkspace moduleId={section} records={operacoes} canEdit={canEdit} user={user} onRefresh={loadData}/>;
 
   if (group === "abastecimento" && section === "paineis") {
