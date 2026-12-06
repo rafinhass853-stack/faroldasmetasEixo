@@ -49,7 +49,8 @@ export default function HomeHub({canEdit,user,globalSearch="",recordsCount,vehic
  useEffect(()=>{try{window.localStorage.setItem("farol-favorites",JSON.stringify(favorites))}catch{}},[favorites]);
  useEffect(()=>{if(globalSearch){setDriverTerm(globalSearch);setShowDriverResults(globalSearch.trim().length>=2)}},[globalSearch]);
  const matchedDrivers=useMemo(()=>{const q=norm(driverTerm);if(q.length<2)return[];return drivers.filter(d=>{const fields=[d.nome,d.Nome,d.condutor,d.name,d.matricula,d.Matrícula,d.cpf,d.CPF,d.email,d.Email,d.id];return norm(fields.join(" ")).includes(q)}).slice(0,8)},[drivers,driverTerm]);
- const visibleModules=useMemo(()=>modules.filter(m=>norm(m[0]+" "+m[3]).includes(norm(featureTerm))&&(!onlyFavorites||favorites.includes(m[0]))),[featureTerm,onlyFavorites,favorites]);
+ const filterAliases = { condutor: ["condutor"], veículo: ["veiculo"], cartão: ["abastecimento"], manutenção: ["manutencao"], financeiro: ["despesas","desconto"], multas: ["multas"] };
+ const visibleModules=useMemo(()=>modules.filter(m=>{const q=norm(featureTerm);const aliases=filterAliases[featureTerm.toLowerCase()]||[];const matches=!q||norm(m[0]+" "+m[3]).includes(q)||aliases.some(alias=>norm(m[0]+" "+m[3]).includes(alias));return matches&&(!onlyFavorites||favorites.includes(m[0]));}),[featureTerm,onlyFavorites,favorites]);
  const favoriteModules=modules.filter(m=>favorites.includes(m[0]));
  const toggleFavorite=name=>setFavorites(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name]);
  const openSearch=()=>{const q=norm(driverTerm);const module=modules.find(m=>norm(m[0]).includes(q)||norm(m[3]).includes(q));if(module){onNavigate(module[1]);setShowDriverResults(false)}else if(q.length>=2){onNavigate("condutores");setShowDriverResults(false)}};
