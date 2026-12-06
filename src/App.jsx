@@ -585,14 +585,7 @@ export default function App() {
       <aside className={sidebarCollapsed ? "unified-sidebar collapsed" : "unified-sidebar"}>
         <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>FROTA UNIFICADA</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
         <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰  Menu" : "☰  Menu · Recolher"}</button>
-        <div className="sidebar-caption">PLATAFORMA</div>
-        {[
-          ["Assistente IA","dashboard"],["Início","dashboard"],["Cadastros","condutores"],["Financeiro","checklist:despesas"],["Operação / Operacional","abastecimento:paineis:painel_abastecimento"],["Segurança","alertas:listas:base_gestao"],["Eficiência","objetivo"],["Relatórios","dashboard"],["Outros painéis","dashboard"],["Regras","checklist:configuracao"],["Move for Good","dashboard"],["TED","dashboard"],["Integrações","checklist:configuracao"],["Fale Conosco","dashboard"]
-        ].map(([label,route],i)=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>setPage(route)}><span className="sidebar-symbol">{["✦","⌂","▤","$","⇄","⬡","◉","▥","▦","⚙","♧","⇧","⛓","?"][i]}</span>{!sidebarCollapsed && <span>{label}</span>}</button>)}
-        <div className="sidebar-caption">MINHA FROTA</div>
-        {[
-          ["Veículos","checklist:veiculo"],["Grupos de veículos","checklist:veiculo"],["Dispositivos","checklist:equipamento_veiculo"],["Motoristas","condutores"],["Identificadores","checklist:equipamento_veiculo"],["Situação operacional","checklist:veiculo"],["Pedidos","checklist:solicitacoes"]
-        ].map(([label,route])=><button key={label} title={label} className="sidebar-link" onClick={()=>setPage(route)}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed && <span>{label}</span>}</button>)}
+        {[["MENU",[["Início","dashboard"],["Visão geral","visibilidade:geral"]]],["GESTÃO DE ATIVOS",[["Veículos","checklist:veiculo"],["Condutores","condutores"],["Multas","checklist:multas"]]],["GESTÃO DE MANUTENÇÃO",[["Checklists","checklist:checklist"],["Manutenção","checklist:manutencao"],["Pneus","checklist:pneus"]]]].map(([group,links])=><div key={group}><div className="sidebar-caption">{group}</div>{links.map(([label,route])=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>{setPage(route);setSidebarCollapsed(true)}}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed&&<span>{label}</span>}</button>)}</div>)}
         {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
       </aside>
       <header className="new-topbar compact-topbar">
