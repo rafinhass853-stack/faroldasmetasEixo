@@ -48,6 +48,10 @@ service cloud.firestore {
    allow create, update: if isEditor();
    allow delete: if false;
   }
+  match /{base}/{recordId} {
+   allow read, create, update: if isEditor() && base in ['funcionarios','ticketlog','cobli_motoristas','cobli_veiculos','cobli_identificadores'];
+   allow delete: if false;
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }
