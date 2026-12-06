@@ -1,8 +1,9 @@
 import * as pdfjs from "pdfjs-dist/build/pdf.mjs";
+import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 // Os certificados SENATRAN possuem campos posicionados em duas colunas.
 // Extraímos pelas coordenadas do conteúdo, nunca pelo nome do arquivo.
-pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
 const platePattern = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
 const clean = value => String(value || "").replace(/\s+/g, " ").trim();
