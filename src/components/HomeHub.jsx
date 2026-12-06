@@ -1,70 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
-import { collection, getDocs } from "firebase/firestore";
-import { Activity, ArrowRight, Bell, Bus, CarFront, ClipboardCheck, Clock3, CreditCard, FileText, Fuel, Gauge, LayoutGrid, Map, Search, Settings, ShieldAlert, Star, UserPlus, Users, Wrench, Wallet, Route, CircleDollarSign, Package, ListTodo, CalendarClock, SlidersHorizontal, Home, Info, Filter, UserRound, X } from "lucide-react";
-import { db } from "../services/firebase";
-
-const modules = [
- ["Abastecimento","abastecimento:paineis:painel_abastecimento",Fuel,"Combustível e cartões"],
- ["Alertas","alertas:listas:base_gestao",Bell,"Alertas operacionais"],
- ["Cadastro","checklist:cadastro",FileText,"Cadastros e dados mestres"],
- ["Checklist","checklist:checklist",ClipboardCheck,"Rotinas e conferências"],
- ["Compartilhamento Veículo Pool","checklist:compartilhamento_veiculo_pool",Bus,"Uso compartilhado"],
- ["Condutor","condutores",Users,"Cadastro e auditoria","NOVO"],
- ["Configuração","equipe",Settings,"Parâmetros do sistema"],
- ["Desconto","checklist:desconto",CircleDollarSign,"Descontos e lançamentos"],
- ["Despesas","checklist:despesas",Wallet,"Despesas operacionais"],
- ["Equipamentos Veículos","checklist:equipamento_veiculo",Package,"Dispositivos e equipamentos"],
- ["Manutenção","checklist:manutencao",Wrench,"Ordens de serviço"],
- ["Medição Faturamento","checklist:medicao_faturamento",FileText,"Medições e conferência"],
- ["Multas","checklist:multas",ShieldAlert,"Controle de infrações"],
- ["Orçamento Veículo","checklist:orcamento_veiculos",CircleDollarSign,"Planejamento de custos"],
- ["Pedágio","checklist:pedagio",CreditCard,"Passagens e cobranças"],
- ["Pneus","checklist:pneus",CarFront,"Controle de pneus"],
- ["Roteirização","checklist:roteirizacao",Route,"Planejamento de rotas"],
- ["Solicitações","checklist:solicitacoes",ListTodo,"Solicitações operacionais"],
- ["Tarefa","checklist:tarefa",CalendarClock,"Prazos e responsáveis"],
- ["Telemetria","checklist:telemetria",Gauge,"Monitoramento da frota"],
- ["Veículo","checklist:veiculo",CarFront,"Cadastro e documentação","NOVO"]
-];
-const recent = [
- ["Home","dashboard",Home],["Novo Condutor","condutores",UserPlus],
- ["Cadastrar Novos Condutores em Lote","condutores",Users],
- ["Condutores","condutores",Users],["Alterar/Cadastrar Dados Condutor em Lote","condutores",SlidersHorizontal]
-];
-const quickFilters = [
- ["Condutor",Users],["Veículo",CarFront],["Cartão",CreditCard],
- ["Manutenção",Wrench],["Financeiro",Wallet],["Multas",ShieldAlert]
-];
-const norm = v => String(v ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
-
-export default function HomeHub({canEdit,user,globalSearch="",recordsCount,vehicleCount,crlvCount,onNavigate,onLogin}) {
- const [driverTerm,setDriverTerm]=useState("");
- const [featureTerm,setFeatureTerm]=useState("");
- const [drivers,setDrivers]=useState([]);
- const [driverBusy,setDriverBusy]=useState(false);
- const [favorites,setFavorites]=useState(()=>{try{return JSON.parse(window.localStorage.getItem("farol-favorites")||'["Abastecimento","Condutor","Multas","Veículo"]')}catch{return ["Abastecimento","Condutor","Multas","Veículo"]}});
- const [showDriverResults,setShowDriverResults]=useState(false);
- const [onlyFavorites,setOnlyFavorites]=useState(false);
- useEffect(()=>{let alive=true;if(!canEdit||!db)return;setDriverBusy(true);getDocs(collection(db,"condutores")).then(s=>{if(alive)setDrivers(s.docs.map(d=>({id:d.id,...d.data()})));}).catch(()=>{}).finally(()=>{if(alive)setDriverBusy(false);});return()=>{alive=false};},[canEdit]);
- useEffect(()=>{try{window.localStorage.setItem("farol-favorites",JSON.stringify(favorites))}catch{}},[favorites]);
- useEffect(()=>{if(globalSearch){setDriverTerm(globalSearch);setShowDriverResults(globalSearch.trim().length>=2)}},[globalSearch]);
- const matchedDrivers=useMemo(()=>{const q=norm(driverTerm);if(q.length<2)return[];return drivers.filter(d=>{const fields=[d.nome,d.Nome,d.condutor,d.name,d.matricula,d.Matrícula,d.cpf,d.CPF,d.email,d.Email,d.id];return norm(fields.join(" ")).includes(q)}).slice(0,8)},[drivers,driverTerm]);
- const filterAliases = { condutor: ["condutor"], veículo: ["veiculo"], cartão: ["abastecimento"], manutenção: ["manutencao"], financeiro: ["despesas","desconto"], multas: ["multas"] };
- const visibleModules=useMemo(()=>modules.filter(m=>{const q=norm(featureTerm);const aliases=filterAliases[featureTerm.toLowerCase()]||[];const matches=!q||norm(m[0]+" "+m[3]).includes(q)||aliases.some(alias=>norm(m[0]+" "+m[3]).includes(alias));return matches&&(!onlyFavorites||favorites.includes(m[0]));}),[featureTerm,onlyFavorites,favorites]);
- const favoriteModules=modules.filter(m=>favorites.includes(m[0]));
- const toggleFavorite=name=>setFavorites(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name]);
- const openSearch=()=>{const q=norm(driverTerm);const module=modules.find(m=>norm(m[0]).includes(q)||norm(m[3]).includes(q));if(module){onNavigate(module[1]);setShowDriverResults(false)}else if(q.length>=2){onNavigate("condutores");setShowDriverResults(false)}};
- return <div className="home-hub menu-home compact-home">
-  <section className="home-search-row menu-quick-search compact-quickbar">
-   <div className="quick-filter-icons">{quickFilters.map(([label,Icon])=><button key={label} title={label} aria-label={label} onClick={()=>setFeatureTerm(label)} className={norm(featureTerm)===norm(label)?"quick-filter active":"quick-filter"}><Icon size={17}/></button>)}</div>
-   <div className="quick-driver-search"><label><Search size={15}/><input value={driverTerm} onFocus={()=>setShowDriverResults(true)} onChange={e=>{setDriverTerm(e.target.value);setShowDriverResults(true)}} onKeyDown={e=>{if(e.key==="Enter")openSearch()}} placeholder="Condutor: digite nome, matrícula, CPF, e-mail ou placa..."/><button className="quick-search-action" onClick={openSearch} aria-label="Pesquisar"><ArrowRight size={16}/></button></label>{showDriverResults&&driverTerm.length>=2&&<div className="driver-search-results">{!canEdit?<p>Entre com uma conta autorizada para pesquisar a base de condutores.</p>:driverBusy?<p>Consultando condutores…</p>:matchedDrivers.length?matchedDrivers.map((d,i)=><button key={d.id||i} onClick={()=>{onNavigate("condutores");setShowDriverResults(false)}}><b>{d.nome||d.Nome||d.condutor||d.name||"Condutor"}</b><small>{d.matricula||d.Matrícula||d.cpf||d.CPF||d.email||d.Email||d.id}</small></button>):<p>Nenhum condutor encontrado para essa busca.</p>}</div>}</div>
-   <label className="active-filter"><input type="checkbox" checked={onlyFavorites} onChange={e=>setOnlyFavorites(e.target.checked)}/><span>Favoritos</span></label>
-  </section>
-  <section className="modules-section menu-section compact-modules">
-   <div className="compact-menu-heading"><h1>Menu</h1><label className="feature-search menu-feature-search"><Search size={15}/><input value={featureTerm} onChange={e=>setFeatureTerm(e.target.value)} placeholder="Qual funcionalidade você procura?"/>{featureTerm&&<button onClick={()=>setFeatureTerm("")} aria-label="Limpar filtro"><X size={14}/></button>}</label></div>
-   <div className="module-grid menu-module-grid compact-module-grid">{visibleModules.map(([name,route,Icon,desc,badge])=><article className="module-tile menu-module-tile compact-module-tile" key={name}><button className={favorites.includes(name)?"module-star selected":"module-star"} title={favorites.includes(name)?"Remover dos favoritos":"Adicionar aos favoritos"} onClick={()=>toggleFavorite(name)}><Star size={12} fill={favorites.includes(name)?"currentColor":"none"}/></button><button className="module-open" onClick={()=>onNavigate(route)}><span className="module-icon"><Icon size={27}/></span><span className="module-copy"><b>{name}</b></span>{badge&&<em>{badge}</em>}</button></article>)}</div>
-   {!visibleModules.length&&<p className="home-muted menu-no-results">Nenhum módulo encontrado com esse filtro.</p>}
-  </section>
-  <footer className="home-footer menu-footer compact-menu-footer">GESTÃO DE FROTAS EIXO SP <span>PLATAFORMA OPERACIONAL</span></footer>
- </div>;
+import { useState } from "react";
+import { CarFront, Users, ShieldAlert, FolderCheck, FileText, Wrench, ClipboardCheck, CalendarClock, CircleDot, LayoutDashboard, ArrowRight, Search, Settings } from "lucide-react";
+const groups=[
+{title:"Gestão de Ativos",description:"Cadastros, conformidade e custos da frota",icon:CarFront,items:[
+["Veículos","checklist:veiculo",CarFront,"Cadastro e documentação veicular"],
+["Condutores","condutores",Users,"CNH, termos e vínculos"],
+["Multas","checklist:multas",ShieldAlert,"Infrações e acompanhamento"],
+["Documentação","checklist:veiculo",FolderCheck,"Documentos por veículo"],
+["Contratos e locações","checklist:veiculo",FileText,"Consultar cadastro e dados contratuais"]]},
+{title:"Gestão de Manutenção",description:"Inspeções, conservação e disponibilidade",icon:Wrench,items:[
+["Checklists","checklist:checklist",ClipboardCheck,"Inspeções e não conformidades"],
+["Manutenção","checklist:manutencao",CalendarClock,"Preventiva e corretiva"],
+["Pneus","checklist:pneus",CircleDot,"Controle e histórico"]]}];
+const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+export default function HomeHub({recordsCount,vehicleCount,crlvCount,onNavigate}){
+const [area,setArea]=useState("Menu"),[search,setSearch]=useState("");
+return <main className="fleet-command" style={{width:"100%",maxWidth:1440,margin:"24px auto",color:"#172b4d"}}>
+<style>{`
+.fleet-command *{box-sizing:border-box}.fc-nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.fc-nav button{border:1px solid #dbe4ef;background:white;color:#334e68;border-radius:9px;padding:12px 18px;font-weight:700;cursor:pointer}.fc-nav button.active{background:#2457c5;color:white;border-color:#2457c5}.fc-hero{background:linear-gradient(120deg,#102a43,#2457c5);color:white;border-radius:16px;padding:30px;margin-bottom:20px}.fc-hero h1{color:white;margin:8px 0;font-size:30px}.fc-hero p{color:#dbeafe;margin:0}.fc-metrics,.fc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.fc-metric,.fc-tile{background:white;border:1px solid #dce5ef;border-radius:12px;padding:18px;text-align:left;color:#172b4d;cursor:pointer;box-shadow:0 3px 12px #102a4308}.fc-metric strong{display:block;font-size:28px;margin-top:8px}.fc-tile{display:flex;flex-direction:column;gap:10px;min-height:142px}.fc-tile:hover,.fc-metric:hover{border-color:#2457c5;box-shadow:0 5px 20px #2457c51a}.fc-tile svg{color:#2457c5}.fc-tile small,.fc-metric small{color:#526579}.fc-group{margin-top:28px}.fc-group h2{display:flex;align-items:center;gap:10px;font-size:21px;margin-bottom:5px}.fc-group p{color:#526579;margin:0 0 15px}.fc-search{display:flex;align-items:center;gap:10px;background:white;border:1px solid #dce5ef;border-radius:9px;padding:10px 14px;margin-top:22px}.fc-search input{width:100%;border:0;outline:none;background:transparent;color:#172b4d}.fc-footer{margin-top:30px;display:flex;gap:12px;flex-wrap:wrap}.fc-footer button{background:white;border:1px solid #dce5ef;border-radius:8px;padding:10px;color:#2457c5;cursor:pointer}
+`}</style>
+<nav className="fc-nav">{["Menu",...groups.map(g=>g.title)].map(n=><button key={n} className={area===n?"active":""} onClick={()=>{setArea(n);setSearch("")}}>{n}</button>)}</nav>
+<section className="fc-hero"><small>EIXO SP · CENTRAL DE FROTAS</small><h1>{area==="Menu"?"Gestão de Frotas":area}</h1><p>{area==="Menu"?"Ativos regularizados. Frota disponível. Gestão integrada.":groups.find(g=>g.title===area)?.description}</p></section>
+{area==="Menu"&&<div className="fc-metrics">{[["Veículos na base",vehicleCount,"checklist:veiculo"],["Multas importadas",recordsCount,"checklist:multas"],["CRLV anexados",crlvCount,"checklist:veiculo"]].map(([label,value,route])=><button className="fc-metric" key={label} onClick={()=>onNavigate(route)}><small>{label}</small><strong>{value??"—"}</strong></button>)}</div>}
+<label className="fc-search"><Search size={19}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar funcionalidade..."/></label>
+{groups.filter(g=>area==="Menu"||area===g.title).map(g=><section className="fc-group" key={g.title}><h2><g.icon size={23}/>{g.title}</h2><p>{g.description}</p><div className="fc-grid">{g.items.filter(([n,r,I,d])=>norm(n+" "+d).includes(norm(search))).map(([n,r,I,d])=><button className="fc-tile" key={n} onClick={()=>onNavigate(r)}><I size={29}/><b>{n}</b><small>{d}</small><ArrowRight size={16}/></button>)}</div></section>)}
+<footer className="fc-footer"><button onClick={()=>onNavigate("visibilidade:geral")}>Visão geral dos dados</button><button onClick={()=>onNavigate("objetivo")}>Metas e indicadores</button><button onClick={()=>onNavigate("equipe")}>Configurações da equipe</button></footer></main>
 }
