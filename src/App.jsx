@@ -1,3 +1,4 @@
+import "./farol2.css";
 import MigrationHub from "./components/MigrationHub.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
@@ -90,6 +91,8 @@ export default function App() {
   };
   const [openTopMenu, setOpenTopMenu] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [dark,setDark]=useState(()=>localStorage.getItem("farol-theme")==="dark");
+  useEffect(()=>{localStorage.setItem("farol-theme",dark?"dark":"light");},[dark]);
   const [selectedGroup, setSelectedGroup] = useState("Todos os grupos");
   const [selectedUnit, setSelectedUnit] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
@@ -581,7 +584,7 @@ export default function App() {
     </section>
   </main>;
 
-  return <div className={sidebarCollapsed ? "app-shell new-shell sidebar-is-collapsed" : "app-shell new-shell"}>
+  return <div data-farol-theme={dark?"dark":"light"} className={sidebarCollapsed ? "app-shell new-shell sidebar-is-collapsed" : "app-shell new-shell"}>
     <main className="main-area">
       <aside className={sidebarCollapsed ? "unified-sidebar collapsed" : "unified-sidebar"}>
         <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>FROTA UNIFICADA</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
@@ -594,8 +597,8 @@ export default function App() {
           <button className="top-menu-trigger menu-hamburger" aria-label="Abrir navegação" title="Abrir navegação" onClick={()=>setSidebarCollapsed(v=>!v)}><span>☰</span></button>
           <button className="new-brand compact-brand" onClick={()=>setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b></span></button>
         </div>
-        <div className="compact-topbar-user">{(user?.displayName || user?.email?.split("@")[0] || "USUÁRIO").toUpperCase()}</div>
-        <div className="new-user-area compact-user-actions">
+        <input className="farol-search" ref={globalSearchRef} aria-label="Buscar funcionalidades" placeholder="Buscar funcionalidades · Ctrl+K" value={globalSearch} onChange={e=>{setGlobalSearch(e.target.value);if(page!=="dashboard")setPage("dashboard");}}/><div className="compact-topbar-user">{(user?.displayName || user?.email?.split("@")[0] || "USUÁRIO").toUpperCase()}</div>
+        <div className="new-user-area compact-user-actions"><button className="top-icon-button" title="Alternar tema" aria-label="Alternar tema" onClick={()=>setDark(v=>!v)}>{dark?"☀":"☾"}</button>
           <button className="top-icon-button" title="Notificações" onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={17}/>{records.length>0&&<i/>}</button>
           {notificationsOpen&&<div className="notification-popover"><b>Notificações</b><p>Nenhuma notificação pendente.</p></div>}
           <button className="top-icon-button" title="Exportar relatório de multas" onClick={exportFines} disabled={!records.length}><FileText size={16}/></button>
@@ -608,6 +611,7 @@ export default function App() {
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
+        {page === "dashboard" && <section className="farol-command"><div className="farol-command-heading"><span>FAROL 2.0 · EIXO SP</span><h2>Central de comando</h2><p>Indicadores da base carregada nesta sessão.</p></div><div className="farol-kpis">{[["Multas importadas",records.length,"checklist:multas"],["Registros documentais",vehicleDocs.length,"checklist:veiculo"],["CRLV anexados",attachedCrvlCount,"checklist:veiculo"],["Objetivos",objectives.length,"objetivo"]].map(([label,value,route])=><button key={label} onClick={()=>setPage(route)}><small>{label}</small><strong>{loadingData||loadError?"—":fmt(value)}</strong><span>Consultar →</span></button>)}</div></section>}
         {page === "dashboard" && <HomeHub
           canEdit={canEdit}
           globalSearch={globalSearch}
