@@ -1,4 +1,7 @@
+import "./styles/tokens.css";
 import "./farol2.css";
+import AppShell from "./app/AppShell.jsx";
+import {useAppRoute} from "./app/AppRoutes.js";
 import MigrationHub from "./components/MigrationHub.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
@@ -34,19 +37,6 @@ const hash = value => {
   return (h >>> 0).toString(36);
 };
 const normalize = value => String(value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const pageToSlug = page => String(page || "dashboard").startsWith("condutor:")
-  ? "/farol/condutor/" + encodeURIComponent(String(page).slice("condutor:".length))
-  : "/farol/" + String(page || "dashboard").split(":").map(part =>
-    normalize(part).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
-  ).join("/");
-const slugToPage = pathname => {
-  const driverPrefix = "/farol/condutor/";
-  if (pathname.startsWith(driverPrefix)) return "condutor:" + decodeURIComponent(pathname.slice(driverPrefix.length));
-  const prefix = "/farol/";
-  if (!pathname.startsWith(prefix)) return "dashboard";
-  return pathname.slice(prefix.length).split("/").filter(Boolean)
-    .map(part => part.replace(/-/g, "_")).join(":") || "dashboard";
-};
 function parsePasted(text) {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim() !== "");
   if (lines.length < 2) return { headers: [], rows: [] };
@@ -83,12 +73,7 @@ function Field({ label, value, onChange, type = "text", placeholder = "" }) {
 }
 
 export default function App() {
-  const [page, setPageState] = useState(() => slugToPage(window.location.pathname));
-  const setPage = nextPage => {
-    setPageState(nextPage);
-    const nextUrl = pageToSlug(nextPage);
-    if (window.location.pathname !== nextUrl) window.history.pushState({ page: nextPage }, "", nextUrl);
-  };
+  const [page,setPage]=useAppRoute();
   const [openTopMenu, setOpenTopMenu] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [dark,setDark]=useState(()=>localStorage.getItem("farol-theme")==="dark");
@@ -138,14 +123,6 @@ export default function App() {
   const isDriverProfilePage = page.startsWith("condutor:");
   const driverProfileId = isDriverProfilePage ? page.slice("condutor:".length) : "";
 
-  useEffect(() => {
-    const handlePopState = () => setPageState(slugToPage(window.location.pathname));
-    window.addEventListener("popstate", handlePopState);
-    if (window.location.pathname === "/" || window.location.pathname === "/index.html") {
-      window.history.replaceState({ page: "dashboard" }, "", pageToSlug("dashboard"));
-    }
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
 
   useEffect(() => {
     const handleShortcut = event => {
@@ -584,29 +561,16 @@ export default function App() {
     </section>
   </main>;
 
-  return <div data-farol-theme={dark?"dark":"light"} className={sidebarCollapsed ? "app-shell new-shell sidebar-is-collapsed" : "app-shell new-shell"}>
-    <main className="main-area">
-      <aside className={sidebarCollapsed ? "unified-sidebar collapsed" : "unified-sidebar"}>
-        <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>FROTA UNIFICADA</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
-        <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰  Menu" : "☰  Menu · Recolher"}</button>
-        {[["MENU",[["Início","dashboard"],["Visão geral","visibilidade:geral"]]],["GESTÃO DE ATIVOS",[["Veículos","checklist:veiculo"],["Condutores","condutores"],["Multas","checklist:multas"],["Importação e auditoria","migracao"]]],["GESTÃO DE MANUTENÇÃO",[["Checklists","checklist:checklist"],["Manutenção","checklist:manutencao"],["Pneus","checklist:pneus"]]]].map(([group,links])=><div key={group}><div className="sidebar-caption">{group}</div>{links.map(([label,route])=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>{setPage(route);setSidebarCollapsed(true)}}><span className="sidebar-symbol">◦</span>{!sidebarCollapsed&&<span>{label}</span>}</button>)}</div>)}
-        {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
-      </aside>
-      <header className="new-topbar compact-topbar">
-        <div className="compact-brand-group">
-          <button className="top-menu-trigger menu-hamburger" aria-label="Abrir navegação" title="Abrir navegação" onClick={()=>setSidebarCollapsed(v=>!v)}><span>☰</span></button>
-          <button className="new-brand compact-brand" onClick={()=>setPage("dashboard")}><img src={LOGO} alt="EIXO SP"/><span><b>GESTÃO DE FROTAS</b></span></button>
-        </div>
-        <input className="farol-search" ref={globalSearchRef} aria-label="Buscar funcionalidades" placeholder="Buscar funcionalidades · Ctrl+K" value={globalSearch} onChange={e=>{setGlobalSearch(e.target.value);if(page!=="dashboard")setPage("dashboard");}}/><div className="compact-topbar-user">{(user?.displayName || user?.email?.split("@")[0] || "USUÁRIO").toUpperCase()}</div>
-        <div className="new-user-area compact-user-actions"><button className="top-icon-button" title="Alternar tema" aria-label="Alternar tema" onClick={()=>setDark(v=>!v)}>{dark?"☀":"☾"}</button>
-          <button className="top-icon-button" title="Notificações" onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={17}/>{records.length>0&&<i/>}</button>
-          {notificationsOpen&&<div className="notification-popover"><b>Notificações</b><p>Nenhuma notificação pendente.</p></div>}
-          <button className="top-icon-button" title="Exportar relatório de multas" onClick={exportFines} disabled={!records.length}><FileText size={16}/></button>
-          <button className="top-icon-button compact-profile" title={user?.email||"Perfil"}><span className="user-avatar">{initials(user?.email||"GF")}</span></button>
-          {canEdit ? <button className="top-icon-button" title="Sair" onClick={()=>signOut(auth)}><LogOut size={17}/></button> : <button className="top-icon-button" title="Entrar" onClick={()=>setLoginOpen(true)}><LogIn size={17}/></button>}
-        </div>
-      </header>
-      <div className="content-area">
+  return <AppShell {...{dark,sidebarCollapsed,setSidebarCollapsed,LOGO,page,setPage,globalSearchRef,globalSearch,setGlobalSearch,user,setDark,notificationsOpen,setNotificationsOpen,records,exportFines,initials,canEdit,setLoginOpen}} onLogout={()=>signOut(auth)} dialogs={<>
+    {selectedVehicleHistory && <div className="modal-backdrop" onClick={() => setSelectedVehicleHistory(null)}><section className="detail-modal vehicle-history-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedVehicleHistory(null)}><X/></button><div className="eyebrow">HISTÓRICO DOCUMENTAL</div><h2>CRLV · {selectedVehicleHistory.placa}</h2><p>Versões anteriores são mantidas no Storage; anexar um novo arquivo não apaga o histórico.</p><div className="vehicle-history-list">{[...(selectedVehicleHistory.crlvHistory || [])].reverse().map((version, index) => <div key={version.storagePath || index}><span><b>{version.fileName || "CRLV"}</b><small>{version.updatedAt ? new Date(version.updatedAt).toLocaleString("pt-BR") : "Data não informada"} · {(Number(version.size || 0) / (1024 * 1024)).toFixed(2)} MB</small></span><div className="document-row-actions"><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version })}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version }, true)}><Download size={13}/> Baixar</button></div></div>)}</div><button className="outline-btn modal-done" onClick={() => setSelectedVehicleHistory(null)}>Fechar</button></section></div>}
+
+    {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados para o sistema. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}
+
+    {objectiveForm && <div className="modal-backdrop" onClick={() => setObjectiveForm(null)}><form className="detail-modal edit-modal" onSubmit={commitObjective} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setObjectiveForm(null)}><X/></button><h2>{objectives.some(x => x.id === objectiveForm.id) ? "Editar objetivo" : "Novo objetivo"}</h2><p>Preencha somente com as informações oficiais fornecidas pela gestão.</p><Field label="Título" value={objectiveForm.titulo} onChange={v => setObjectiveForm(o => ({ ...o, titulo: v }))}/><Field label="Descrição oficial" value={objectiveForm.descricao} onChange={v => setObjectiveForm(o => ({ ...o, descricao: v }))}/><Field label="Indicador / evidência" value={objectiveForm.indicador || objectiveForm.evidencia} onChange={v => setObjectiveForm(o => ({ ...o, indicador: v }))}/><Field label="Meta definida" value={objectiveForm.meta} onChange={v => setObjectiveForm(o => ({ ...o, meta: v }))}/><Field label="Peso em pontos" type="number" value={objectiveForm.peso} onChange={v => setObjectiveForm(o => ({ ...o, peso: Number(v) }))}/><label className="field"><span>Critério oficial de avaliação</span><textarea value={objectiveForm.criterio || ""} onChange={e => setObjectiveForm(o => ({ ...o, criterio: e.target.value }))}/></label><button className="solid-btn" type="submit"><Save size={15}/> Salvar objetivo</button></form></div>}
+
+    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="detail-modal login-modal" onSubmit={login} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><ShieldCheck size={28}/><h2>Acesso da equipe</h2><p>Entre com uma das contas autorizadas para editar o painel.</p><Field label="E-mail" type="email" value={email} onChange={setEmail}/><Field label="Senha" type="password" value={password} onChange={setPassword}/>{loginError && <p className="error-text">{loginError}</p>}<button className="solid-btn" type="submit" disabled={!authReady || !isFirebaseConfigured}>Entrar</button><small>O acesso é individual e controlado pelo Firebase Authentication.</small></form></div>}
+</>}>
+
         {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isOverviewPage ? activeMenuLabel : isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : isDriverProfilePage ? "Ficha do condutor" : page === "condutores" ? "Condutores" : page === "migracao" ? "Importação e auditoria" : "Gestão da equipe"}</h1><p>{isOverviewPage ? "Consolidado quantitativo dos registros do Firestore." : isFleetPage ? "Gestão integrada da frota EIXO SP." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : isDriverProfilePage ? "Consulta e manutenção individual do cadastro." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : page === "migracao" ? "Migração das bases de referência." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
@@ -632,15 +596,5 @@ export default function App() {
 
         {page === "equipe" && <section className="panel team-panel"><div className="section-title"><div><h2>Equipe Daniel</h2><p>Gerencie integrantes, funções, fotos e frases. Salve para publicar as alterações.</p></div>{canEdit ? <div className="inline-actions"><button className="outline-btn" onClick={addMember}><Plus size={15}/> Adicionar integrante</button><button className="solid-btn" onClick={saveTeam} disabled={savingTeam}><Save size={15}/>{savingTeam ? "Salvando…" : "Salvar equipe"}</button></div> : <button className="outline-btn" onClick={() => setLoginOpen(true)}>Entrar para editar</button>}</div><div className="team-grid">{team.map(person => <article className="member-card" key={person.id}><label className="photo-frame">{photos[person.id] ? <img src={photos[person.id]} alt={person.name}/> : <div><CloudUpload/><b>Foto 3 × 4</b></div>}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit} onChange={e => { const file = e.target.files?.[0]; if (file) { if (file.size > 5 * 1024 * 1024) { setTeamMessage("A foto deve ter no máximo 5 MB."); return; } setPhotoFiles(old => ({ ...old, [person.id]: file })); setPhotos(old => ({ ...old, [person.id]: URL.createObjectURL(file) })); } }}/></label>{canEdit ? <><Field label="Nome" value={person.name} onChange={v => updateMember(person.id, "name", v)}/><Field label="Função" value={person.role} onChange={v => updateMember(person.id, "role", v)}/><label className="field"><span>Frase individual</span><textarea value={phrases[person.id] || ""} maxLength={120} onChange={e => setPhrases(old => ({ ...old, [person.id]: e.target.value }))}/></label><button className="delete-btn remove-member" onClick={() => removeMember(person.id)}><Trash2 size={14}/> Excluir integrante</button></> : <><h3>{person.name}</h3><span className="member-role">{person.role}</span><p className="member-phrase">{phrases[person.id] || ""}</p></>}</article>)}</div>{teamMessage && <p className="feedback">{teamMessage}</p>}<p className="permission-note">{canEdit ? "Conectado como " + user.email : "Visualização pública. Apenas Daniel, Valter e Rafael podem editar."}</p></section>}
         <footer className="page-footer">FAROL DAS METAS · EQUIPE DANIEL <span>2026 · EIXO SP</span></footer>
-      </div>
-    </main>
-
-    {selectedVehicleHistory && <div className="modal-backdrop" onClick={() => setSelectedVehicleHistory(null)}><section className="detail-modal vehicle-history-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedVehicleHistory(null)}><X/></button><div className="eyebrow">HISTÓRICO DOCUMENTAL</div><h2>CRLV · {selectedVehicleHistory.placa}</h2><p>Versões anteriores são mantidas no Storage; anexar um novo arquivo não apaga o histórico.</p><div className="vehicle-history-list">{[...(selectedVehicleHistory.crlvHistory || [])].reverse().map((version, index) => <div key={version.storagePath || index}><span><b>{version.fileName || "CRLV"}</b><small>{version.updatedAt ? new Date(version.updatedAt).toLocaleString("pt-BR") : "Data não informada"} · {(Number(version.size || 0) / (1024 * 1024)).toFixed(2)} MB</small></span><div className="document-row-actions"><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version })}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version }, true)}><Download size={13}/> Baixar</button></div></div>)}</div><button className="outline-btn modal-done" onClick={() => setSelectedVehicleHistory(null)}>Fechar</button></section></div>}
-
-    {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados para o sistema. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}
-
-    {objectiveForm && <div className="modal-backdrop" onClick={() => setObjectiveForm(null)}><form className="detail-modal edit-modal" onSubmit={commitObjective} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setObjectiveForm(null)}><X/></button><h2>{objectives.some(x => x.id === objectiveForm.id) ? "Editar objetivo" : "Novo objetivo"}</h2><p>Preencha somente com as informações oficiais fornecidas pela gestão.</p><Field label="Título" value={objectiveForm.titulo} onChange={v => setObjectiveForm(o => ({ ...o, titulo: v }))}/><Field label="Descrição oficial" value={objectiveForm.descricao} onChange={v => setObjectiveForm(o => ({ ...o, descricao: v }))}/><Field label="Indicador / evidência" value={objectiveForm.indicador || objectiveForm.evidencia} onChange={v => setObjectiveForm(o => ({ ...o, indicador: v }))}/><Field label="Meta definida" value={objectiveForm.meta} onChange={v => setObjectiveForm(o => ({ ...o, meta: v }))}/><Field label="Peso em pontos" type="number" value={objectiveForm.peso} onChange={v => setObjectiveForm(o => ({ ...o, peso: Number(v) }))}/><label className="field"><span>Critério oficial de avaliação</span><textarea value={objectiveForm.criterio || ""} onChange={e => setObjectiveForm(o => ({ ...o, criterio: e.target.value }))}/></label><button className="solid-btn" type="submit"><Save size={15}/> Salvar objetivo</button></form></div>}
-
-    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="detail-modal login-modal" onSubmit={login} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><ShieldCheck size={28}/><h2>Acesso da equipe</h2><p>Entre com uma das contas autorizadas para editar o painel.</p><Field label="E-mail" type="email" value={email} onChange={setEmail}/><Field label="Senha" type="password" value={password} onChange={setPassword}/>{loginError && <p className="error-text">{loginError}</p>}<button className="solid-btn" type="submit" disabled={!authReady || !isFirebaseConfigured}>Entrar</button><small>O acesso é individual e controlado pelo Firebase Authentication.</small></form></div>}
-  </div>;
+  </AppShell>;
 }
