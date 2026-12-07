@@ -26,6 +26,12 @@ service firebase.storage {
     && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
    allow update, delete: if false;
   }
+  match /vehicle-photos/{vehicleId}/profile {
+   allow read: if isEditor();
+   allow create, update: if isEditor()
+    && request.resource.size < 5 * 1024 * 1024
+    && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  }
   match /veiculos/{plate}/{tipo}/{fileId} {
    allow read: if isEditor();
    allow create: if isEditor() && tipo in ['crlv','fumaca_preta','emissao_acustica','tacografo','seguro','inspecao','contrato','antt','csv','outros']
