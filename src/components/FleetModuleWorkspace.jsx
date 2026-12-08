@@ -1,3 +1,4 @@
+import FineBulkImport from "./FineBulkImport.jsx";
 import { formatDateBR } from "../utils/formatDateBR.js";
 import ModuleOverviewDashboard from "./ModuleOverviewDashboard.jsx";
 import { useEffect, useMemo, useState } from "react";
@@ -31,7 +32,7 @@ export default function FleetModuleWorkspace({moduleId,records=[],canEdit,user,o
  return <section className="fleet-page fm-workspace">
   <div className="fleet-toolbar"><div><span className="fleet-kicker"><ClipboardList size={15}/> GESTÃO DE FROTAS · EIXO SP</span><h2>{schema.label}</h2><p>{schema.subtitle}</p></div><button className="outline-btn" onClick={()=>onRefresh?.()}><RefreshCw size={15}/> Atualizar</button></div>
   <div className="fm-tabs">{tabs.map(([id,label,Icon])=><button key={id} type="button" className={view===id?"active":""} onClick={()=>{if(id==="editar"&&view!=="editar")newRecord();else setView(id)}}><Icon size={15}/>{label}</button>)}</div>
-  {feedback&&<div className="feedback fm-feedback" role="status">{feedback}</div>}
+  {moduleId==="multas"&&<FineBulkImport canEdit={canEdit} user={user} onRefresh={onRefresh}/>}{feedback&&<div className="feedback fm-feedback" role="status">{feedback}</div>}
   <ModuleOverviewDashboard records={rows} onFilter={setQuery} />
   {moduleId==="condutor"&&<div className="panel fm-note"><b>Cadastro mestre de condutores</b><p>A ficha oficial com as 114 colunas, importação XLS e histórico de atualizações fica no módulo Condutor.</p><a href="/farol/condutores">Abrir cadastro de condutores</a></div>}
   {moduleId==="veiculo"&&<div className="panel fm-note"><b>Base-mãe de veículos</b><p>Esta área permite estruturar registros operacionais. Não substitui a base de documentação veicular já existente nem migra cadastros automaticamente.</p></div>}
