@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "EIXO SP Gestão de Frotas",
+    "slug": "eixo-sp-frotas",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "br.com.eixosp.frotas"
+    },
+    "ios": {
+      "bundleIdentifier": "br.com.eixosp.frotas"
+    }
+  }
+}
