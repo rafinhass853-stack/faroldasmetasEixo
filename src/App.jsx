@@ -1,6 +1,7 @@
 import { formatDateBR } from "./utils/formatDateBR.js";
 import "./styles/tokens.css";
 import "./farol2.css";
+import "./farol-refactor.css";
 import AppShell from "./app/AppShell.jsx";
 import {useAppRoute} from "./app/AppRoutes.js";
 import MigrationHub from "./components/MigrationHub.jsx";

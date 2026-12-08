@@ -1,0 +1,124 @@
+/* Refatoração visual Farol das Metas — camada aditiva e não destrutiva.
+   Mantém tokens, componentes e fluxos existentes; concentra ajustes de hierarquia,
+   navegação, estados e responsividade em um único ponto de manutenção. */
+:root {
+  color-scheme: light;
+  --ux-bg: #f4f6fb;
+  --ux-surface: #ffffff;
+  --ux-surface-soft: #f8f9fd;
+  --ux-ink: #17213b;
+  --ux-muted: #667085;
+  --ux-line: #e4e8f1;
+  --ux-brand: #303894;
+  --ux-brand-deep: #252c78;
+  --ux-accent: #f4c430;
+  --ux-success: #16865d;
+  --ux-warning: #a66d14;
+  --ux-danger: #c53e43;
+  --ux-shadow: 0 12px 32px rgba(30, 42, 90, .08);
+}
+html, body, #root { min-height: 100%; }
+body { background: var(--ux-bg); color: var(--ux-ink); }
+
+/* Navegação: rail persistente no desktop, compacto em telas menores. */
+.new-shell { padding-left: 252px !important; background: var(--ux-bg) !important; }
+.new-shell.sidebar-is-collapsed { padding-left: 70px !important; }
+.unified-sidebar { display: flex !important; background: linear-gradient(180deg, #202a50 0%, #252c78 100%); border-right: 1px solid rgba(255,255,255,.1); }
+.sidebar-link { min-height: 38px; transition: background .18s, transform .18s; }
+.sidebar-link:hover { transform: translateX(2px); }
+.sidebar-link.active { background: rgba(255,255,255,.14); box-shadow: inset 3px 0 var(--ux-accent); }
+.new-topbar { background: rgba(255,255,255,.92) !important; border-bottom: 1px solid var(--ux-line) !important; box-shadow: 0 4px 18px rgba(31,42,85,.06) !important; backdrop-filter: blur(16px); }
+.compact-brand b { color: var(--ux-ink) !important; }
+.compact-topbar-user { color: var(--ux-muted) !important; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.farol-search { border-color: var(--ux-line) !important; background: var(--ux-surface-soft) !important; color: var(--ux-ink) !important; height: 40px !important; }
+.farol-search::placeholder { color: #98a1b2; }
+.top-icon-button { background: var(--ux-surface) !important; border-color: var(--ux-line) !important; color: var(--ux-brand) !important; transition: transform .18s, box-shadow .18s, border-color .18s; }
+.top-icon-button:hover { transform: translateY(-1px); border-color: #aeb6df !important; box-shadow: 0 5px 12px rgba(48,56,148,.12); }
+
+/* Superfície e hierarquia de conteúdo. */
+.new-shell .content-area { max-width: 1680px; padding: 30px clamp(18px, 3vw, 48px) 36px !important; }
+.page-heading { align-items: flex-end; padding-bottom: 18px; border-bottom: 1px solid var(--ux-line); }
+.page-heading h1 { color: var(--ux-ink) !important; letter-spacing: -.035em; }
+.page-heading p { color: var(--ux-muted) !important; }
+.eyebrow, .fleet-kicker, .drivers-kicker { color: var(--ux-brand) !important; }
+.eyebrow i { background: var(--ux-accent) !important; box-shadow: 0 0 0 4px rgba(244,196,48,.2) !important; }
+.panel, .summary-card, .objective-card, .member-card, .traffic-card, .driver-count, .driver-person-card { border-color: var(--ux-line) !important; border-radius: 16px !important; box-shadow: var(--ux-shadow) !important; }
+.panel { background: var(--ux-surface) !important; }
+.section-title { gap: 18px; }
+.section-title h2, .panel h2, .panel h3 { color: var(--ux-ink) !important; }
+.section-title p, .panel p, .panel small { color: var(--ux-muted) !important; }
+
+/* Dashboard: comando, KPIs e cartões com estados mais legíveis. */
+.farol-command { position: relative; overflow: hidden; padding: 30px !important; border: 1px solid rgba(255,255,255,.12); border-radius: 22px !important; background: linear-gradient(125deg, #202a50 0%, #303894 68%, #454eae 100%) !important; box-shadow: 0 18px 40px rgba(48,56,148,.2); }
+.farol-command::after { content: ""; position: absolute; width: 260px; height: 260px; right: -90px; top: -120px; border: 1px solid rgba(244,196,48,.3); border-radius: 50%; box-shadow: 0 0 0 24px rgba(244,196,48,.05), 0 0 0 48px rgba(244,196,48,.035); pointer-events: none; }
+.farol-command-heading { position: relative; z-index: 1; }
+.farol-command-heading h2 { letter-spacing: -.04em; }
+.farol-kpis { position: relative; z-index: 1; gap: 12px !important; }
+.farol-kpis button { min-height: 120px; border: 1px solid #e7eaf4 !important; border-radius: 14px !important; box-shadow: 0 7px 18px rgba(19,31,75,.09); transition: transform .18s, box-shadow .18s, border-color .18s; }
+.farol-kpis button:hover { transform: translateY(-3px); border-color: #aeb6df !important; box-shadow: 0 12px 26px rgba(19,31,75,.15); }
+.farol-kpis button span { display: inline-flex; align-items: center; color: var(--ux-brand) !important; font-weight: 800; }
+.fleet-command { margin-top: 24px !important; }
+.fc-hero { border-radius: 20px !important; box-shadow: var(--ux-shadow); }
+.fc-metric, .fc-tile { border-color: var(--ux-line) !important; border-radius: 14px !important; box-shadow: var(--ux-shadow) !important; transition: transform .18s, border-color .18s, box-shadow .18s; }
+.fc-metric:hover, .fc-tile:hover { transform: translateY(-2px); border-color: #abb4e1 !important; box-shadow: 0 14px 28px rgba(37,44,120,.12) !important; }
+.fc-search { border-color: var(--ux-line) !important; box-shadow: 0 5px 16px rgba(30,42,90,.04); }
+
+/* Módulos e operações: leitura rápida, sem tocar nos handlers existentes. */
+.fleet-page, .drivers-page, .fleet-overview { gap: 18px !important; }
+.fleet-toolbar, .drivers-toolbar, .overview-intro { padding: 4px 2px; }
+.fleet-toolbar h2, .drivers-toolbar h2 { color: var(--ux-ink) !important; letter-spacing: -.025em; }
+.fleet-toolbar p, .drivers-toolbar p, .overview-intro p { color: var(--ux-muted) !important; }
+.fleet-metrics article, .fleet-source-strip > span, .fleet-category-grid button { border-color: var(--ux-line) !important; border-radius: 12px !important; box-shadow: 0 5px 16px rgba(30,42,90,.04); }
+.fleet-metrics article b { color: var(--ux-brand) !important; }
+.fleet-refresh, .drivers-refresh, .overview-refresh { background: var(--ux-surface) !important; border-color: var(--ux-line) !important; color: var(--ux-brand) !important; border-radius: 10px !important; }
+.fleet-form, .driver-source-fields { row-gap: 14px !important; }
+.field input, .field textarea, .driver-field input, .driver-field select, .driver-field textarea, .drivers-search, .drivers-file, .drivers-sheet { background: var(--ux-surface-soft) !important; border-color: var(--ux-line) !important; border-radius: 10px !important; color: var(--ux-ink) !important; }
+.field input:focus, .field textarea:focus, .driver-field input:focus, .driver-field select:focus { border-color: #8993d4 !important; box-shadow: 0 0 0 3px rgba(48,56,148,.11) !important; }
+.solid-btn { background: var(--ux-brand) !important; border-color: var(--ux-brand) !important; border-radius: 10px !important; box-shadow: 0 6px 12px rgba(48,56,148,.16); }
+.solid-btn:hover { background: var(--ux-brand-deep) !important; border-color: var(--ux-brand-deep) !important; }
+.outline-btn, .card-actions button, .delete-btn { border-color: var(--ux-line) !important; border-radius: 10px !important; background: var(--ux-surface) !important; color: var(--ux-brand) !important; }
+
+/* Statuses, feedback e tabelas. */
+.fleet-pill, .document-status, .priority-pill.ok { background: #e8f7ef !important; color: var(--ux-success) !important; }
+.document-status-pending, .priority-pill.atencao { background: #fff5dc !important; color: var(--ux-warning) !important; }
+.priority-pill.bloqueio, .priority-pill.critica { background: #fdebec !important; color: var(--ux-danger) !important; }
+.feedback, .loading-line { border-radius: 10px !important; padding: 12px 14px !important; }
+.table-scroll, .drivers-table-panel, .document-table, .detail-table { border-color: var(--ux-line) !important; border-radius: 12px !important; overflow: auto; }
+th { background: #f1f3fa !important; color: #4b5572 !important; border-color: var(--ux-line) !important; }
+td { border-color: var(--ux-line) !important; color: var(--ux-ink) !important; }
+tbody tr:hover { background: #f8f9fd !important; }
+
+/* Login e estados de carregamento. */
+.fleet-login-page { background: var(--ux-bg) !important; }
+.fleet-login-panel { background: var(--ux-surface) !important; }
+.fleet-login-card { border: 1px solid var(--ux-line) !important; border-radius: 22px !important; box-shadow: 0 20px 60px rgba(30,42,90,.12) !important; }
+.fleet-login-submit { border-radius: 11px !important; background: var(--ux-brand) !important; }
+.fleet-login-loading { background: var(--ux-bg) !important; color: var(--ux-brand) !important; }
+
+/* Dark mode continua disponível pelo botão da shell. */
+[data-farol-theme="dark"] { color-scheme: dark; --ux-bg: #111519; --ux-surface: #1c2127; --ux-surface-soft: #151b20; --ux-ink: #f3f5f6; --ux-muted: #a4adb5; --ux-line: #343d46; --ux-brand: #a5b4fc; --ux-brand-deep: #818cf8; --ux-shadow: 0 12px 32px rgba(0,0,0,.2); }
+[data-farol-theme="dark"] body, [data-farol-theme="dark"] .new-shell { background: var(--ux-bg) !important; }
+[data-farol-theme="dark"] .new-topbar { background: rgba(23,29,34,.94) !important; border-color: var(--ux-line) !important; }
+[data-farol-theme="dark"] .compact-brand b, [data-farol-theme="dark"] .page-heading h1, [data-farol-theme="dark"] .panel h2, [data-farol-theme="dark"] .panel h3, [data-farol-theme="dark"] .fleet-toolbar h2, [data-farol-theme="dark"] .drivers-toolbar h2 { color: var(--ux-ink) !important; }
+[data-farol-theme="dark"] .farol-kpis button, [data-farol-theme="dark"] .fc-metric, [data-farol-theme="dark"] .fc-tile, [data-farol-theme="dark"] .panel, [data-farol-theme="dark"] .fleet-metrics article, [data-farol-theme="dark"] .fleet-source-strip > span, [data-farol-theme="dark"] .outline-btn { background: var(--ux-surface) !important; border-color: var(--ux-line) !important; color: var(--ux-ink) !important; }
+[data-farol-theme="dark"] th { background: #252d34 !important; color: #cbd5df !important; }
+[data-farol-theme="dark"] td { color: #e0e6e9 !important; }
+[data-farol-theme="dark"] .field input, [data-farol-theme="dark"] .field textarea, [data-farol-theme="dark"] .driver-field input, [data-farol-theme="dark"] .driver-field select, [data-farol-theme="dark"] .driver-field textarea { background: var(--ux-surface-soft) !important; border-color: var(--ux-line) !important; color: var(--ux-ink) !important; }
+
+@media (max-width: 1050px) {
+  .new-shell, .new-shell.sidebar-is-collapsed { padding-left: 70px !important; }
+  .unified-sidebar { display: flex !important; }
+}
+@media (max-width: 760px) {
+  .new-shell, .new-shell.sidebar-is-collapsed { padding-left: 0 !important; }
+  .unified-sidebar, .unified-sidebar.collapsed { display: flex !important; }
+  .new-shell .content-area { padding: 18px 13px 28px !important; }
+  .farol-command { padding: 22px !important; border-radius: 17px !important; }
+  .farol-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .farol-kpis button { min-height: 106px; }
+  .page-heading { align-items: flex-start; gap: 12px; }
+}
+@media (max-width: 430px) {
+  .farol-kpis { grid-template-columns: 1fr !important; }
+  .compact-topbar-user { display: none; }
+}
