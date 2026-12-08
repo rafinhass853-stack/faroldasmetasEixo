@@ -77,7 +77,7 @@ function Field({ label, value, onChange, type = "text", placeholder = "" }) {
 export default function App() {
   const [page,setPage]=useAppRoute();
   const [openTopMenu, setOpenTopMenu] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [dark,setDark]=useState(()=>localStorage.getItem("farol-theme")==="dark");
   useEffect(()=>{localStorage.setItem("farol-theme",dark?"dark":"light");},[dark]);
   const [selectedGroup, setSelectedGroup] = useState("Todos os grupos");
@@ -585,6 +585,7 @@ export default function App() {
           recordsCount={records.length}
           vehicleCount={vehicleDocs.length}
           crlvCount={attachedCrvlCount}
+          objectiveCount={objectives.length}
           onNavigate={setPage}
           onLogin={() => setLoginOpen(true)}
         />}
