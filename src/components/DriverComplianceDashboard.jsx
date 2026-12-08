@@ -1,0 +1,20 @@
+import {useEffect,useMemo,useState} from "react";
+import {collectionGroup,getDocs} from "firebase/firestore";
+import {db} from "../services/firebase";
+import {ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip,CartesianGrid} from "recharts";
+import "./FleetModuleWorkspace.css";
+const TYPES=[["cnh","CNH"],["extrato_pontuacao","Extrato de pontuação"],["termo_veiculo","Termo de uso do veículo"],["termo_boton","Termo do iButton"]];
+const norm=v=>String(v??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+export default function DriverComplianceDashboard({records=[],canEdit,onOpenProfile}){
+ const [docs,setDocs]=useState(null),[error,setError]=useState(""),[filter,setFilter]=useState(""),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{if(!canEdit||!db){setDocs(null);return;}let active=true;setDocs(null);setError("");getDocs(collectionGroup(db,"documentos")).then(snap=>{if(!active)return;const ids=new Set(records.map(r=>String(r.id)));const mapped=new Map();for(const d of snap.docs){const parts=d.ref.path.split("/");if(parts.length!==4||parts[0]!=="condutores"||!ids.has(parts[1]))continue;const row=d.data();if(!TYPES.some(([key])=>key===row.tipo))continue;const key=parts[1]+":"+row.tipo;const prev=mapped.get(key);if(!prev||Number(row.criadoEmLocal||0)>Number(prev.criadoEmLocal||0))mapped.set(key,row);}setDocs(mapped);}).catch(e=>{if(active)setError("Documentos não disponíveis: "+(e.code||e.message));});return()=>{active=false;};},[records,canEdit,refresh]);
+ const active=useMemo(()=>records.filter(r=>norm(r.Status||"ATIVO")==="ativo"),[records]);
+ const metrics=useMemo(()=>TYPES.map(([key,label])=>({key,label,missing:docs?active.filter(r=>docs.get(r.id+":"+key)?.status!=="Regular").length:null})),[active,docs]);
+ const noCost=active.filter(r=>!String(r["Centro Custo"]||r.centroCusto||"").trim()).length;
+ const filtered=filter==="centro"?active.filter(r=>!String(r["Centro Custo"]||r.centroCusto||"").trim()):filter&&docs?active.filter(r=>docs.get(r.id+":"+filter)?.status!=="Regular"):[];
+ return <section className="panel" style={{margin:"14px 0",padding:18}}><header style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"center"}}><div><h3>Dashboard · conformidade dos condutores</h3><p>Documentos obrigatórios e centros de custo dos cadastros ativos</p></div><button className="outline-btn" type="button" onClick={()=>setRefresh(v=>v+1)}>Atualizar documentos</button></header>
+ <div className="fm-metrics"><article><small>Condutores ativos</small><strong>{active.length.toLocaleString("pt-BR")}</strong></article>{metrics.map(m=><button type="button" key={m.key} className="outline-btn" onClick={()=>setFilter(filter===m.key?"":m.key)} disabled={m.missing===null}><small>{m.label} pendente</small><strong style={{display:"block",fontSize:24}}>{m.missing===null?"—":m.missing}</strong></button>)}<button type="button" className="outline-btn" onClick={()=>setFilter(filter==="centro"?"":"centro")}><small>Sem centro de custo</small><strong style={{display:"block",fontSize:24}}>{noCost}</strong></button></div>
+ {error&&<p role="alert">{error}</p>}{docs?<div style={{height:260}}><ResponsiveContainer width="100%" height="100%"><BarChart data={metrics}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="label" tick={{fontSize:10}} interval={0}/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="missing" name="Pendências" fill="#303894"/></BarChart></ResponsiveContainer></div>:<p>Consultando documentação...</p>}
+ {filter&&<div style={{maxHeight:360,overflow:"auto",marginTop:12}}><h4>Pendências — {filtered.length} condutores</h4>{filtered.map(r=><div key={r.id} style={{display:"flex",justifyContent:"space-between",gap:10,borderBottom:"1px solid #cbd5e1",padding:8}}><span>{r.Nome||"Sem nome"} · {r["Matrícula"]||"Sem matrícula"}</span><button className="outline-btn" onClick={()=>onOpenProfile?.(r.id)}>Abrir cadastro</button></div>)}</div>}
+ <small>Um documento só é considerado regular após aprovação. Documentos ausentes, aguardando análise ou reprovados permanecem pendentes.</small></section>;
+}

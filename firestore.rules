@@ -31,6 +31,12 @@ service cloud.firestore {
    allow read, create, update: if isEditor();
    allow delete: if false;
   }
+  // Necessário para a consulta agregada de documentos dos condutores no dashboard.
+  // Somente os mesmos editores autorizados conseguem ler esta collection group.
+  match /{parent=**}/documentos/{documentId} {
+   allow read: if isEditor();
+   allow write: if false;
+  }
   match /condutores_farol/{recordId} {
    allow read, create, update: if isEditor();
    allow delete: if false;
