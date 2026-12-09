@@ -1,5 +1,9 @@
 import { formatDateBR } from "./utils/formatDateBR.js";
 import "./styles/tokens.css";
+import "./styles/design-system.css";
+import { fmt, initials, hash, normalize, parsePasted, rowKey } from "./utils/farolUtils.js";
+import Field from "./components/ui/Field.jsx";
+import LoginScreen from "./components/LoginScreen.jsx";
 import "./farol2.css";
 import "./farol-refactor.css";
 import AppShell from "./app/AppShell.jsx";
@@ -31,48 +35,6 @@ const DEFAULT_PHRASES = {
   valter: "Acompanhamento que transforma metas em evolução.",
   rafael: "Foco, colaboração e resultado todos os dias."
 };
-const fmt = value => Number(value || 0).toLocaleString("pt-BR");
-const initials = name => String(name || "").trim().split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
-const hash = value => {
-  let h = 2166136261;
-  for (const char of String(value)) { h ^= char.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return (h >>> 0).toString(36);
-};
-const normalize = value => String(value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-function parsePasted(text) {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim() !== "");
-  if (lines.length < 2) return { headers: [], rows: [] };
-  const first = lines[0];
-  const delimiter = first.includes("\t") ? "\t" : first.includes(";") ? ";" : ",";
-  const split = line => {
-    const cells = []; let current = ""; let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        if (quoted && line[i + 1] === '"') { current += '"'; i++; }
-        else quoted = !quoted;
-      } else if (char === delimiter && !quoted) { cells.push(current.trim()); current = ""; }
-      else current += char;
-    }
-    cells.push(current.trim());
-    return cells;
-  };
-  const headers = split(lines[0]).map((h, i) => h || `Coluna ${i + 1}`);
-  const rows = lines.slice(1).map(split).filter(cells => cells.some(v => v !== "")).map(cells => {
-    const row = {};
-    headers.forEach((header, i) => { row[header] = cells[i] ?? ""; });
-    return row;
-  });
-  return { headers, rows };
-}
-function rowKey(row, index) {
-  const keyHeader = Object.keys(row).find(k => ["ait", "numero ait", "nº ait", "id", "codigo", "código"].includes(normalize(k)));
-  const keyValue = keyHeader ? String(row[keyHeader] ?? "").trim() : "";
-  return keyValue ? hash("key:" + keyValue) : hash(JSON.stringify(row) + ":" + index);
-}
-function Field({ label, value, onChange, type = "text", placeholder = "" }) {
-  return <label className="field"><span>{label}</span><input type={type} value={value ?? ""} placeholder={placeholder} onChange={e => onChange(e.target.value)} /></label>;
-}
 
 export default function App() {
   const [page,setPage]=useAppRoute();
@@ -528,42 +490,9 @@ export default function App() {
 
   if (!authReady) return <div className="fleet-login-loading"><div className="fleet-login-spinner"/><span>Preparando ambiente seguro…</span></div>;
 
-  if (!user) return <main className="fleet-login-page">
-    <section className="fleet-login-visual">
-      <div className="fleet-login-brand"><img src={LOGO} alt="EIXO SP"/><span>GESTÃO DE FROTAS</span></div>
-      <div className="fleet-login-visual-copy">
-        <span className="fleet-login-kicker"><i/> CENTRAL DE GESTÃO OPERACIONAL</span>
-        <h1>Gestão de frota<br/><em>Eixo SP</em></h1>
-        <p>Mais controle, informação e eficiência para movimentar nossa operação.</p>
-      </div>
-      <div className="fleet-login-art" aria-hidden="true">
-        <div className="fleet-login-orbit orbit-one"/><div className="fleet-login-orbit orbit-two"/>
-        <div className="fleet-login-road"><span/><span/><span/></div>
-        <div className="fleet-login-vehicle"><div className="vehicle-window"/><div className="vehicle-wheel wheel-left"/><div className="vehicle-wheel wheel-right"/></div>
-        <div className="fleet-login-stat stat-one"><b>+</b><span>CONTROLE</span></div>
-        <div className="fleet-login-stat stat-two"><b>24/7</b><span>VISIBILIDADE</span></div>
-      </div>
-      <div className="fleet-login-footer">EIXO SP <span>•</span> GESTÃO INTEGRADA DE FROTAS</div>
-    </section>
-    <section className="fleet-login-panel">
-      <form className="fleet-login-card" onSubmit={login}>
-        <div className="fleet-login-mobile-brand"><img src={LOGO} alt="EIXO SP"/></div>
-        <div className="fleet-login-icon"><ShieldCheck size={25}/></div>
-        <span className="fleet-login-overline">ACESSO À PLATAFORMA</span>
-        <h2>Bem-vindo</h2>
-        <p>Entre com sua matrícula e senha para continuar.</p>
-        <label className="fleet-login-field"><span>Matrícula</span><div><Users size={17}/><input type="text" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Sua matrícula" required/></div></label>
-        <label className="fleet-login-field"><span>Senha</span><div><ShieldCheck size={17}/><input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Digite sua senha" required/></div></label>
-        {loginError && <div className="fleet-login-error" role="alert">{loginError}</div>}
-        <button className="fleet-login-submit" type="submit" disabled={!isFirebaseConfigured}><span>Entrar na plataforma</span><LogIn size={18}/></button>
-        <div className="fleet-login-secure"><ShieldCheck size={15}/><span>Acesso protegido e autenticado pelo Firebase</span></div>
-        {!isFirebaseConfigured && <div className="fleet-login-error">Serviço de autenticação indisponível no momento.</div>}
-      </form>
-      <div className="fleet-login-panel-footer">© {new Date().getFullYear()} Eixo SP · Uso interno</div>
-    </section>
-  </main>;
+  if (!user) return <LoginScreen LOGO={LOGO} email={email} setEmail={setEmail} password={password} setPassword={setPassword} login={login} loginError={loginError} />;
 
-  return <AppShell {...{dark,sidebarCollapsed,setSidebarCollapsed,LOGO,page,setPage,globalSearchRef,globalSearch,setGlobalSearch,user,setDark,notificationsOpen,setNotificationsOpen,records,exportFines,initials,canEdit,setLoginOpen}} onLogout={()=>signOut(auth)} dialogs={<>
+  return <AppShell {...{dark,sidebarCollapsed,setSidebarCollapsed,LOGO,page,setPage,globalSearchRef,globalSearch,setGlobalSearch,user,setDark,notificationsOpen,setNotificationsOpen,records,exportFines,initials,canEdit,setLoginOpen}} badgeCounts={{ fines: records.length, vehicles: vehicleDocs.length }} onLogout={()=>signOut(auth)} dialogs={<>
     {selectedVehicleHistory && <div className="modal-backdrop" onClick={() => setSelectedVehicleHistory(null)}><section className="detail-modal vehicle-history-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedVehicleHistory(null)}><X/></button><div className="eyebrow">HISTÓRICO DOCUMENTAL</div><h2>CRLV · {selectedVehicleHistory.placa}</h2><p>Versões anteriores são mantidas no Storage; anexar um novo arquivo não apaga o histórico.</p><div className="vehicle-history-list">{[...(selectedVehicleHistory.crlvHistory || [])].reverse().map((version, index) => <div key={version.storagePath || index}><span><b>{version.fileName || "CRLV"}</b><small>{version.updatedAt ? formatDateBR(version.updatedAt) : "Data não informada"} · {(Number(version.size || 0) / (1024 * 1024)).toFixed(2)} MB</small></span><div className="document-row-actions"><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version })}><Eye size={13}/> Visualizar</button><button onClick={() => openCrvl({ ...selectedVehicleHistory, crlv: version }, true)}><Download size={13}/> Baixar</button></div></div>)}</div><button className="outline-btn modal-done" onClick={() => setSelectedVehicleHistory(null)}>Fechar</button></section></div>}
 
     {selectedTraffic && <div className="modal-backdrop" onClick={() => setSelectedTraffic(null)}><section className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedTraffic(null)}><X/></button><div className="eyebrow">DETALHAMENTO DO FAROL</div><h2>{selectedTraffic === "green" ? "Multas contabilizadas como controladas" : selectedTraffic === "yellow" ? "Amarelo — critério pendente" : "Vermelho — critério pendente"}</h2>{selectedTraffic === "green" ? <><p>{fmt(selectedRecords.length)} registros importados para o sistema. Todos contam para esta meta conforme a regra definida.</p><div className="table-scroll detail-table"><table><thead><tr>{Object.keys(selectedRecords[0] || {}).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{selectedRecords.slice(0, 250).map(row => <tr key={row.id}>{Object.keys(row).filter(k => !k.startsWith("_") && k !== "id").slice(0, 6).map(h => <td key={h}>{String(row[h] ?? "")}</td>)}</tr>)}</tbody></table></div>{selectedRecords.length > 250 && <small>Exibindo os primeiros 250 registros. Exporte a base para consultar todos.</small>}</> : <div className="pending-criteria"><CircleHelp/><b>Esta faixa ainda não possui regra definida.</b><p>Os registros não serão classificados como amarelos ou vermelhos até que a gestão estabeleça os critérios.</p></div>}<button className="outline-btn modal-done" onClick={() => setSelectedTraffic(null)}>Fechar</button></section></div>}

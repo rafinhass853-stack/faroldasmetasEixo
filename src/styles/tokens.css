@@ -1,13 +1,21 @@
-/* Farol 2.0 — tokens aditivos, compatíveis com o CSS legado. */
+/* Farol 2.0 — tokens canônicos do Design System.
+   Centraliza TODAS as variáveis de design aqui. Os arquivos legados
+   (styles.css, experience.css, farol-refactor.css) permanecem apenas como
+   camada de compatibilidade para classes antigas em uso; nenhuma variável
+   nova deve ser criada fora deste arquivo. */
 :root {
   --ds-brand: #303894;
   --ds-brand-deep: #252c78;
+  --ds-brand-soft: #e8eaf6;
   --ds-ink: #202020;
   --ds-bg: #f5f6fb;
   --ds-surface: #ffffff;
+  --ds-surface-muted: #eef1f7;
   --ds-border: #dde3ed;
+  --ds-border-strong: #c3cddd;
   --ds-muted: #586174;
   --ds-text: #202020;
+  --ds-text-inverse: #ffffff;
   --ds-font: 'DM Sans', system-ui, sans-serif;
   --ds-font-heading: 'Manrope', system-ui, sans-serif;
   --ds-text-xs: .75rem;
@@ -27,30 +35,52 @@
   --ds-radius-pill: 999px;
   --ds-shadow-sm: 0 2px 8px #2020200d;
   --ds-shadow-md: 0 8px 24px #2020201a;
+  --ds-shadow-drawer: -12px 0 40px #20202033;
+  /* Semáforo de conformidade — gestão por exceção */
   --ds-regular: #15803d;
   --ds-regular-bg: #dcfce7;
+  --ds-regular-border: #86efac;
   --ds-attention: #854d0e;
   --ds-attention-bg: #fef3c7;
+  --ds-attention-border: #fcd34d;
   --ds-critical: #b91c1c;
   --ds-critical-bg: #fee2e2;
+  --ds-critical-border: #fca5a5;
+  --ds-unknown: #475569;
+  --ds-unknown-bg: #e2e8f0;
   --ds-focus: #303894;
+  /* Paleta industrial / alto contraste (pátio e rodovia) */
+  --ds-night: #14294c;
+  --ds-night-deep: #0f1f38;
+  --ds-amber: #facc15;
 }
 [data-farol-theme="dark"] {
   --ds-bg: #111519;
   --ds-surface: #1c2127;
+  --ds-surface-muted: #262d35;
   --ds-border: #343d46;
+  --ds-border-strong: #4a5560;
   --ds-text: #f3f5f6;
   --ds-muted: #a4adb5;
+  --ds-brand-soft: #2a3266;
   --ds-regular: #bbf7d0;
   --ds-regular-bg: #14532d;
+  --ds-regular-border: #166534;
   --ds-attention: #fde68a;
   --ds-attention-bg: #713f12;
+  --ds-attention-border: #a16207;
   --ds-critical: #fecaca;
   --ds-critical-bg: #7f1d1d;
+  --ds-critical-border: #991b1b;
+  --ds-unknown: #cbd5e1;
+  --ds-unknown-bg: #334155;
   --ds-focus: #a5b4fc;
 }
-.ds-badge { display:inline-flex; align-items:center; gap:var(--ds-space-1); padding:var(--ds-space-1) var(--ds-space-2); border-radius:var(--ds-radius-pill); font:600 var(--ds-text-xs)/1.4 var(--ds-font); }
-.ds-badge[data-status="regular"] { color:var(--ds-regular); background:var(--ds-regular-bg); }
-.ds-badge[data-status="attention"] { color:var(--ds-attention); background:var(--ds-attention-bg); }
-.ds-badge[data-status="critical"] { color:var(--ds-critical); background:var(--ds-critical-bg); }
+.ds-badge { display:inline-flex; align-items:center; gap:var(--ds-space-1); padding:var(--ds-space-1) var(--ds-space-2); border-radius:var(--ds-radius-pill); font:600 var(--ds-text-xs)/1.4 var(--ds-font); border:1px solid transparent; white-space:nowrap; }
+.ds-badge[data-status="regular"] { color:var(--ds-regular); background:var(--ds-regular-bg); border-color:var(--ds-regular-border); }
+.ds-badge[data-status="attention"] { color:var(--ds-attention); background:var(--ds-attention-bg); border-color:var(--ds-attention-border); }
+.ds-badge[data-status="critical"] { color:var(--ds-critical); background:var(--ds-critical-bg); border-color:var(--ds-critical-border); }
+.ds-badge[data-status="unknown"] { color:var(--ds-unknown); background:var(--ds-unknown-bg); }
+.ds-badge-dot { width:7px; height:7px; border-radius:50%; background:currentColor; flex:none; }
 .ds-focus:focus-visible { outline:2px solid var(--ds-focus); outline-offset:3px; }
+.tabular-nums { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }

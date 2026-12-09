@@ -46,6 +46,40 @@ export const FLEET_MENU = [
 export const ALERT_CATEGORIES = FLEET_MENU.find(item => item.id === "alertas").sections[0].items
   .map(([id, label]) => ({ id, label }));
 
+// Pilares da operação Eixo SP — espelham a sidebar e o HomeHub.
+// Rotas existentes, sem nenhuma mudança de slug ou de regra.
+export const FLEET_PILLARS = [
+  {
+    id: "executiva",
+    label: "Visão Executiva",
+    description: "Farol geral e indicadores consolidados.",
+    routes: ["dashboard", "visibilidade:geral", "objetivo"],
+  },
+  {
+    id: "ativos",
+    label: "Gestão de Ativos",
+    description: "Veículos, CRLV, tacógrafo, fumaça preta, motoristas, multas e abastecimento.",
+    routes: ["checklist:veiculo", "condutores", "checklist:multas", "abastecimento:paineis:painel_abastecimento", "migracao"],
+  },
+  {
+    id: "manutencao",
+    label: "Gestão de Manutenção",
+    description: "Preventiva (PPCM) e corretiva — ordens de serviço e disponibilidade.",
+    routes: ["checklist:manutencao", "checklist:checklist", "checklist:pneus"],
+  },
+];
+
+export function pillarForPage(page) {
+  const p = String(page || "");
+  if (p.startsWith("condutor:") || p === "condutores") return "ativos";
+  for (const pillar of FLEET_PILLARS) {
+    if (pillar.routes.some((r) => p === r || p.startsWith(r + ":") || p.startsWith(r))) return pillar.id;
+  }
+  if (p.startsWith("checklist:manutencao") || p.startsWith("checklist:checklist") || p.startsWith("checklist:pneus")) return "manutencao";
+  if (p.startsWith("checklist:") || p.startsWith("abastecimento:") || p.startsWith("alertas:")) return "ativos";
+  return "executiva";
+}
+
 export function fleetPageLabel(page) {
   const [group, section, item] = String(page || "").split(":");
   const menu = FLEET_MENU.find(entry => entry.id === group);

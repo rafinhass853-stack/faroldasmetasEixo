@@ -1,0 +1,66 @@
+/* Farol 2.0 — Design System canônico (camada nova, sobre o CSS legado).
+   Classes novas usam o prefixo `ds-` para não colidir com as classes
+   legadas de styles.css / experience.css / farol-refactor.css. */
+
+/* ---- KPI / semáforo ---- */
+.ds-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:var(--ds-space-3); margin:var(--ds-space-4) 0; }
+.ds-kpi { background:var(--ds-surface); border:1px solid var(--ds-border); border-left:4px solid var(--ds-border-strong); border-radius:var(--ds-radius-md); padding:var(--ds-space-4); text-align:left; box-shadow:var(--ds-shadow-sm); display:flex; flex-direction:column; gap:2px; color:var(--ds-text); font-family:var(--ds-font); }
+button.ds-kpi { cursor:pointer; }
+button.ds-kpi:hover { border-color:var(--ds-brand); }
+.ds-kpi small { font-size:var(--ds-text-xs); color:var(--ds-muted); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+.ds-kpi strong { font-size:1.6rem; line-height:1.2; font-variant-numeric:tabular-nums; }
+.ds-kpi span { font-size:var(--ds-text-xs); color:var(--ds-muted); }
+.ds-kpi--regular { border-left-color:var(--ds-regular); }
+.ds-kpi--regular strong { color:var(--ds-regular); }
+.ds-kpi--attention { border-left-color:var(--ds-attention); }
+.ds-kpi--attention strong { color:var(--ds-attention); }
+.ds-kpi--critical { border-left-color:var(--ds-critical); }
+.ds-kpi--critical strong { color:var(--ds-critical); }
+
+/* ---- Tabelas padronizadas ---- */
+.ds-table-scroll { overflow:auto; max-height:480px; border:1px solid var(--ds-border); border-radius:var(--ds-radius-md); background:var(--ds-surface); }
+.ds-table { width:100%; border-collapse:separate; border-spacing:0; font-size:var(--ds-text-sm); color:var(--ds-text); }
+.ds-table thead th { position:sticky; top:0; z-index:1; background:var(--ds-surface-muted); color:var(--ds-muted); text-align:left; font-size:var(--ds-text-xs); text-transform:uppercase; letter-spacing:.04em; padding:10px 12px; border-bottom:1px solid var(--ds-border); white-space:nowrap; }
+.ds-table td { padding:10px 12px; border-bottom:1px solid var(--ds-border); vertical-align:top; }
+.ds-table tbody tr:last-child td { border-bottom:none; }
+.ds-table tbody tr:hover { background:var(--ds-surface-muted); }
+.ds-row-clickable { cursor:pointer; }
+.ds-sort-btn { background:none; border:none; padding:0; font:inherit; color:inherit; cursor:pointer; text-transform:inherit; letter-spacing:inherit; }
+.ds-empty { padding:var(--ds-space-5); text-align:center; color:var(--ds-muted); border:1px dashed var(--ds-border); border-radius:var(--ds-radius-md); background:var(--ds-surface); }
+
+/* ---- Slide-over drawer (dossiê) ---- */
+.ds-drawer-backdrop { position:fixed; inset:0; z-index:90; background:#0f172acc; display:flex; justify-content:flex-end; }
+.ds-drawer { width:min(480px,94vw); height:100%; background:var(--ds-surface); color:var(--ds-text); box-shadow:var(--ds-shadow-drawer); display:flex; flex-direction:column; animation:ds-slide-in .22s ease-out; overflow:hidden; }
+@keyframes ds-slide-in { from { transform:translateX(40px); opacity:.4; } to { transform:none; opacity:1; } }
+.ds-drawer-head { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--ds-space-3); padding:var(--ds-space-5); border-bottom:1px solid var(--ds-border); }
+.ds-drawer-head h2 { margin:4px 0; font-size:var(--ds-text-lg); }
+.ds-drawer-head p { margin:0; color:var(--ds-muted); font-size:var(--ds-text-sm); }
+.ds-drawer-close { background:var(--ds-surface-muted); border:1px solid var(--ds-border); border-radius:50%; width:36px; height:36px; font-size:20px; line-height:1; cursor:pointer; color:var(--ds-text); flex:none; }
+.ds-drawer-body { padding:var(--ds-space-5); overflow-y:auto; flex:1; }
+.ds-drawer-foot { padding:var(--ds-space-4) var(--ds-space-5); border-top:1px solid var(--ds-border); display:flex; gap:var(--ds-space-2); flex-wrap:wrap; }
+.ds-dossier { display:grid; gap:var(--ds-space-2); }
+.ds-dossier div { display:flex; justify-content:space-between; gap:var(--ds-space-3); padding:8px 0; border-bottom:1px solid var(--ds-border); font-size:var(--ds-text-sm); }
+.ds-dossier dt, .ds-dossier div > span:first-child { color:var(--ds-muted); }
+.ds-dossier dd, .ds-dossier div > b { text-align:right; font-weight:600; }
+
+/* ---- Sidebar / topbar (novos elementos sobre o shell legado) ---- */
+.ds-sidebar-badge { margin-left:auto; min-width:22px; height:20px; padding:0 6px; border-radius:var(--ds-radius-pill); background:var(--ds-critical-bg); color:var(--ds-critical); font-size:11px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }
+.ds-sidebar-badge--attention { background:var(--ds-attention-bg); color:var(--ds-attention); }
+.ds-period-select { background:var(--ds-surface); color:var(--ds-text); border:1px solid var(--ds-border); border-radius:var(--ds-radius-md); padding:8px 10px; font:600 var(--ds-text-sm) var(--ds-font); }
+.ds-search-hint { font-size:var(--ds-text-xs); color:var(--ds-muted); }
+
+/* ---- Filtros rápidos ---- */
+.ds-filter-chips { display:flex; gap:var(--ds-space-2); flex-wrap:wrap; margin:var(--ds-space-3) 0; }
+.ds-filter-chips button { border:1px solid var(--ds-border); background:var(--ds-surface); color:var(--ds-text); border-radius:var(--ds-radius-pill); padding:6px 12px; font:600 var(--ds-text-sm) var(--ds-font); cursor:pointer; }
+.ds-filter-chips button[aria-pressed="true"] { background:var(--ds-brand); border-color:var(--ds-brand); color:#fff; }
+
+/* ---- Responsivo ---- */
+@media (max-width: 900px) {
+  .ds-kpi-grid { grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
+  .ds-drawer { width:100vw; }
+  .ds-table-scroll { max-height:380px; }
+}
+@media (max-width: 640px) {
+  .ds-kpi strong { font-size:1.25rem; }
+  .ds-period-select { display:none; }
+}
