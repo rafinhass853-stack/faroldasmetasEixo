@@ -1,9 +1,59 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
+  function signedIn() { return request.auth != null; }
+  function driverId() {
+   return signedIn() ? request.auth.token.get('driverId', '') : '';
+  }
+  function activeDriver() {
+   return signedIn()
+    && driverId() is string
+    && driverId().size() > 0
+    && request.auth.token.get('role', '') in ['condutor', 'admin']
+    && get(/databases/$(database)/documents/condutores/$(driverId())).data.get('Status', '') == 'ATIVO'
+    && get(/databases/$(database)/documents/condutores/$(driverId())/acesso_privado/mobile).data.get('ativo', false) == true
+    && get(/databases/$(database)/documents/condutores/$(driverId())/acesso_privado/mobile).data.get('role', '') == request.auth.token.get('role', '');
+  }
   function isEditor() {
-   return request.auth != null
-    && (request.auth.token.get('email','') in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com'] || (request.auth.token.get('role','') == 'admin' && get(/databases/$(database)/documents/condutores/$(request.auth.token.driverId)).data.Status == 'ATIVO' && get(/databases/$(database)/documents/condutores/$(request.auth.token.driverId)/acesso_privado/mobile).data.role == 'admin' && get(/databases/$(database)/documents/condutores/$(request.auth.token.driverId)/acesso_privado/mobile).data.ativo == true));
+   return signedIn() && (
+    request.auth.token.get('email','') in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com']
+    || (request.auth.token.get('role', '') == 'admin' && activeDriver())
+   );
+  }
+  function ownChecklist() {
+   return activeDriver()
+    && resource.data.get('condutorId', '') == driverId()
+    && resource.data.get('tipo', '') == 'modulo_checklist';
+  }
+  function validNewChecklist() {
+   let d = request.resource.data;
+   return activeDriver()
+    && d.keys().hasOnly(['schemaVersion','origem','tipo','modulo','titulo','condutorId','uid','status','dados','criadoEm','atualizadoEm'])
+    && d.keys().hasAll(['schemaVersion','origem','tipo','modulo','titulo','condutorId','uid','status','dados','criadoEm','atualizadoEm'])
+    && d.schemaVersion == 1
+    && d.origem == 'Mobile EIXO SP'
+    && d.tipo == 'modulo_checklist'
+    && d.modulo == 'checklist'
+    && d.titulo == 'Checklist'
+    && d.condutorId == driverId()
+    && d.uid == request.auth.uid
+    && d.status == 'Pendente'
+    && d.criadoEm is string && d.criadoEm.size() <= 40
+    && d.atualizadoEm == d.criadoEm
+    && d.dados is map
+    && d.dados.keys().hasOnly(['placa','condutor','data','tipo','hodometro','pneus','iluminacao','documentos','observacoes'])
+    && d.dados.keys().hasAll(['placa','condutor','data','tipo','hodometro','pneus','iluminacao','documentos','observacoes'])
+    && d.dados.placa is string
+    && d.dados.placa.size() >= 7 && d.dados.placa.size() <= 8
+    && d.dados.placa == get(/databases/$(database)/documents/condutores/$(driverId())).data.get('Placa Veículo', '')
+    && d.dados.condutor is string && d.dados.condutor.size() <= 150
+    && d.dados.data is string && d.dados.data.size() == 10
+    && d.dados.tipo in ['Saída', 'Retorno', 'Inspeção periódica']
+    && d.dados.hodometro is number && d.dados.hodometro >= 0 && d.dados.hodometro <= 5000000
+    && d.dados.pneus in ['OK', 'Atenção', 'Não se aplica']
+    && d.dados.iluminacao in ['OK', 'Atenção', 'Não se aplica']
+    && d.dados.documentos in ['OK', 'Pendente']
+    && d.dados.observacoes is string && d.dados.observacoes.size() <= 2000;
   }
   match /publicConfig/{configId} {
    allow read: if true;
@@ -31,8 +81,6 @@ service cloud.firestore {
    allow read, create, update: if isEditor();
    allow delete: if false;
   }
-  // Necessário para a consulta agregada de documentos dos condutores no dashboard.
-  // Somente os mesmos editores autorizados conseguem ler esta collection group.
   match /{parent=**}/documentos/{documentId} {
    allow read: if isEditor();
    allow write: if false;
@@ -46,7 +94,10 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /fleet_operacoes/{recordId} {
-   allow read, create, update: if isEditor();
+   allow get: if isEditor() || ownChecklist();
+   allow list: if isEditor() || (ownChecklist() && request.query.limit <= 50);
+   allow create: if isEditor() || validNewChecklist();
+   allow update: if isEditor();
    allow delete: if false;
   }
   match /documentacao_veiculos/{plateId} {
@@ -66,9 +117,8 @@ service cloud.firestore {
     allow delete: if false;
    }
   }
-  // Perfil mínimo individual, provisionado exclusivamente pelo backend administrativo.
   match /mobile_profiles/{uid} {
-   allow get: if request.auth != null && request.auth.uid == uid;
+   allow get: if signedIn() && request.auth.uid == uid;
    allow list, create, update, delete: if false;
   }
   match /{document=**} { allow read, write: if false; }
