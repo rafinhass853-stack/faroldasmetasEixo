@@ -22,7 +22,7 @@ exports.driverLogin=onRequest({region:"us-central1",cors:true,maxInstances:5},as
  const expected=Buffer.from(access.hash,"hex"),actual=scryptSync(senha,access.salt,64);
  if(expected.length!==actual.length||!timingSafeEqual(expected,actual))return res.status(401).json({error:"Credenciais inválidas"});
  const uid="driver_"+createHash("sha256").update(record.id).digest("hex");
- await db.collection("mobile_profiles").doc(uid).set({nome:String(d.Nome||""),matricula,cargo:String(d.Cargo||""),unidade:String(d.Unidade||""),centroCusto:String(d["Centro Custo"]||"")});
+ await db.collection("mobile_profiles").doc(uid).set({nome:String(d.Nome||""),matricula,cargo:String(d.Cargo||""),unidade:String(d.Unidade||""),centroCusto:String(d["Centro Custo"]||""),placaVeiculo:String(d["Placa Veículo"]||"").trim().toUpperCase()});
  const token=await getAuth().createCustomToken(uid,{driverId:record.id,role:access.role==="admin"?"admin":"condutor"});
  return res.json({token});
  }catch(e){console.error("driverLogin",e.code||"internal");return res.status(500).json({error:"Serviço indisponível"});}

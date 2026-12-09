@@ -1,15 +1,21 @@
-/* Farol 2.0 — tokens aditivos, compatíveis com o CSS legado. */
+/* Design System EIXO SP: tokens compartilhados com mobile/theme.js.
+   Mantemos os nomes antigos para preservar compatibilidade com modulos legados. */
 :root {
+  color-scheme: light;
   --ds-brand: #303894;
   --ds-brand-deep: #252c78;
+  --ds-brand-dark: #14294c;
+  --ds-accent: #facc15;
+  --ds-accent-contrast: #172554;
   --ds-ink: #202020;
+  --ds-text: #202020;
+  --ds-muted: #586174;
   --ds-bg: #f5f6fb;
   --ds-surface: #ffffff;
+  --ds-surface-alt: #f8fafc;
   --ds-border: #dde3ed;
-  --ds-muted: #586174;
-  --ds-text: #202020;
-  --ds-font: 'DM Sans', system-ui, sans-serif;
-  --ds-font-heading: 'Manrope', system-ui, sans-serif;
+  --ds-font: "DM Sans", system-ui, -apple-system, sans-serif;
+  --ds-font-heading: "Manrope", system-ui, -apple-system, sans-serif;
   --ds-text-xs: .75rem;
   --ds-text-sm: .875rem;
   --ds-text-md: 1rem;
@@ -34,13 +40,18 @@
   --ds-critical: #b91c1c;
   --ds-critical-bg: #fee2e2;
   --ds-focus: #303894;
+  --ds-motion: 160ms ease;
 }
+
 [data-farol-theme="dark"] {
+  color-scheme: dark;
   --ds-bg: #111519;
   --ds-surface: #1c2127;
+  --ds-surface-alt: #252c34;
   --ds-border: #343d46;
   --ds-text: #f3f5f6;
   --ds-muted: #a4adb5;
+  --ds-ink: #f3f5f6;
   --ds-regular: #bbf7d0;
   --ds-regular-bg: #14532d;
   --ds-attention: #fde68a;
@@ -49,8 +60,45 @@
   --ds-critical-bg: #7f1d1d;
   --ds-focus: #a5b4fc;
 }
-.ds-badge { display:inline-flex; align-items:center; gap:var(--ds-space-1); padding:var(--ds-space-1) var(--ds-space-2); border-radius:var(--ds-radius-pill); font:600 var(--ds-text-xs)/1.4 var(--ds-font); }
-.ds-badge[data-status="regular"] { color:var(--ds-regular); background:var(--ds-regular-bg); }
-.ds-badge[data-status="attention"] { color:var(--ds-attention); background:var(--ds-attention-bg); }
-.ds-badge[data-status="critical"] { color:var(--ds-critical); background:var(--ds-critical-bg); }
-.ds-focus:focus-visible { outline:2px solid var(--ds-focus); outline-offset:3px; }
+
+.ds-card {
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-sm);
+}
+.ds-card-interactive {
+  transition: box-shadow var(--ds-motion), border-color var(--ds-motion), transform var(--ds-motion);
+}
+.ds-card-interactive:hover {
+  box-shadow: var(--ds-shadow-md);
+  border-color: var(--ds-brand);
+  transform: translateY(-1px);
+}
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border-radius: var(--ds-radius-pill);
+  font: 600 var(--ds-text-xs)/1.4 var(--ds-font);
+}
+.ds-badge[data-status="regular"] { color: var(--ds-regular); background: var(--ds-regular-bg); }
+.ds-badge[data-status="attention"] { color: var(--ds-attention); background: var(--ds-attention-bg); }
+.ds-badge[data-status="critical"] { color: var(--ds-critical); background: var(--ds-critical-bg); }
+.ds-badge[data-status="neutral"] { color: var(--ds-muted); background: var(--ds-surface-alt); }
+.ds-focus:focus-visible,
+.ds-card-interactive:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 3px;
+}
+.ds-table-scroll { overflow-x: auto; max-width: 100%; }
+.ds-table-scroll table { border-collapse: collapse; width: 100%; }
+.ds-table-scroll th, .ds-table-scroll td { padding: 10px 12px; border-bottom: 1px solid var(--ds-border); }
+.ds-table-scroll th { text-align: left; color: var(--ds-muted); background: var(--ds-surface-alt); }
+.ds-table-scroll tr:hover td { background: var(--ds-surface-alt); }
+@media (prefers-reduced-motion: reduce) {
+  .ds-card-interactive { transition: none; }
+  .ds-card-interactive:hover { transform: none; }
+}

@@ -1,7 +1,4 @@
 import { formatDateBR } from "./utils/formatDateBR.js";
-import "./styles/tokens.css";
-import "./farol2.css";
-import "./farol-refactor.css";
 import AppShell from "./app/AppShell.jsx";
 import {useAppRoute} from "./app/AppRoutes.js";
 import MigrationHub from "./components/MigrationHub.jsx";
@@ -87,6 +84,7 @@ export default function App() {
   const globalSearchRef = useRef(null);
   const [expandedMenus, setExpandedMenus] = useState({ abastecimento: true, alertas: false, checklist: false });
   const [user, setUser] = useState(null);
+  const [authorizedEditor, setAuthorizedEditor] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -120,7 +118,7 @@ export default function App() {
   const fileInput = useRef(null);
   const crlvFileInput = useRef(null);
   const vehicleBaseInput = useRef(null);
-  const canEdit = Boolean(user);
+  const canEdit = Boolean(user && authorizedEditor);
   const today = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
   const isDriverProfilePage = page.startsWith("condutor:");
   const driverProfileId = isDriverProfilePage ? page.slice("condutor:".length) : "";
@@ -137,15 +135,50 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  useEffect(() => onAuthStateChanged(auth, async current => {
-    if (current && !EDITORS.includes(current.email?.toLowerCase()) && (await current.getIdTokenResult()).claims.role !== 'admin') {
-      await signOut(auth);
+  useEffect(() => {
+    if (!auth) {
+      setAuthorizedEditor(false);
       setUser(null);
-    } else {
-      setUser(current);
+      setAuthReady(true);
+      return undefined;
     }
-    setAuthReady(true);
-  }), []);
+    let active = true;
+    const unsubscribe = onAuthStateChanged(auth, async (current) => {
+      if (!active) return;
+      setAuthReady(false);
+      setAuthorizedEditor(false);
+      if (!current) {
+        setUser(null);
+        setAuthReady(true);
+        return;
+      }
+      try {
+        const token = await current.getIdTokenResult();
+        const allowed = EDITORS.includes(current.email?.toLowerCase()) ||
+          token.claims.role === "admin";
+        if (!allowed) {
+          await signOut(auth);
+          if (active) setUser(null);
+        } else if (active) {
+          setAuthorizedEditor(true);
+          setUser(current);
+        }
+      } catch (error) {
+        console.error("Falha ao verificar perfil de acesso:", error);
+        if (active) {
+          setUser(null);
+          setAuthorizedEditor(false);
+          setLoadError("Não foi possível confirmar seu perfil de acesso.");
+        }
+      } finally {
+        if (active) setAuthReady(true);
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     if (!authReady || !user) { setLoadingData(false); return; }
