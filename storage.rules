@@ -3,7 +3,7 @@ service firebase.storage {
  match /b/{bucket}/o {
   function isEditor() {
    return request.auth != null
-    && request.auth.token.email in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com'];
+    && (request.auth.token.get('email','') in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com'] || (request.auth.token.get('role','') == 'admin' && firestore.get(/databases/(default)/documents/condutores/$(request.auth.token.driverId)).data.Status == 'ATIVO' && firestore.get(/databases/(default)/documents/condutores/$(request.auth.token.driverId)/acesso_privado/mobile).data.role == 'admin' && firestore.get(/databases/(default)/documents/condutores/$(request.auth.token.driverId)/acesso_privado/mobile).data.ativo == true));
   }
   match /team-photos/{personId}/{fileName} {
    allow read: if true;
