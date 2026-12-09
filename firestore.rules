@@ -97,6 +97,25 @@ service cloud.firestore {
    allow create: if isEditor() || validNewChecklist();
    allow update: if isEditor();
    allow delete: if false;
+   match /evidencias/{evidenceId} {
+    function ownsParent() {
+     return activeDriver() &&
+      get(/databases/$(database)/documents/fleet_operacoes/$(recordId)).data.get('condutorId', '') == driverId() &&
+      get(/databases/$(database)/documents/fleet_operacoes/$(recordId)).data.get('tipo', '') == 'modulo_checklist';
+    }
+    allow read: if isEditor() || ownsParent();
+    allow create: if ownsParent()
+     && request.resource.data.keys().hasOnly(['condutorId','uid','tipo','ext','path','criadoEm'])
+     && request.resource.data.keys().hasAll(['condutorId','uid','tipo','ext','path','criadoEm'])
+     && request.resource.data.condutorId == driverId()
+     && request.resource.data.uid == request.auth.uid
+     && request.resource.data.tipo in ['hodometro','frente','lateralDireita','lateralEsquerda','traseira','teto','pneus']
+     && request.resource.data.ext in ['jpg','png']
+     && request.resource.data.path == 'checklists/' + driverId() + '/' + recordId + '/' + evidenceId + '.' + request.resource.data.ext
+     && request.resource.data.criadoEm is string
+     && request.resource.data.criadoEm.size() <= 40;
+    allow update, delete: if false;
+   }
   }
   match /documentacao_veiculos/{plateId} {
    allow read: if true;

@@ -13,7 +13,7 @@ export const mobileModules = [
 ];
 
 export const checklistPhotos = ["hodometro", "frente", "lateralDireita", "lateralEsquerda", "traseira", "teto", "pneus"];
-export const documentTypes = ["cnh", "extrato_pontuacao", "termo_veiculo", "termo_ibutton"];
+export const documentTypes = ["cnh", "extrato_pontuacao", "termo_veiculo", "termo_boton"];
 export const checklistKinds = ["Saída", "Retorno", "Inspeção periódica"];
 export const conditions = ["OK", "Atenção", "Não se aplica"];
 export const documentConditions = ["OK", "Pendente"];

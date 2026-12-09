@@ -39,6 +39,23 @@ service firebase.storage {
     && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
    allow update, delete: if false;
   }
+  match /checklists/{driverId}/{operationId}/{fileName} {
+   function ownsChecklist() {
+    return request.auth != null
+     && request.auth.token.get('driverId', '') == driverId
+     && request.auth.token.get('role', '') in ['condutor', 'admin']
+     && firestore.get(/databases/(default)/documents/condutores/$(driverId)).data.get('Status', '') == 'ATIVO'
+     && firestore.get(/databases/(default)/documents/condutores/$(driverId)/acesso_privado/mobile).data.get('ativo', false) == true
+     && firestore.get(/databases/(default)/documents/fleet_operacoes/$(operationId)).data.get('condutorId', '') == driverId
+     && firestore.get(/databases/(default)/documents/fleet_operacoes/$(operationId)).data.get('tipo', '') == 'modulo_checklist';
+   }
+   allow read: if isEditor() || ownsChecklist();
+   allow create: if ownsChecklist()
+    && fileName.matches('[A-Za-z0-9]{20}\\.(jpg|png)')
+    && request.resource.size < 5 * 1024 * 1024
+    && request.resource.contentType.matches('image/(jpeg|png)');
+   allow update, delete: if false;
+  }
   match /{allPaths=**} { allow read, write: if false; }
  }
 }

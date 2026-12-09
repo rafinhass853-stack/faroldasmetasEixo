@@ -12,6 +12,8 @@
   "dependencies": {
     "expo": "~54.0.0",
     "expo-network": "~8.0.8",
+    "expo-image-picker": "~17.0.11",
+    "base64-js": "^1.5.1",
     "react": "19.1.0",
     "react-native": "0.81.5",
     "firebase": "^12.6.0",

@@ -13,6 +13,8 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Network from "expo-network";
+import * as ImagePicker from "expo-image-picker";
+import { toByteArray } from "base64-js";
 import {
   onAuthStateChanged,
   signInWithCustomToken,
@@ -29,7 +31,8 @@ import {
   setDoc,
   where,
 } from "firebase/firestore";
-import { auth, db } from "./firebase";
+import { auth, db, storage } from "./firebase";
+import { ref, uploadBytes } from "firebase/storage";
 import { theme } from "./theme";
 import {
   buildChecklistOperation,
@@ -37,6 +40,7 @@ import {
   conditions,
   documentConditions,
   emptyChecklist,
+  checklistPhotos,
   mobileModules,
   validateChecklist,
 } from "./operationSchema";
@@ -128,6 +132,8 @@ export default function App() {
   const [pending, setPending] = useState([]);
   const [syncing, setSyncing] = useState(false);
   const [connection, setConnection] = useState("unknown");
+  const [photoType, setPhotoType] = useState("hodometro");
+  const [photoBusy, setPhotoBusy] = useState(false);
   const pendingRef = useRef([]);
   const syncLock = useRef(false);
   const userRef = useRef(null);
@@ -348,6 +354,51 @@ export default function App() {
     }
   }
 
+  async function addEvidence(operation) {
+    if (!driverId || !user || photoBusy) return;
+    setPhotoBusy(true);
+    setMessage("");
+    try {
+      const state = await Network.getNetworkStateAsync();
+      if (state.isConnected === false || state.isInternetReachable === false) {
+        throw new Error("Conecte-se à internet para anexar imagens de um checklist sincronizado.");
+      }
+      const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissions.granted) throw new Error("Autorize o acesso às fotos para anexar evidências.");
+      const image = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: false,
+        quality: 0.7,
+        base64: true,
+      });
+      if (image.canceled) return;
+      const asset = image.assets?.[0];
+      const mime = asset?.mimeType || "image/jpeg";
+      if (!["image/jpeg", "image/png"].includes(mime) || !asset?.base64) {
+        throw new Error("Escolha uma imagem JPG ou PNG.");
+      }
+      const bytes = toByteArray(asset.base64);
+      if (bytes.length >= 5 * 1024 * 1024) throw new Error("A imagem deve ter menos de 5 MB.");
+      const evidenceDoc = doc(collection(db, "fleet_operacoes", operation.id, "evidencias"));
+      const extension = mime === "image/png" ? "png" : "jpg";
+      const path = `checklists/${driverId}/${operation.id}/${evidenceDoc.id}.${extension}`;
+      await uploadBytes(ref(storage, path), bytes, { contentType: mime });
+      await setDoc(evidenceDoc, {
+        condutorId: driverId,
+        uid: user.uid,
+        tipo: photoType,
+        ext: extension,
+        path,
+        criadoEm: new Date().toISOString(),
+      });
+      setMessage("Evidência anexada ao checklist e disponível para conferência na Web.");
+    } catch (error) {
+      setMessage(error.message || "Falha ao anexar imagem.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   const canChecklist = Boolean(driverId && profile?.placaVeiculo);
   return (
     <SafeAreaView style={styles.root}>
@@ -509,6 +560,17 @@ export default function App() {
                         <Text style={styles.muted}>{formatDate(item.criadoEm)} · {item.dados?.hodometro} km</Text>
                       </View>
                       <Status kind="neutral">{item.status || "Pendente"}</Status>
+                      <View style={styles.evidenceArea}>
+                        <Text style={styles.fieldLabel}>Anexar evidência fotográfica</Text>
+                        <View style={styles.options}>
+                          {checklistPhotos.map((option) => (
+                            <Pressable key={option} onPress={() => setPhotoType(option)} style={[styles.option, photoType === option && styles.optionSelected]}>
+                              <Text style={[styles.optionText, photoType === option && styles.optionSelectedText]}>{option}</Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                        <Action title={photoBusy ? "Enviando imagem…" : "Selecionar foto"} disabled={photoBusy} secondary onPress={() => addEvidence(item)} />
+                      </View>
                     </View>
                   )) : <Text style={styles.muted}>Nenhum checklist confirmado nesta consulta.</Text>}
                 </View>
@@ -571,7 +633,8 @@ const styles = StyleSheet.create({
   moduleActive: { borderColor: C.brand, borderWidth: 1.5 },
   moduleTitle: { color: C.brandDeep, fontWeight: "800", fontSize: 14 },
   moduleDescription: { color: C.muted, fontSize: 11, lineHeight: 16 },
-  historyRow: { flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderBottomColor: C.border, paddingBottom: 12 },
+  historyRow: { flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", gap: 8, borderBottomWidth: 1, borderBottomColor: C.border, paddingBottom: 12 },
+  evidenceArea: { width: "100%", gap: 8, paddingTop: 8 },
   historyTitle: { color: C.text, fontWeight: "700", fontSize: 13 },
   link: { color: C.brand, fontSize: 13, fontWeight: "800" },
   eyebrowDark: { color: C.brand, fontSize: 10, letterSpacing: 1.1, fontWeight: "800" },
