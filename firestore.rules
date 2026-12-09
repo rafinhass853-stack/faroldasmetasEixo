@@ -66,6 +66,11 @@ service cloud.firestore {
     allow delete: if false;
    }
   }
+  // Perfil mínimo individual, provisionado exclusivamente pelo backend administrativo.
+  match /mobile_profiles/{uid} {
+   allow get: if request.auth != null && request.auth.uid == uid;
+   allow list, create, update, delete: if false;
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }
