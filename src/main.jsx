@@ -1,6 +1,17 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
+
+// Ordem explicita de cascata: tokens -> legado -> refinamento final.
+// CSS de componentes isolados permanece importado nos respectivos componentes.
+import "./styles/tokens.css";
 import "./styles.css";
-ReactDOM.createRoot(document.getElementById("root")).render(<React.StrictMode><App /></React.StrictMode>);
 import "./experience.css";
+import "./farol2.css";
+import "./farol-refactor.css";
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);

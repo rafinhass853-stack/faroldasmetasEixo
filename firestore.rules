@@ -20,10 +20,8 @@ service cloud.firestore {
     || (request.auth.token.get('role', '') == 'admin' && activeDriver())
    );
   }
-  function ownChecklist() {
-   return activeDriver()
-    && resource.data.get('condutorId', '') == driverId()
-    && resource.data.get('tipo', '') == 'modulo_checklist';
+  function ownOperation() {
+   return activeDriver() && resource.data.get('condutorId', '') == driverId();
   }
   function validNewChecklist() {
    let d = request.resource.data;
@@ -94,8 +92,8 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /fleet_operacoes/{recordId} {
-   allow get: if isEditor() || ownChecklist();
-   allow list: if isEditor() || (ownChecklist() && request.query.limit <= 50);
+   allow get: if isEditor() || ownOperation();
+   allow list: if isEditor() || (ownOperation() && request.query.limit <= 50);
    allow create: if isEditor() || validNewChecklist();
    allow update: if isEditor();
    allow delete: if false;
