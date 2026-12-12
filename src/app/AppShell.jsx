@@ -1,33 +1,47 @@
 import { useState } from "react";
 import { AlertTriangle, BarChart3, Bell, CarFront, ClipboardCheck, FileText, Gauge, LayoutDashboard, LogIn, LogOut, Users, Upload, Wrench } from "lucide-react";
 
-// Navegação organizada nos dois pilares da operação Eixo SP.
-// Rotas inalteradas — apenas o agrupamento visual mudou.
+// Catálogo de rotinas ERP: preserva as rotas e os módulos existentes.
 const sidebarGroups = [
-  ["VISÃO EXECUTIVA", [
-    ["Início", "dashboard", LayoutDashboard, null],
-    ["Visão geral · Farol", "visibilidade:geral", BarChart3, null],
-  ]],
-  ["GESTÃO DE ATIVOS", [
-    ["Veículos", "checklist:veiculo", CarFront, "vehicles"],
-    ["Condutores", "condutores", Users, "drivers"],
-    ["Multas", "checklist:multas", AlertTriangle, "fines"],
-    ["Abastecimento", "abastecimento:paineis:painel_abastecimento", Gauge, null],
-    ["Importação e auditoria", "migracao", Upload, null],
-  ]],
-  ["GESTÃO DE MANUTENÇÃO", [
-    ["Manutenção", "checklist:manutencao", Wrench, "maintenance"],
-    ["Checklists", "checklist:checklist", ClipboardCheck, null],
-    ["Pneus", "checklist:pneus", Gauge, null],
-  ]],
-  ["OPERAÇÃO", [
-    ["Objetivos", "objetivo", BarChart3, null],
-    ["Equipe", "equipe", Users, null],
-  ]],
+ ["ESTRATÉGICO", [
+ ["Central ERP","dashboard",LayoutDashboard,null],
+ ["Farol das Metas","visibilidade:geral",BarChart3,null],
+ ["Objetivos","objetivo",BarChart3,null],
+ ]],
+ ["CADASTROS E ATIVOS", [
+ ["Veículos","checklist:veiculo",CarFront,"vehicles"],
+ ["Condutores","condutores",Users,"drivers"],
+ ["Equipamentos","checklist:equipamento_veiculo",Wrench,null],
+ ]],
+ ["MOVIMENTAÇÕES", [
+ ["Multas","checklist:multas",AlertTriangle,"fines"],
+ ["Abastecimento","abastecimento:paineis:painel_abastecimento",Gauge,null],
+ ["Telemetria","checklist:telemetria",Gauge,null],
+ ["Veículos pool","checklist:compartilhamento_veiculo_pool",CarFront,null],
+ ["Solicitações","checklist:solicitacoes",ClipboardCheck,null],
+ ]],
+ ["MANUTENÇÃO", [
+ ["Manutenção","checklist:manutencao",Wrench,"maintenance"],
+ ["Checklists","checklist:checklist",ClipboardCheck,null],
+ ["Pneus","checklist:pneus",Gauge,null],
+ ]],
+ ["CUSTOS E CONTROLE", [
+ ["Despesas","checklist:despesas",FileText,null],
+ ["Pedágio","checklist:pedagio",FileText,null],
+ ["Medição e faturamento","checklist:medicao_faturamento",FileText,null],
+ ["Orçamentos","checklist:orcamento_veiculos",FileText,null],
+ ]],
+ ["ADMINISTRAÇÃO", [
+ ["Importação e auditoria","migracao",Upload,null],
+ ["Equipe","equipe",Users,null],
+ ]],
 ];
-
+ 
 export default function AppShell({dark,sidebarCollapsed,setSidebarCollapsed,LOGO,page,setPage,globalSearchRef,globalSearch,setGlobalSearch,user,setDark,notificationsOpen,setNotificationsOpen,records,exportFines,initials,canEdit,onLogout,setLoginOpen,children,dialogs,badgeCounts = {}}){
   const [period, setPeriod] = useState("todos");
+  const [routineSearch, setRoutineSearch] = useState("");
+  const normalize = v => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const visibleGroups = sidebarGroups.map(([group, links]) => [group, links.filter(([label]) => normalize(group + " " + label).includes(normalize(routineSearch)))]).filter(([, links]) => links.length);
   const badgeFor = (key) => {
     if (!key) return null;
     const n = Number(badgeCounts[key] || 0);
@@ -37,10 +51,11 @@ export default function AppShell({dark,sidebarCollapsed,setSidebarCollapsed,LOGO
   return <div data-farol-theme={dark?"dark":"light"} className={sidebarCollapsed ? "app-shell new-shell sidebar-is-collapsed" : "app-shell new-shell"}>
     <main className="main-area">
       <aside className={sidebarCollapsed ? "unified-sidebar collapsed" : "unified-sidebar"}>
-        <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>FROTA UNIFICADA</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
+        <div className="sidebar-brand"><img src={LOGO} alt="EIXO SP"/>{!sidebarCollapsed && <span><b>ERP DE FROTAS</b><small>EIXO SP · OPERAÇÕES</small></span>}</div>
         <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? "☰  Menu" : "☰  Menu · Recolher"}</button>
-        {sidebarGroups.map(([group,links])=><div key={group}><div className="sidebar-caption">{group}</div>{links.map(([label,route,Icon,badgeKey])=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>{setPage(route);setSidebarCollapsed(false)}}><span className="sidebar-symbol"><Icon size={14}/></span>{!sidebarCollapsed&&<><span>{label}</span>{badgeFor(badgeKey)}</>}</button>)}</div>)}
-        {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO CONECTADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
+        {!sidebarCollapsed && <input aria-label="Buscar rotina ERP" placeholder="Buscar rotina..." value={routineSearch} onChange={e=>setRoutineSearch(e.target.value)} style={{width:"calc(100% - 16px)",margin:"8px",padding:"8px",borderRadius:6}}/>}
+        {visibleGroups.map(([group,links])=><div key={group}><div className="sidebar-caption">{group}</div>{links.map(([label,route,Icon,badgeKey])=><button key={label} title={label} className={page===route?"sidebar-link active":"sidebar-link"} onClick={()=>{setPage(route);setSidebarCollapsed(false)}}><span className="sidebar-symbol"><Icon size={14}/></span>{!sidebarCollapsed&&<><span>{label}</span>{badgeFor(badgeKey)}</>}</button>)}</div>)}
+        {!sidebarCollapsed && <div className="sidebar-bottom-note"><b>GESTÃO INTEGRADA</b><small>EIXO SP · GESTÃO DE FROTAS</small></div>}
       </aside>
       <header className="new-topbar compact-topbar">
         <div className="compact-brand-group">
