@@ -16,7 +16,6 @@ export default function BasesOperacionais({canEdit}){
  const labels=L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Labels © Esri"});
  const places=L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Labels © Esri"});
  const hybrid=L.layerGroup([satellite,labels,places]);hybrid.addTo(m);
- L.control.layers({"Satélite híbrido":hybrid,"Mapa de ruas":L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"})}).addTo(m);
  layer.current=L.layerGroup().addTo(m);draftLayer.current=L.layerGroup().addTo(m);
  const ro=new ResizeObserver(()=>m.invalidateSize());ro.observe(host.current);return()=>{ro.disconnect();m.remove();map.current=null;};},[]);
  function focus(b){const p=points(b);if(p.length)map.current?.fitBounds(L.latLngBounds(p),{padding:[35,35],maxZoom:18});}
