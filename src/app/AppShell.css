@@ -1,0 +1,15 @@
+.app-shell.erp-full-shell{padding:0!important;margin:0!important;display:block!important;width:100%!important}
+.erp-full-shell .main-area,.erp-full-shell .content-area{margin-left:0!important;width:100%!important;min-width:0!important}
+.erp-header{position:sticky;top:0;z-index:1100;display:flex;align-items:center;gap:20px;padding:12px 24px;background:#fff;color:#283593;border-bottom:4px solid #facc15;box-shadow:0 2px 12px #20265e12;min-height:68px}
+.erp-header button{font:inherit;cursor:pointer;color:inherit;background:transparent;border:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.erp-brand{flex-shrink:0;padding:0}.erp-brand img{width:145px;height:34px;object-fit:contain}.erp-brand span{font-size:10px;font-weight:800;letter-spacing:.06em}
+.erp-header .erp-home{padding:10px 12px;border-radius:8px;font-size:13px;font-weight:700;background:#eef0fb}
+.erp-search{display:flex;align-items:center;gap:8px;flex:1;min-width:120px;max-width:480px;border:1px solid #dbe0ea;border-radius:9px;padding:0 12px;height:42px;background:#f8fafc}
+.erp-search input{width:100%;min-width:0;border:0!important;background:transparent!important;outline:none;color:#172554;font-size:13px;padding:0!important}
+.erp-actions{display:flex;align-items:center;gap:5px;margin-left:auto;position:relative;flex-shrink:0}
+.erp-actions button{height:40px;min-width:40px;padding:8px;border-radius:8px;position:relative}.erp-actions button:hover,.erp-actions button:focus-visible{background:#eef0fb}.erp-actions button:disabled{opacity:.35}
+.erp-dot{position:absolute;right:8px;top:7px;width:7px;height:7px;background:#eab308;border-radius:50%}
+.erp-avatar{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#283593;color:#fff;font-size:12px;font-weight:800}.erp-name{max-width:120px;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:700}
+.erp-popover{position:absolute;top:48px;right:0;width:min(290px,85vw);padding:16px;background:#fff;color:#172554;border:1px solid #dbe0ea;border-radius:10px;box-shadow:0 12px 30px #17204425;overflow-wrap:anywhere}.erp-popover p{font-size:13px;margin:8px 0 0}
+@media(max-width:1150px){.erp-brand span,.erp-name{display:none}.erp-header{gap:12px;padding:10px 16px}}
+@media(max-width:700px){.erp-header{flex-wrap:wrap;gap:8px;padding:8px 12px}.erp-brand img{width:105px}.erp-header .erp-home{font-size:11px;padding:8px}.erp-actions{gap:0}.erp-actions button{min-width:32px;height:36px;padding:6px}.erp-search{order:4;flex-basis:100%;max-width:none}.erp-actions{margin-left:auto}.erp-avatar{width:24px;height:24px}}
