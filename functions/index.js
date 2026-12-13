@@ -23,7 +23,7 @@ exports.driverLogin=onRequest({region:"us-central1",cors:true,maxInstances:5},as
  if(expected.length!==actual.length||!timingSafeEqual(expected,actual))return res.status(401).json({error:"Credenciais inválidas"});
  const uid="driver_"+createHash("sha256").update(record.id).digest("hex");
  await db.collection("mobile_profiles").doc(uid).set({nome:String(d.Nome||""),matricula,cargo:String(d.Cargo||""),unidade:String(d.Unidade||""),centroCusto:String(d["Centro Custo"]||"")});
- const token=await getAuth().createCustomToken(uid,{driverId:record.id,role:access.role==="admin"?"admin":"condutor"});
+ const token=await getAuth().createCustomToken(uid,{driverId:record.id,role:"condutor"});
  return res.json({token});
  }catch(e){console.error("driverLogin",e.code||"internal");return res.status(500).json({error:"Serviço indisponível"});}
 });
@@ -33,9 +33,9 @@ exports.manageDriverAccess=onRequest({region:"us-central1",cors:true,maxInstance
  try{
  const actor=await getAuth().verifyIdToken(String(req.headers.authorization||"").replace(/^Bearer /,""),true);
  const legacy=["daniel@eixo.com","rafael@eixo.com","valter@eixo.com"].includes(actor.email);
- if(!legacy){if(actor.role!=="admin"||!actor.driverId)return res.status(403).json({error:"Sem permissão"});const own=db.collection("condutores").doc(actor.driverId);const [a,b]=await Promise.all([own.get(),own.collection("acesso_privado").doc("mobile").get()]);if(a.data()?.Status?.toUpperCase()!=="ATIVO"||b.data()?.role!=="admin"||b.data()?.ativo!==true)return res.status(403).json({error:"Sem permissão"});}
+ if(actor.firebase?.sign_in_provider!=="password" || (!legacy && actor.role!=="admin")) return res.status(403).json({error:"Sem permissão"});
  const {driverId,role,senha}=req.body||{};
- if(typeof driverId!=="string"||!driverId||driverId.includes("/")||!["admin","condutor"].includes(role))return res.status(400).json({error:"Cadastro inválido"});
+ if(typeof driverId!=="string"||!driverId||driverId.includes("/")||role!=="condutor")return res.status(400).json({error:"Cadastro inválido"});
  if(senha!==undefined&&(typeof senha!=="string"||senha.length<10||senha.length>128||senha==="Mudar@123"))return res.status(400).json({error:"Informe senha individual de 10 a 128 caracteres"});
  const record=db.collection("condutores").doc(driverId),access=record.collection("acesso_privado").doc("mobile");
  await db.runTransaction(async tx=>{const [d,a]=await Promise.all([tx.get(record),tx.get(access)]);if(!d.exists)throw Error("missing");if(!a.exists&&!senha)throw Error("password");const patch={role,ativo:true};if(senha){patch.salt=randomBytes(32).toString("hex");patch.hash=scryptSync(senha,patch.salt,64).toString("hex");}tx.set(access,patch,{merge:true});tx.update(record,{role});});

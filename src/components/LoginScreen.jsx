@@ -51,12 +51,12 @@ export default function LoginScreen({ LOGO, email, setEmail, password, setPasswo
           </div>
           <span className="fleet-login-overline">ACESSO À PLATAFORMA</span>
           <h2>Bem-vindo</h2>
-          <p>Entre com sua matrícula e senha para continuar.</p>
+          <p>Entre com sua e-mail administrativo e senha para continuar.</p>
           <label className="fleet-login-field">
-            <span>Matrícula</span>
+            <span>E-mail</span>
             <div>
               <Users size={17} />
-              <input type="text" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Sua matrícula" required />
+              <input type="text" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Sua E-mail" required />
             </div>
           </label>
           <label className="fleet-login-field">

@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { SafeAreaView, View, Image, Text, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
 import { initializeApp } from "firebase/app";
-import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithEmailAndPassword, signInWithCustomToken, signOut } from "firebase/auth";
+import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithCustomToken, signOut } from "firebase/auth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { mobileModules, fieldFlows, checklistPreventiva, maintenanceTypes, fuelTotal, fuelAverage, daysUntilMobile, plateId } from "./operationSchema";
 
@@ -68,7 +68,7 @@ export default function App() {
   useEffect(() => {
     try {
       auth = auth || createAuth();
-      return onAuthStateChanged(auth, (u) => { setUser(u); setReady(true); }, (e) => { setError(e.code || "Falha na autenticação"); setReady(true); });
+      return onAuthStateChanged(auth, async (u) => { try { if (u) { const c=(await u.getIdTokenResult()).claims; if (c.role!=="condutor" || !c.driverId) { await signOut(auth); u=null; } } setUser(u); } catch { setUser(null); } finally { setReady(true); } }, (e) => { setError(e.code || "Falha na autenticação"); setReady(true); });
     } catch (e) {
       startupError = e.code || e.message || "Falha na inicialização";
       setError(startupError);
@@ -97,9 +97,8 @@ export default function App() {
     if (!auth) { setError(startupError || "Firebase indisponível"); return; }
     setBusy(true); setError("");
     try {
-      if (email.includes("@")) {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
-      } else {
+      if (!/^\d{1,20}$/.test(email.trim())) throw new Error("Informe a matrícula");
+      {
         const response = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/driverLogin", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ matricula: email.trim(), senha: password }),

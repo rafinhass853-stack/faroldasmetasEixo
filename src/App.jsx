@@ -19,7 +19,7 @@ import HomeHub from "./components/HomeHub.jsx";
 import FleetOverview from "./components/FleetOverview.jsx";
 import { FLEET_MENU, fleetPageLabel } from "./data/fleetMenu.js";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
-import { onAuthStateChanged, signInWithEmailAndPassword, signInWithCustomToken, signOut } from "firebase/auth";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from "firebase/firestore";
 import { getBlob, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 
@@ -100,7 +100,7 @@ export default function App() {
   }, []);
 
   useEffect(() => onAuthStateChanged(auth, async current => {
-    if (current && !EDITORS.includes(current.email?.toLowerCase()) && (await current.getIdTokenResult()).claims.role !== 'admin') {
+    if (current && !((await current.getIdTokenResult()).claims.firebase?.sign_in_provider === 'password' && (EDITORS.includes(current.email?.toLowerCase()) || (await current.getIdTokenResult()).claims.role === 'admin'))) {
       await signOut(auth);
       setUser(null);
     } else {
@@ -154,7 +154,8 @@ export default function App() {
   async function login(event) {
     event.preventDefault(); setLoginError("");
     try {
-      const credential = email.includes("@") ? await signInWithEmailAndPassword(auth,email.trim().toLowerCase(),password) : await signInWithCustomToken(auth,await (await import("./services/driverAccess.js")).driverToken(email,password));
+      if (!email.includes("@")) throw new Error("Informe o e-mail administrativo.");
+      const credential = await signInWithEmailAndPassword(auth,email.trim().toLowerCase(),password);
       if (!EDITORS.includes(credential.user.email?.toLowerCase()) && (await credential.user.getIdTokenResult()).claims.role !== 'admin') {
         await signOut(auth); throw new Error("Este e-mail não tem permissão para editar.");
       }
@@ -499,7 +500,7 @@ export default function App() {
 
     {objectiveForm && <div className="modal-backdrop" onClick={() => setObjectiveForm(null)}><form className="detail-modal edit-modal" onSubmit={commitObjective} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setObjectiveForm(null)}><X/></button><h2>{objectives.some(x => x.id === objectiveForm.id) ? "Editar objetivo" : "Novo objetivo"}</h2><p>Preencha somente com as informações oficiais fornecidas pela gestão.</p><Field label="Título" value={objectiveForm.titulo} onChange={v => setObjectiveForm(o => ({ ...o, titulo: v }))}/><Field label="Descrição oficial" value={objectiveForm.descricao} onChange={v => setObjectiveForm(o => ({ ...o, descricao: v }))}/><Field label="Indicador / evidência" value={objectiveForm.indicador || objectiveForm.evidencia} onChange={v => setObjectiveForm(o => ({ ...o, indicador: v }))}/><Field label="Meta definida" value={objectiveForm.meta} onChange={v => setObjectiveForm(o => ({ ...o, meta: v }))}/><Field label="Peso em pontos" type="number" value={objectiveForm.peso} onChange={v => setObjectiveForm(o => ({ ...o, peso: Number(v) }))}/><label className="field"><span>Critério oficial de avaliação</span><textarea value={objectiveForm.criterio || ""} onChange={e => setObjectiveForm(o => ({ ...o, criterio: e.target.value }))}/></label><button className="solid-btn" type="submit"><Save size={15}/> Salvar objetivo</button></form></div>}
 
-    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="detail-modal login-modal" onSubmit={login} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><ShieldCheck size={28}/><h2>Acesso da equipe</h2><p>Entre com uma das contas autorizadas para editar o painel.</p><Field label="Matrícula ou e-mail" value={email} onChange={setEmail}/><Field label="Senha" type="password" value={password} onChange={setPassword}/>{loginError && <p className="error-text">{loginError}</p>}<button className="solid-btn" type="submit" disabled={!authReady || !isFirebaseConfigured}>Entrar</button><small>O acesso é individual e controlado pelo Firebase Authentication.</small></form></div>}
+    {loginOpen && <div className="modal-backdrop" onClick={() => setLoginOpen(false)}><form className="detail-modal login-modal" onSubmit={login} onClick={e => e.stopPropagation()}><button type="button" className="modal-close" onClick={() => setLoginOpen(false)}><X/></button><ShieldCheck size={28}/><h2>Acesso da equipe</h2><p>Entre com uma das contas autorizadas para editar o painel.</p><Field label="E-mail administrativo" value={email} onChange={setEmail}/><Field label="Senha" type="password" value={password} onChange={setPassword}/>{loginError && <p className="error-text">{loginError}</p>}<button className="solid-btn" type="submit" disabled={!authReady || !isFirebaseConfigured}>Entrar</button><small>O acesso é individual e controlado pelo Firebase Authentication.</small></form></div>}
 </>}>
 
         {page !== "dashboard" && <section className="page-heading"><div><div className="eyebrow"><i/> EIXO SP · CENTRAL DE FROTAS</div><h1>{isOverviewPage ? activeMenuLabel : isFleetPage ? activeMenuLabel : page === "objetivo" ? "Objetivos do ciclo 2026" : isDriverProfilePage ? "Ficha do condutor" : page === "condutores" ? "Condutores" : page === "migracao" ? "Importação e auditoria" : "Gestão da equipe"}</h1><p>{isOverviewPage ? "Consolidado quantitativo dos registros do Firestore." : isFleetPage ? "Gestão integrada da frota EIXO SP." : page === "objetivo" ? "Acompanhamento das metas e indicadores." : isDriverProfilePage ? "Consulta e manutenção individual do cadastro." : page === "condutores" ? "Pesquisa, auditoria e atualização dos cadastros." : page === "migracao" ? "Migração das bases de referência." : "Configurações da equipe responsável."}</p></div>{page === "objetivo" && <button className="outline-btn" onClick={exportFines} disabled={!records.length}><ArrowDownToLine size={16}/> Exportar multas</button>}</section>}

@@ -44,6 +44,12 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
+      - name: Install Cloud Functions dependencies
+        run: npm install --prefix functions
+
+      - name: Deploy Cloud Functions
+        run: npx --yes firebase-tools@latest deploy --only functions --project faroldasmetaseixo --non-interactive
+
       - name: Deploy Hosting and Firestore rules
         run: |
           npx --yes firebase-tools@latest deploy --only hosting,firestore:rules --project faroldasmetaseixo --non-interactive
