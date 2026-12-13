@@ -511,7 +511,6 @@ export default function App() {
         {loadError && <div className="alert warning">{loadError}</div>}
         {loadingData && <div className="loading-line">Carregando informações do Firestore…</div>}
 
-        {page === "dashboard" && <section className="farol-command"><div className="farol-command-heading"><span>FAROL 2.0 · EIXO SP</span><h2>Central de comando</h2><p>Indicadores da base carregada nesta sessão.</p></div><div className="farol-kpis">{[["Multas importadas",records.length,"checklist:multas"],["Registros documentais",vehicleDocs.length,"checklist:veiculo"],["CRLV anexados",attachedCrvlCount,"checklist:veiculo"],["Objetivos",objectives.length,"objetivo"]].map(([label,value,route])=><button key={label} onClick={()=>setPage(route)}><small>{label}</small><strong>{loadingData||loadError?"—":fmt(value)}</strong><span>Consultar →</span></button>)}</div></section>}
         {page === "dashboard" && <HomeHub
           canEdit={canEdit}
           globalSearch={globalSearch}
