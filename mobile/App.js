@@ -1,3 +1,4 @@
+import LoginScreen from "./LoginScreen";
 import React, { useState, useEffect } from "react";
 import { SafeAreaView, View, Image, Text, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
@@ -152,6 +153,8 @@ export default function App() {
   const fuelAvgValue = fuelAverage(fuelPrevKm, fuelKm, fuelLiters);
   const activeModules = mobileModules.filter((m) => m.status === "active");
 
+  if (ready && !user) return <LoginScreen matricula={email} setMatricula={setEmail} password={password} setPassword={setPassword} login={login} busy={busy} error={error} />;
+
   return (
     <SafeAreaView style={s.root}>
       <ScrollView contentContainerStyle={s.content}>
@@ -259,15 +262,7 @@ export default function App() {
 
             <Pressable style={s.button} onPress={() => signOut(auth)}><Text style={s.buttonText}>Sair</Text></Pressable>
           </>
-        ) : (
-          <>
-            <Text style={s.text}>Acesso individual · matrícula ou e-mail</Text>
-            <TextInput style={s.input} placeholder="Matrícula ou e-mail" placeholderTextColor="#b8c5d9" autoCapitalize="none" value={email} onChangeText={setEmail} />
-            <TextInput style={s.input} placeholder="Senha" placeholderTextColor="#b8c5d9" secureTextEntry value={password} onChangeText={setPassword} />
-            <Pressable disabled={busy} style={s.button} onPress={login}><Text style={s.buttonText}>{busy ? "Entrando…" : "Entrar"}</Text></Pressable>
-            <Text style={s.text}>{error}</Text>
-          </>
-        )}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
