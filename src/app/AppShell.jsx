@@ -10,7 +10,7 @@ export default function AppShell({dark,LOGO,page,setPage,globalSearchRef,globalS
  <header className="erp-header">
  <button className="erp-brand" onClick={()=>setPage("dashboard")} aria-label="Central ERP"><img src={LOGO} alt="EIXO SP"/><span>GESTÃO DE FROTAS</span></button>
  <button className="erp-home" onClick={()=>setPage("dashboard")} aria-current={page==="dashboard"?"page":undefined}><LayoutDashboard size={18}/> Central ERP</button>
- <label className="erp-search"><Search size={18}/><input ref={globalSearchRef} aria-label="Buscar placa, motorista ou AIT" placeholder="Buscar placa, motorista ou AIT" value={globalSearch} onChange={e=>{setGlobalSearch(e.target.value);if(page!=="dashboard")setPage("dashboard");}}/></label>
+
  <div className="erp-actions">
  <button title="Alternar tema" aria-label="Alternar tema" onClick={()=>setDark(v=>!v)}>{dark?<Sun size={20}/>:<Moon size={20}/>}</button>
  <button title="Notificações" aria-label="Notificações" aria-expanded={notificationsOpen} onClick={()=>{setProfileOpen(false);setNotificationsOpen(v=>!v)}}><Bell size={20}/>{records.length>0&&<i className="erp-dot"/>}</button>
