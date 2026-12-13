@@ -27,15 +27,15 @@ export default function LoginScreen({ LOGO, email, setEmail, password, setPasswo
         <figure className="fleet-login-map-frame">
           <div className="fleet-login-map-caption">
             <span className="fleet-login-map-led" aria-hidden="true" />
-            <span>MALHA RODOVIÁRIA EIXO SP</span>
+            <span>OPERAÇÃO EIXO SP</span>
             <small>INTERIOR PAULISTA</small>
           </div>
           <img
             className="fleet-login-map-illustration"
-            src="/images/eixosp-malha-rodoviaria.svg"
-            alt="Mapa da malha rodoviária Eixo SP, com o traçado das rodovias no Estado de São Paulo"
+            src="/images/eixo-operacao.jpg"
+            alt="Fotografia da operação rodoviária Eixo SP"
           />
-          <figcaption>Rodovias conectadas · Gestão inteligente da operação</figcaption>
+          <figcaption>Gestão de frotas · Operação Eixo SP</figcaption>
         </figure>
         <div className="fleet-login-footer">
           EIXO SP <span>•</span> GESTÃO INTEGRADA DE FROTAS

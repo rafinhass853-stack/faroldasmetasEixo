@@ -97,3 +97,6 @@
   .fleet-login-map-illustration { max-height: 158px; }
   .fleet-login-map-frame figcaption { font-size: 9px; }
 }
+
+/* Fotografia institucional do login */
+.fleet-login-map-illustration { width: 100%; height: auto; aspect-ratio: 920 / 602; object-fit: cover; border-radius: 8px; }
