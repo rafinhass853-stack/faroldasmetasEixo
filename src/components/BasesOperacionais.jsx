@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import L from "leaflet";
+import {googleHybrid} from "../services/googleHybrid";
 import "leaflet/dist/leaflet.css";
 import {collection,onSnapshot,doc,setDoc,deleteDoc} from "firebase/firestore";
 import {db} from "../services/firebase";
@@ -12,10 +13,7 @@ export default function BasesOperacionais({canEdit}){
  const [rows,setRows]=useState([]),[search,setSearch]=useState(""),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[drawing,setDrawing]=useState(false),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{if(!db||!canEdit)return;return onSnapshot(collection(db,"bases_operacionais"),s=>setRows(s.docs.map(d=>({...d.data(),id:d.id}))),e=>setMessage(e.message));},[canEdit]);
  useEffect(()=>{const m=L.map(host.current).setView([-22.1,-48.1],7);map.current=m;
- const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery © Esri and contributors"});
- const labels=L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Labels © Esri"});
- const places=L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Labels © Esri"});
- const hybrid=L.layerGroup([satellite,labels,places]);hybrid.addTo(m);
+ googleHybrid(L,m).catch(e=>setMessage(e.message));
  layer.current=L.layerGroup().addTo(m);draftLayer.current=L.layerGroup().addTo(m);
  const ro=new ResizeObserver(()=>m.invalidateSize());ro.observe(host.current);return()=>{ro.disconnect();m.remove();map.current=null;};},[]);
  function focus(b){const p=points(b);if(p.length)map.current?.fitBounds(L.latLngBounds(p),{padding:[35,35],maxZoom:18});}

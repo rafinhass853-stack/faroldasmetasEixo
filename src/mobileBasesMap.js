@@ -1,0 +1,5 @@
+import L from "leaflet";import "leaflet/dist/leaflet.css";import {googleHybrid} from "./services/googleHybrid";
+const map=L.map("map").setView([-22.1,-48.1],7);const group=L.layerGroup().addTo(map);
+googleHybrid(L,map).catch(e=>document.getElementById("error").textContent=e.message);
+function receive(e){try{const data=JSON.parse(e.data);if(data.type!=="bases")return;group.clearLayers();const all=[];let chosen;for(const b of data.rows){const p=b.vertices.filter(v=>Number.isFinite(v.lat)&&Number.isFinite(v.lng)).map(v=>[v.lat,v.lng]);if(p.length<3)continue;const poly=L.polygon(p,{color:b.id===data.selected?"#facc15":"#38bdf8",fillOpacity:.18}).addTo(group);const label=document.createElement("span");label.textContent=b.nome;poly.bindTooltip(label);all.push(...p);if(b.id===data.selected)chosen=poly.getBounds();}if(chosen||all.length)map.fitBounds(chosen||L.latLngBounds(all),{padding:[20,20],maxZoom:18});}catch{}}
+window.addEventListener("message",receive);document.addEventListener("message",receive);window.ReactNativeWebView?.postMessage("ready");
