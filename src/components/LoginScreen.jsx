@@ -1,3 +1,4 @@
+import "../styles/login-map.css";
 import { LogIn, ShieldCheck, Users } from "lucide-react";
 import { isFirebaseConfigured } from "../services/firebase";
 import Field from "./ui/Field.jsx";
@@ -23,28 +24,19 @@ export default function LoginScreen({ LOGO, email, setEmail, password, setPasswo
           </h1>
           <p>Mais controle, informação e eficiência para movimentar nossa operação.</p>
         </div>
-        <div className="fleet-login-art" aria-hidden="true">
-          <div className="fleet-login-orbit orbit-one" />
-          <div className="fleet-login-orbit orbit-two" />
-          <div className="fleet-login-road">
-            <span />
-            <span />
-            <span />
+        <figure className="fleet-login-map-frame">
+          <div className="fleet-login-map-caption">
+            <span className="fleet-login-map-led" aria-hidden="true" />
+            <span>MALHA RODOVIÁRIA EIXO SP</span>
+            <small>INTERIOR PAULISTA</small>
           </div>
-          <div className="fleet-login-vehicle">
-            <div className="vehicle-window" />
-            <div className="vehicle-wheel wheel-left" />
-            <div className="vehicle-wheel wheel-right" />
-          </div>
-          <div className="fleet-login-stat stat-one">
-            <b>+</b>
-            <span>CONTROLE</span>
-          </div>
-          <div className="fleet-login-stat stat-two">
-            <b>24/7</b>
-            <span>VISIBILIDADE</span>
-          </div>
-        </div>
+          <img
+            className="fleet-login-map-illustration"
+            src="/images/eixosp-malha-rodoviaria.svg"
+            alt="Mapa da malha rodoviária Eixo SP, com o traçado das rodovias no Estado de São Paulo"
+          />
+          <figcaption>Rodovias conectadas · Gestão inteligente da operação</figcaption>
+        </figure>
         <div className="fleet-login-footer">
           EIXO SP <span>•</span> GESTÃO INTEGRADA DE FROTAS
         </div>
