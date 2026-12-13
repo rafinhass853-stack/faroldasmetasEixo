@@ -1,3 +1,4 @@
+import BasesConsulta from "./BasesConsulta";
 import LoginScreen from "./LoginScreen";
 import React, { useState, useEffect } from "react";
 import { SafeAreaView, View, Image, Text, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
@@ -24,6 +25,7 @@ let db;
 const DRAFTS_KEY = "eixo-sp-drafts-v1";
 const TABS = [
   ["consulta", "Consulta"],
+  ["bases", "Bases operacionais"],
   ["manutencao", "Manutenção"],
   ["abastecimento", "Abastecimento"],
   ["pendencias", "Pendências"],
@@ -180,6 +182,7 @@ export default function App() {
               ))}
             </View>
 
+            {tab === "bases" && <BasesConsulta db={db}/>}
             {tab === "consulta" && (
               <View style={s.card}>
                 <Text style={s.cardTitle}>{fieldFlows.consulta.title}</Text>

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, BarChart3, CarFront, CheckCircle2, ClipboardCheck, FileSpreadsheet, FolderCheck, Gauge, LayoutDashboard, Search, ShieldAlert, Target, Users, Wrench } from "lucide-react";
+import { ArrowRight, BarChart3, CarFront, CheckCircle2, ClipboardCheck, FileSpreadsheet, FolderCheck, Gauge, LayoutDashboard, MapPin, Search, ShieldAlert, Target, Users, Wrench } from "lucide-react";
 
 const groups = [
-  { id: "gestao", label: "Gestão de Frotas", description: "Cadastros e gestão operacional.", icon: CarFront, tone: "blue", items: [["Objetivos","objetivo",Target,"Metas do ciclo"],["Equipe","equipe",Users,"Gestão da equipe"],["Veículos","checklist:veiculo",CarFront,"Cadastro e documentação CRLV"],["Multas","checklist:multas",ShieldAlert,"Infrações e prazos"],["Condutores","condutores",Users,"Cadastro e conformidade"]] },
+  { id: "gestao", label: "Gestão de Frotas", description: "Cadastros e gestão operacional.", icon: CarFront, tone: "blue", items: [["Objetivos","objetivo",Target,"Metas do ciclo"],["Equipe","equipe",Users,"Gestão da equipe"],["Veículos","checklist:veiculo",CarFront,"Cadastro e documentação CRLV"],["Multas","checklist:multas",ShieldAlert,"Infrações e prazos"],["Condutores","condutores",Users,"Cadastro e conformidade"],["Bases Operacionais EIXO","bases_operacionais",MapPin,"Mapa e cercas geográficas"]] },
   { id: "manutencao", label: "Gestão de Manutenção", description: "Preventiva (PPCM) e corretiva — OS, disponibilidade e histórico.", icon: Wrench, tone: "amber", items: [["Manutenção", "checklist:manutencao", Wrench, "Preventiva, corretiva e prazos"], ["Checklists", "checklist:checklist", ClipboardCheck, "Inspeções e não conformidades"], ["Pneus", "checklist:pneus", Target, "Controle e histórico operacional"]] },
   { id: "operacao", label: "Operação e abastecimento", description: "Abastecimento e execução diária da frota.", icon: Gauge, tone: "green", items: [["Abastecimento", "abastecimento:paineis:painel_abastecimento", Gauge, "Volume, valor e transações"]] }
 ];

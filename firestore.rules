@@ -72,6 +72,11 @@ service cloud.firestore {
    allow get: if request.auth != null && request.auth.uid == uid;
    allow list, create, update, delete: if false;
   }
+  match /bases_operacionais/{baseId} {
+   allow read: if isEditor() || (request.auth != null && request.auth.token.get('role','') == 'condutor' && request.auth.token.get('driverId','') != '');
+   allow create, update: if isEditor() && request.resource.data.keys().hasOnly(['nome','cidade','bairro','endereco','vertices','atualizadoEm']) && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 150 && request.resource.data.cidade is string && request.resource.data.cidade.size() > 0 && request.resource.data.vertices is list && request.resource.data.vertices.size() >= 3 && request.resource.data.vertices.size() <= 500;
+   allow delete: if isEditor();
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }
