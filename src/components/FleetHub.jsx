@@ -9,6 +9,7 @@ import FleetModuleWorkspace from "./FleetModuleWorkspace.jsx";
 import ReservasGestao from "./ReservasGestao.jsx";
 import SolicitacoesGestao from "./SolicitacoesGestao.jsx";
 import MultasGestao from "./MultasGestao.jsx";
+import { salvarArquivoOriginal } from "../utils/arquivoOriginal.js";
 import KpiCards from "./ui/KpiCards.jsx";
 import SlideOverDrawer from "./ui/SlideOverDrawer.jsx";
 import StatusBadge from "./ui/StatusBadge.jsx";
@@ -63,6 +64,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [workbook, setWorkbook] = useState(null);
+  const [importFile, setImportFile] = useState(null);
   const [sheetName, setSheetName] = useState("");
   const [importPreview, setImportPreview] = useState(null);
   const [importing, setImporting] = useState(false);
@@ -179,7 +181,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     if (!file) return;
     try {
       const book = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
-      setWorkbook(book); setSheetName(book.SheetNames[0] || ""); setImportPreview(null);
+      setWorkbook(book); setImportFile(file); setSheetName(book.SheetNames[0] || ""); setImportPreview(null);
       setMessage("Planilha carregada. Selecione a aba e gere a prévia antes de importar.");
     } catch (error) {
       console.error(error); setMessage("Não foi possível ler o arquivo. Utilize XLSX, XLS ou CSV.");
@@ -198,6 +200,14 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     if (!canEdit || !importPreview || !db) return;
     setImporting(true); setMessage("");
     try {
+      // Preserva a planilha original no Storage ANTES de gravar os dados:
+      // se o upload falhar, aborta sem importar nada.
+      const moduloImportacao = isAlerts ? "alertas_" + alertCategory : group + "_" + item;
+      const original = await salvarArquivoOriginal({
+        modulo: moduloImportacao, file: importFile, user,
+        linhas: importPreview.length, detalhe: "Aba: " + sheetName,
+      });
+      if (!original) throw new Error("Não foi possível preservar a planilha original no Storage. Importação abortada, nada foi gravado.");
       const batchId = crypto.randomUUID();
       const alertImport = isAlerts;
       const importCategory = alertImport ? "alert_" + alertCategory : item === "importar_bombas" ? "bombas_internas" : item === "importar_cartoes" ? "cartoes_combustivel" : "";
@@ -206,6 +216,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
           const batch = writeBatch(db);
           importPreview.slice(start, start + 350).forEach(({ raw, index }) => batch.set(doc(db, "fleet_operacoes", "ticket_" + hash(JSON.stringify(raw) + "|" + index)), {
             tipo: "transacao_cartao", dadosOriginais: raw, origem: "Ticket Log", loteImportacao: batchId,
+            importacaoArquivoPath: original.path, importacaoArquivoNome: original.nome,
             importadoEm: new Date().toISOString(), importadoPor: user?.email || ""
           }, { merge: true }));
           await batch.commit();
@@ -220,14 +231,15 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
             batch.set(doc(db, "fleet_cadastros", id), {
               categoria: importCategory, nome: name, codigo: code, dadosOriginais: raw,
               status: clean(raw.Status || raw.status || "Ativo"), origem: "Importação Excel",
-              loteImportacao: batchId, importadoEm: new Date().toISOString(), importadoPor: user?.email || ""
+              loteImportacao: batchId, importacaoArquivoPath: original.path, importacaoArquivoNome: original.nome,
+              importadoEm: new Date().toISOString(), importadoPor: user?.email || ""
             }, { merge: true });
           });
           await batch.commit();
         }
       }
-      await loadData(); setImportPreview(null); setWorkbook(null);
-      setMessage("Importação concluída: " + fmt(importPreview.length) + " linhas processadas. Os campos originais foram preservados.");
+      await loadData(); setImportPreview(null); setWorkbook(null); setImportFile(null);
+      setMessage("Importação concluída: " + fmt(importPreview.length) + " linhas processadas. Planilha original preservada no Storage (" + original.nome + ") e campos originais mantidos.");
     } catch (error) {
       console.error(error); setMessage("Falha na importação (" + (error.code || "erro") + "). Verifique o lote antes de repetir.");
     } finally { setImporting(false); }
@@ -252,7 +264,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     item === "abastecimentos" ? "Abastecimentos lançados" : item === "transacoes_bombas" ? "Transações de bombas internas" : "Emissão / frota";
   const isList = section === "listas";
 
-  if (isChecklist && section === "veiculo") return <VehicleImport canEdit={canEdit}/>;
+  if (isChecklist && section === "veiculo") return <VehicleImport canEdit={canEdit} user={user}/>;
   // Reservas do app do condutor: aprovação, abastecimentos, checklists e modelos de termos.
   if (isChecklist && section === "compartilhamento_veiculo_pool") return <><ReservasGestao canEdit={canEdit} user={user}/><SolicitacoesGestao canEdit={canEdit} user={user}/></>;
   // Multas: fluxo completo recebimento -> infrator -> assinaturas -> RH -> boleto -> desconto.

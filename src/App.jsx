@@ -1,4 +1,5 @@
 import { formatDateBR } from "./utils/formatDateBR.js";
+import { salvarArquivoOriginal } from "./utils/arquivoOriginal.js";
 import "./styles/tokens.css";
 import "./styles/design-system.css";
 import { fmt, initials, hash, normalize, parsePasted, rowKey } from "./utils/farolUtils.js";
@@ -250,6 +251,12 @@ export default function App() {
     setSavingImport(true); setImportMessage("");
     try {
       const batchId = crypto.randomUUID();
+      // Preserva o conteúdo colado como arquivo original no Storage.
+      await salvarArquivoOriginal({
+        modulo: "multas_importadas",
+        file: new File([paste], `multas-coladas-${batchId}.tsv`, { type: "text/tab-separated-values" }),
+        user, linhas: preview.rows.length, detalhe: "Importação por colagem (lote " + batchId + ")",
+      });
       for (let start = 0; start < preview.rows.length; start += 450) {
         const batch = writeBatch(db);
         preview.rows.slice(start, start + 450).forEach((row, offset) => {
@@ -351,6 +358,7 @@ export default function App() {
         });
       }
       if (!imported.length) throw new Error("Nenhuma placa válida foi encontrada.");
+      await salvarArquivoOriginal({ modulo: "base_veiculos", file, user, linhas: imported.length, detalhe: "Base de veículos/documentação" });
       for (let start = 0; start < imported.length; start += 400) {
         const batch = writeBatch(db);
         imported.slice(start, start + 400).forEach(item => {

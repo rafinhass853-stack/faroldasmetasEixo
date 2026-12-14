@@ -103,7 +103,14 @@ service firebase.storage {
    allow read: if isEditor();
    allow create, update: if isEditor()
     && request.resource.size < 15 * 1024 * 1024
-    && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+    && request.resource.contentType in ['application/pdf','image/jpeg','image/png','text/html'];
+   allow delete: if false;
+  }
+  // Arquivos originais de importação (planilhas) preservados e vinculados
+  // em importacoes_arquivos: somente editores.
+  match /importacoes/{modulo}/{fileName} {
+   allow read: if isEditor();
+   allow create, update: if isEditor() && request.resource.size < 50 * 1024 * 1024;
    allow delete: if false;
   }
   match /{allPaths=**} { allow read, write: if false; }

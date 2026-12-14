@@ -9,7 +9,7 @@ import {
   setDoc,
   where,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { getDownloadURL, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
 import {
   AlertTriangle,
   BellRing,
@@ -63,6 +63,8 @@ const DOCUMENTOS = [
   ["autorizacao_desconto", "Autorização de desconto em folha assinada (termo de desconto)", (d) => d.escolhaCondutor !== "recusa_nic"],
   ["termo_recusa_nic", "Termo de recusa de indicação (NIC) assinado — substitui a autorização de desconto separada", (d) => d.escolhaCondutor === "recusa_nic"],
   ["assinatura_multa", "Assinatura da multa (fora do portal)", (d) => d.canal !== "Portal"],
+  ["termo_gerado_desconto", "Termo de desconto gerado pelo sistema (cópia no Storage)", () => false],
+  ["termo_gerado_recusa", "Termo de recusa (NIC) gerado pelo sistema (cópia no Storage)", () => false],
   ["boleto", "Boleto da multa", () => true],
   ["comprovante_pagamento", "Comprovante de pagamento (financeiro)", () => true],
 ];
@@ -442,15 +444,34 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       const snap = await getDoc(doc(db, "condutores", dados.condutorId));
       const cadastro = snap.exists() ? snap.data() : null;
       const html = tipo === "recusa_nic" ? termoRecusaNicHtml(dados, cadastro) : termoDescontoHtml(dados, cadastro);
-      if (!abrirTermo(html)) {
-        setErro("O navegador bloqueou a janela do termo. Libere popups para este site e use o botão de gerar termo no detalhe da multa.");
-        return { ok: false, bloqueado: true };
-      }
+      // Cópia do termo gerado fica salva no Storage e vinculada à multa:
+      // nada se perde, mesmo se a janela de impressão for bloqueada.
+      const tipoDoc = tipo === "recusa_nic" ? "termo_gerado_recusa" : "termo_gerado_desconto";
+      const nomeArquivo = `termo-gerado-${tipo}-${Date.now()}.html`;
+      const path = `multas/${row?.id || "sem-id"}/${nomeArquivo}`;
+      await uploadBytes(ref(storage, path), new Blob([html], { type: "text/html" }), {
+        contentType: "text/html",
+      });
+      const anterior = dados.documentos?.[tipoDoc];
       const novos = {
         ...dados,
         termoGerado: { tipo, em: new Date().toISOString(), por: user?.email || "" },
+        documentos: {
+          ...(dados.documentos || {}),
+          [tipoDoc]: { nome: nomeArquivo, path, enviadoEm: new Date().toISOString(), enviadoPor: user?.email || "" },
+        },
+        documentosHistorico: [
+          ...(dados.documentosHistorico || []),
+          ...(anterior?.path
+            ? [{ tipo: tipoDoc, ...anterior, substituidoEm: new Date().toISOString(), substituidoPor: user?.email || "" }]
+            : []),
+        ],
       };
       if (row) await salvarMulta(row, novos, etapaDe(row));
+      if (!abrirTermo(html)) {
+        setErro("Termo gerado e salvo no Storage (documentos da multa), mas o navegador bloqueou a janela de impressão. Libere popups ou baixe a cópia nos documentos.");
+        return { ok: false, bloqueado: true, dados: novos, semCadastro: !cadastro };
+      }
       return { ok: true, dados: novos, semCadastro: !cadastro };
     } catch (e) {
       setErro("Não foi possível gerar o termo: " + (e.code || e.message || "erro"));
@@ -470,8 +491,8 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       setDetalhe(resultado.dados);
       setMensagem(
         (tipo === "recusa_nic"
-          ? "Termo de recusa de indicação (NIC) gerado com os dados do infrator. Imprima/salve em PDF, colha a assinatura e anexe a via assinada nos documentos."
-          : "Termo de desconto gerado com os dados do infrator. Imprima/salve em PDF, colha a assinatura e anexe a via assinada nos documentos.") +
+          ? "Termo de recusa de indicação (NIC) gerado com os dados do infrator e cópia salva no Storage. Imprima/salve em PDF, colha a assinatura e anexe a via assinada nos documentos."
+          : "Termo de desconto gerado com os dados do infrator e cópia salva no Storage. Imprima/salve em PDF, colha a assinatura e anexe a via assinada nos documentos.") +
           (resultado.semCadastro ? " Atenção: cadastro do condutor não localizado — confira os dados do termo." : "")
       );
     }
@@ -520,7 +541,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                   : "Termo de desconto gerado automaticamente com os dados do infrator — imprima, colha a assinatura e anexe a via assinada.")
             );
           } else if (resultado.bloqueado) {
-            setMensagem("Multa recebida e registrada. O termo não abriu por bloqueio de popup — gere pelo botão no detalhe da multa.");
+            setMensagem("Multa recebida e registrada. O termo foi gerado e salvo no Storage (documentos da multa), mas a janela de impressão foi bloqueada — baixe a cópia no detalhe ou libere popups.");
           } else {
             setMensagem("Multa recebida e registrada. Gere o termo pelo botão no detalhe da multa.");
           }
@@ -557,17 +578,30 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       const path = `multas/${selecionada.id}/${tipo}-${Date.now()}-${file.name}`;
       const task = uploadBytesResumable(ref(storage, path), file, { contentType: file.type });
       await new Promise((resolve, reject) => task.on("state_changed", null, reject, resolve));
+      const documentosAtuais = {
+        ...(selecionada.dados?.documentos || {}),
+        ...(detalhe.documentos || {}),
+      };
+      const anterior = documentosAtuais[tipo];
       const dados = {
         ...(selecionada.dados || {}),
         ...detalhe,
         documentos: {
-          ...(selecionada.dados?.documentos || {}),
+          ...documentosAtuais,
           [tipo]: { nome: file.name, path, enviadoEm: new Date().toISOString(), enviadoPor: user?.email || "" },
         },
+        // Substituir não perde o anterior: vai para o histórico, com o
+        // arquivo preservado no Storage e download disponível.
+        documentosHistorico: [
+          ...(detalhe.documentosHistorico || selecionada.dados?.documentosHistorico || []),
+          ...(anterior?.path
+            ? [{ tipo, ...anterior, substituidoEm: new Date().toISOString(), substituidoPor: user?.email || "" }]
+            : []),
+        ],
       };
       await salvarMulta(selecionada, dados, etapaDe(selecionada));
       setDetalhe(dados);
-      setMensagem("Documento anexado: " + file.name);
+      setMensagem("Documento anexado: " + file.name + (anterior?.path ? " O arquivo anterior foi preservado no histórico de documentos." : ""));
     } catch (e) {
       setErro("Falha no envio do documento: " + (e.code || e.message || "erro"));
     } finally {
@@ -1042,20 +1076,40 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                     <div key={tipo} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", borderTop: "1px solid #eef2f7", paddingTop: 8 }}>
                       <span style={{ flex: "1 1 260px" }}>
                         {meta ? "✓ " : obrigatorio ? "⚠ " : "○ "}{rotulo}
-                        {obrigatorio ? " (obrigatório)" : " (não se aplica)"}
+                        {tipo.startsWith("termo_gerado") ? " (gerado pelo sistema)" : obrigatorio ? " (obrigatório)" : " (não se aplica)"}
                         {meta ? <><br /><small>{meta.nome} · {fmtDataHora(meta.enviadoEm)} · {meta.enviadoPor}</small></> : null}
                       </span>
                       {meta && (
                         <button type="button" className="outline-btn" onClick={() => baixarDocumento(meta)}>Baixar</button>
                       )}
-                      <label className="outline-btn" style={{ cursor: canEdit ? "pointer" : "default" }}>
-                        <FileUp size={13} /> {busy === "doc-" + tipo ? "Enviando…" : meta ? "Substituir" : "Anexar"}
-                        <input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden disabled={!canEdit || busy !== ""}
-                          onChange={(e) => { enviarDocumento(tipo, e.target.files?.[0]); e.target.value = ""; }} />
-                      </label>
+                      {!tipo.startsWith("termo_gerado") && (
+                        <label className="outline-btn" style={{ cursor: canEdit ? "pointer" : "default" }}>
+                          <FileUp size={13} /> {busy === "doc-" + tipo ? "Enviando…" : meta ? "Substituir" : "Anexar"}
+                          <input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden disabled={!canEdit || busy !== ""}
+                            onChange={(e) => { enviarDocumento(tipo, e.target.files?.[0]); e.target.value = ""; }} />
+                        </label>
+                      )}
                     </div>
                   );
                 })}
+                {(detalhe.documentosHistorico || selecionada.dados?.documentosHistorico || []).length > 0 && (
+                  <details style={{ borderTop: "1px solid #eef2f7", paddingTop: 8 }}>
+                    <summary style={{ cursor: "pointer" }}>
+                      Histórico de documentos substituídos ({(detalhe.documentosHistorico || selecionada.dados?.documentosHistorico || []).length}) — arquivos preservados no Storage
+                    </summary>
+                    {(detalhe.documentosHistorico || selecionada.dados?.documentosHistorico || []).map((item, i) => (
+                      <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", paddingTop: 8 }}>
+                        <span style={{ flex: "1 1 260px" }}>
+                          {DOCUMENTOS.find(([t]) => t === item.tipo)?.[1] || item.tipo}
+                          <br /><small>{item.nome} · enviado {fmtDataHora(item.enviadoEm)} por {item.enviadoPor || "—"} · substituído {fmtDataHora(item.substituidoEm)} por {item.substituidoPor || "—"}</small>
+                        </span>
+                        {item.path && (
+                          <button type="button" className="outline-btn" onClick={() => baixarDocumento(item)}>Baixar</button>
+                        )}
+                      </div>
+                    ))}
+                  </details>
+                )}
               </div>
 
               <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>

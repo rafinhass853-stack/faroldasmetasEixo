@@ -494,11 +494,29 @@ export default function ReservasGestao({ canEdit, user }) {
           resolve,
         ),
       );
+      // Substituir modelo não perde o anterior: a versão antiga fica no
+      // histórico do documento, com o arquivo preservado no Storage.
+      const atualSnap = await getDoc(doc(db, "modelos_documentos", tipo));
+      const atual = atualSnap.exists() ? atualSnap.data() : null;
+      const historico = [
+        ...(Array.isArray(atual?.historico) ? atual.historico : []),
+        ...(atual?.path
+          ? [{
+              nome: atual.nome || "",
+              path: atual.path,
+              atualizadoEm: atual.atualizadoEm?.toDate
+                ? atual.atualizadoEm.toDate().toISOString()
+                : atual.atualizadoEm || null,
+              atualizadoPor: atual.atualizadoPor || "",
+            }]
+          : []),
+      ];
       await setDoc(doc(db, "modelos_documentos", tipo), {
         tipo,
         titulo,
         nome: file.name,
         path,
+        historico,
         atualizadoEm: serverTimestamp(),
         atualizadoPor: user?.email || "",
       });
@@ -887,6 +905,26 @@ export default function ReservasGestao({ canEdit, user }) {
                       : "Nenhum modelo publicado ainda — o condutor não consegue baixar este termo."}
                   </p>
                   {progress !== undefined && <progress max="100" value={progress} />}
+                  {Array.isArray(modelo?.historico) && modelo.historico.length > 0 && (
+                    <details>
+                      <summary style={{ cursor: "pointer" }}>
+                        {modelo.historico.length} versão(ões) anterior(es) preservada(s) no Storage
+                      </summary>
+                      {modelo.historico.map((versao, i) => (
+                        <p key={i} style={{ margin: "6px 0", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                          <span>
+                            {versao.nome || "Arquivo anterior"} · atualizado em {fmtDateTime(versao.atualizadoEm)}
+                            {versao.atualizadoPor ? ` por ${versao.atualizadoPor}` : ""}
+                          </span>
+                          {versao.path && (
+                            <button type="button" className="outline-btn" onClick={() => openStorageFile(versao.path, versao.nome)}>
+                              Baixar versão anterior
+                            </button>
+                          )}
+                        </p>
+                      ))}
+                    </details>
+                  )}
                 </div>
                 <div style={actionsStyle}>
                   {modelo?.path && (

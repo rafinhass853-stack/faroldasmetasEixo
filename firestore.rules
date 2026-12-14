@@ -80,6 +80,11 @@ service cloud.firestore {
    allow read, create, update: if isEditor();
    allow delete: if false;
   }
+  // Vínculo dos arquivos originais de importação guardados no Storage.
+  match /importacoes_arquivos/{recordId} {
+   allow read, create, update: if isEditor();
+   allow delete: if false;
+  }
   match /fleet_operacoes/{recordId} {
    // Editor gere tudo; condutor lê somente as próprias multas (infrator
    // identificado pela matrícula/driverId) para acompanhar no app.
