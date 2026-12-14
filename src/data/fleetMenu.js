@@ -9,7 +9,7 @@ export const FLEET_MENU = [
       { id: "paineis", label: "Painéis", items: [["painel_abastecimento","Painel abastecimento"]] },
       { id: "operacoes", label: "Operações", items: [
         ["nova_bomba","Cadastrar nova bomba interna"],["novo_abastecimento","Cadastrar novo abastecimento"],
-        ["novo_cartao","Cadastrar novo cartão combustível"],["segunda_via","Solicitar 2ª via cartão"]
+        ["novo_cartao","Cadastrar novo cartão combustível"]
       ]},
       { id: "importadores", label: "Importadores", items: [
         ["importar_bombas","Cadastrar bomba interna em lote"],["importar_cartoes","Importar cartão combustível"],

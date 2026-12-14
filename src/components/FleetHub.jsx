@@ -106,7 +106,6 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
   const abastecimentos = operacoes.filter(row => row.tipo === "abastecimento");
   const transacoesCartao = operacoes.filter(row => row.tipo === "transacao_cartao");
   const transacoesBomba = operacoes.filter(row => row.tipo === "transacao_bomba");
-  const pedidosSegundaVia = operacoes.filter(row => row.tipo === "segunda_via_cartao");
   const litros = abastecimentos.reduce((sum, row) => sum + Number(row.litros || row.dadosOriginais?.Litros || 0), 0);
   const totalAbastecido = abastecimentos.reduce((sum, row) => sum + Number(row.valorTotal || row.dadosOriginais?.["Valor Total"] || 0), 0);
 
@@ -148,7 +147,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     if (!canEdit || !db) return;
     setSaving(true); setMessage("");
     try {
-      const type = item === "nova_bomba" ? "bomba_interna" : item === "novo_cartao" ? "cartao_combustivel" : item === "segunda_via" ? "segunda_via_cartao" : "abastecimento";
+      const type = item === "nova_bomba" ? "bomba_interna" : item === "novo_cartao" ? "cartao_combustivel" : "abastecimento";
       const payload = {
         tipo: type,
         data: clean(form.data || new Date().toISOString().slice(0, 10)),
@@ -162,14 +161,14 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
         valorTotal: Number(String(form.valorTotal || "").replace(",", ".")) || 0,
         fornecedor: clean(form.fornecedor),
         observacao: clean(form.observacao),
-        status: type === "segunda_via_cartao" ? "Solicitada" : clean(form.status || "Ativo"),
+        status: clean(form.status || "Ativo"),
         origem: type === "abastecimento" ? "Lançamento manual" : "Operação manual",
         criadoEm: new Date().toISOString(),
         criadoPor: user?.email || ""
       };
       await addDoc(collection(db, "fleet_operacoes"), payload);
       await loadData(); resetForm();
-      setMessage(type === "segunda_via_cartao" ? "Solicitação de 2ª via registrada." : "Operação registrada com sucesso.");
+      setMessage("Operação registrada com sucesso.");
     } catch (error) {
       console.error(error); setMessage("Falha ao registrar operação (" + (error.code || "erro") + ").");
     } finally { setSaving(false); }
@@ -240,7 +239,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
   }
 
-  const isOperationForm = section === "operacoes" && ["nova_bomba","novo_abastecimento","novo_cartao","segunda_via"].includes(item);
+  const isOperationForm = section === "operacoes" && ["nova_bomba","novo_abastecimento","novo_cartao"].includes(item);
   const isImporter = section === "importadores";
   const isAlertRegistry = isAlerts && (section === "listas" || section === "operacoes");
   const isFuelRegistry = group === "abastecimento" && section === "listas" && ["cartoes","bombas"].includes(item);
@@ -260,8 +259,8 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
   if (group === "abastecimento" && section === "paineis") {
     return <section className="fleet-page">
       <div className="fleet-toolbar"><div><span className="fleet-kicker"><Gauge size={15}/> ABASTECIMENTO · PAINEL</span><h2>Painel abastecimento</h2><p>Visão consolidada de lançamentos manuais e transações importadas do Ticket Log.</p></div><button className="fleet-refresh" onClick={loadData}><RefreshCw size={14}/> Atualizar</button></div>
-      <KpiCards items={[{label:"Abastecimentos lançados",value:abastecimentos.length,hint:"Registros manuais no sistema",tone:"regular"},{label:"Transações Ticket Log",value:transacoesCartao.length,hint:"Linhas importadas, ainda sem conciliação",tone:"attention"},{label:"Solicitações de 2ª via",value:pedidosSegundaVia.length,hint:"Cartões aguardando",tone:"neutral"}]} />      <div className="fleet-metrics"><article><span>Abastecimentos lançados</span><b>{fmt(abastecimentos.length)}</b><small>Registros manuais no sistema</small></article><article><span>Volume registrado</span><b>{fmt(litros)} L</b><small>Somatório dos lançamentos com litros preenchidos</small></article><article><span>Valor registrado</span><b>{money(totalAbastecido)}</b><small>Somatório dos valores lançados</small></article><article><span>Transações Ticket Log</span><b>{fmt(transacoesCartao.length)}</b><small>Linhas importadas, ainda sem conciliação</small></article></div>
-      <div className="fleet-two-columns"><div className="panel"><h3>Cadastros de apoio</h3><div className="fleet-mini-stats"><span>Cartões ativos <b>{cadastros.filter(x => x.categoria === "cartoes_combustivel" && x.status !== "Inativo").length}</b></span><span>Bombas internas <b>{cadastros.filter(x => x.categoria === "bombas_internas").length}</b></span><span>Solicitações de 2ª via <b>{pedidosSegundaVia.length}</b></span></div></div><div className="panel"><h3>Fontes de informação</h3><div className="fleet-source-list"><span><i className="source-dot nextfleet"/> NextFleet · cadastro de frota</span><span><i className="source-dot ticket"/> Ticket Log · cartões e transações</span><span><i className="source-dot cobli"/> Cobli · hodômetro/telemetria, sujeito à integração</span></div></div></div>
+      <KpiCards items={[{label:"Abastecimentos lançados",value:abastecimentos.length,hint:"Registros manuais no sistema",tone:"regular"},{label:"Transações Ticket Log",value:transacoesCartao.length,hint:"Linhas importadas, ainda sem conciliação",tone:"attention"}]} />      <div className="fleet-metrics"><article><span>Abastecimentos lançados</span><b>{fmt(abastecimentos.length)}</b><small>Registros manuais no sistema</small></article><article><span>Volume registrado</span><b>{fmt(litros)} L</b><small>Somatório dos lançamentos com litros preenchidos</small></article><article><span>Valor registrado</span><b>{money(totalAbastecido)}</b><small>Somatório dos valores lançados</small></article><article><span>Transações Ticket Log</span><b>{fmt(transacoesCartao.length)}</b><small>Linhas importadas, ainda sem conciliação</small></article></div>
+      <div className="fleet-two-columns"><div className="panel"><h3>Cadastros de apoio</h3><div className="fleet-mini-stats"><span>Cartões ativos <b>{cadastros.filter(x => x.categoria === "cartoes_combustivel" && x.status !== "Inativo").length}</b></span><span>Bombas internas <b>{cadastros.filter(x => x.categoria === "bombas_internas").length}</b></span></div></div><div className="panel"><h3>Fontes de informação</h3><div className="fleet-source-list"><span><i className="source-dot nextfleet"/> NextFleet · cadastro de frota</span><span><i className="source-dot ticket"/> Ticket Log · cartões e transações</span><span><i className="source-dot cobli"/> Cobli · hodômetro/telemetria, sujeito à integração</span></div></div></div>
     </section>;
   }
 
@@ -271,13 +270,12 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
   }
 
   if (group === "abastecimento" && section === "operacoes" && isOperationForm) {
-    const isSecond = item === "segunda_via";
     const isPump = item === "nova_bomba";
     const isCard = item === "novo_cartao";
-    const title = isSecond ? "Solicitar 2ª via de cartão" : isPump ? "Cadastrar nova bomba interna" : isCard ? "Cadastrar novo cartão combustível" : "Cadastrar novo abastecimento";
+    const title = isPump ? "Cadastrar nova bomba interna" : isCard ? "Cadastrar novo cartão combustível" : "Cadastrar novo abastecimento";
     return <section className="fleet-page"><div className="fleet-toolbar"><div><span className="fleet-kicker"><Fuel size={15}/> ABASTECIMENTO · OPERAÇÃO</span><h2>{title}</h2><p>Registro centralizado com identificação da origem e histórico de criação.</p></div></div><form className="panel fleet-form" onSubmit={isPump || isCard ? saveCadastro : saveOperation}>
       {isPump ? <><Field label="Identificação da bomba" value={form.identificacao || ""} onChange={v => setValue("identificacao",v)} placeholder="Ex.: Bomba unidade X"/><Field label="Unidade" value={form.unidade || ""} onChange={v => setValue("unidade",v)}/><Field label="Local / endereço" value={form.local || ""} onChange={v => setValue("local",v)}/><Field label="Status" value={form.status || "Ativo"} onChange={v => setValue("status",v)}/></> :
-      isCard || isSecond ? <><Field label="Número / identificação do cartão" value={form.numeroCartao || ""} onChange={v => setValue("numeroCartao",v)}/><Field label="Placa vinculada" value={form.placa || ""} onChange={v => setValue("placa",v)}/><Field label="Condutor" value={form.condutor || ""} onChange={v => setValue("condutor",v)}/><Field label="Centro de custo" value={form.centroCusto || ""} onChange={v => setValue("centroCusto",v)}/>{isCard && <Field label="Status" value={form.status || "Ativo"} onChange={v => setValue("status",v)}/>}</> :
+      isCard ? <><Field label="Número / identificação do cartão" value={form.numeroCartao || ""} onChange={v => setValue("numeroCartao",v)}/><Field label="Placa vinculada" value={form.placa || ""} onChange={v => setValue("placa",v)}/><Field label="Condutor" value={form.condutor || ""} onChange={v => setValue("condutor",v)}/><Field label="Centro de custo" value={form.centroCusto || ""} onChange={v => setValue("centroCusto",v)}/>{isCard && <Field label="Status" value={form.status || "Ativo"} onChange={v => setValue("status",v)}/>}</> :
       <><Field label="Data do abastecimento" type="date" value={form.data || ""} onChange={v => setValue("data",v)}/><Field label="Placa" value={form.placa || ""} onChange={v => setValue("placa",v)}/><Field label="Condutor" value={form.condutor || ""} onChange={v => setValue("condutor",v)}/><Field label="Hodômetro" type="number" value={form.hodometro || ""} onChange={v => setValue("hodometro",v)}/><Field label="Litros" type="number" value={form.litros || ""} onChange={v => setValue("litros",v)}/><Field label="Valor total (R$)" type="number" value={form.valorTotal || ""} onChange={v => setValue("valorTotal",v)}/><Field label="Fornecedor / posto" value={form.fornecedor || ""} onChange={v => setValue("fornecedor",v)}/><Field label="Centro de custo" value={form.centroCusto || ""} onChange={v => setValue("centroCusto",v)}/></>}
       <label className="field fleet-wide"><span>Observação</span><textarea value={form.observacao || ""} onChange={e => setValue("observacao",e.target.value)} placeholder="Informações complementares"/></label>
       <div className="fleet-form-footer"><span>Origem registrada: {isCard || isPump ? "Cadastro manual" : "Operação manual"}</span><button className="solid-btn" type="submit" disabled={!canEdit || saving}><Save size={15}/>{saving ? "Salvando…" : "Salvar registro"}</button></div>
