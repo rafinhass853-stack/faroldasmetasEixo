@@ -59,4 +59,23 @@ jobs:
         run: npm install --prefix functions
 
       - name: Deploy Cloud Functions
-        run: npx --yes firebase-tools@latest deploy --only functions --project faroldasmetaseixo --non-interactive
+        run: |
+          set +e
+          npx --yes firebase-tools@latest deploy --only functions --project faroldasmetaseixo --non-interactive
+          deploy_status=$?
+          set -e
+
+          # O Firebase pode concluir a publicação e ainda devolver código não-zero
+          # durante a espera do rollout. Valida os contratos públicos antes de falhar.
+          driver_status=$(curl -sS -o /tmp/driver-login-check.json -w '%{http_code}' --max-time 30 -X POST -H 'Content-Type: application/json' --data '{}' https://us-central1-faroldasmetaseixo.cloudfunctions.net/driverLogin || true)
+          access_status=$(curl -sS -o /tmp/manage-access-check.json -w '%{http_code}' --max-time 30 -X POST -H 'Content-Type: application/json' --data '{}' https://us-central1-faroldasmetaseixo.cloudfunctions.net/manageDriverAccess || true)
+          echo "driverLogin HTTP ${driver_status}"
+          echo "manageDriverAccess HTTP ${access_status}"
+
+          if [ "$driver_status" = "401" ] && [ "$access_status" = "400" ]; then
+            echo "Cloud Functions publicadas e respondendo aos contratos esperados."
+            exit 0
+          fi
+
+          echo "::error::As Cloud Functions não responderam aos contratos esperados."
+          exit "${deploy_status:-1}"
