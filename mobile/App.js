@@ -17,7 +17,7 @@ import { SafeAreaView, View, Image, Text, TextInput, Pressable, StyleSheet, Scro
 import { getFirestore, doc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { initializeApp } from "firebase/app";
-import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithCustomToken, signOut } from "firebase/auth";
+import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { mobileModules, fieldFlows, checklistPreventiva, maintenanceTypes, daysUntilMobile, plateId } from "./operationSchema";
 
@@ -38,7 +38,6 @@ let startupError;
 let db;
 let storage;
 const DRAFTS_KEY = "eixo-sp-drafts-v1";
-const DRIVER_LOGIN_URL = process.env.EXPO_PUBLIC_DRIVER_LOGIN_URL || "https://us-central1-faroldasmetaseixo.cloudfunctions.net/driverLogin";
 const TABS = [
   ["inicio", "Início"],
   ["consulta", "Veículo"],
@@ -133,42 +132,29 @@ export default function App() {
     if (!auth) { setError(startupError || "Firebase indisponível"); return; }
     setBusy(true); setError("");
     try {
-      if (!/^\d{1,20}$/.test(email.trim())) { setError("Informe a matrícula (somente números)."); return; }
-      let response;
-      let timeout;
-      try {
-        const controller = new AbortController();
-        timeout = setTimeout(() => controller.abort(), 15000);
-        response = await fetch(DRIVER_LOGIN_URL, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ matricula: email.trim().replace(/^0+(?=\d)/, ""), senha: /^\d+$/.test(password) ? password.replace(/^0+(?=\d)/, "") : password }),
-          signal: controller.signal,
-        });
-      } catch {
-        setError("Não foi possível acessar o serviço de login. Verifique a internet e tente novamente.");
-        return;
-      } finally {
-        if (timeout) clearTimeout(timeout);
-      }
-      const result = await response.json().catch(() => null);
-      if (!response.ok) {
-        // 404 = função driverLogin ainda não publicada no Firebase;
-        // 401 = matrícula/senha não conferem; 429 = muitas tentativas.
-        if (response.status === 404) setError("Serviço de login indisponível no momento. Avise a equipe de Frotas.");
-        else if (response.status === 429) setError("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
-        else if (response.status === 401) setError("Matrícula ou senha não conferem. Confira e tente novamente.");
-        else if (response.status >= 500) setError("O serviço de login está temporariamente indisponível. Tente novamente em instantes.");
-        else setError(result?.error || "Serviço de login indisponível no momento. Tente novamente.");
-        return;
-      }
-      if (!result?.token) { setError("Serviço de login indisponível no momento. Tente novamente."); return; }
-      await signInWithCustomToken(auth, result.token);
+      const matricula = email.trim().replace(/^0+(?=\d)/, "");
+      if (!/^\d{1,20}$/.test(email.trim()) || !matricula) { setError("Informe a matrícula (somente números)."); return; }
+      if (!/^\d{1,6}$/.test(password)) { setError("Informe a senha de 6 dígitos numéricos definida pela equipe de Frotas."); return; }
+      // Login simples (funcionários internos): conta Firebase Auth criada
+      // pela web ao salvar a senha. Zeros à esquerda ignorados dos dois
+      // lados: matrícula 007964 entra como 7964; senha 036912 pode ser
+      // digitada 36912 ou 036912.
+      const emailInterno = `matricula${matricula}@condutores.faroldasmetaseixo.app`;
+      const senha = password.replace(/^0+(?=\d)/, "").padStart(6, "0");
+      await signInWithEmailAndPassword(auth, emailInterno, senha);
       setPassword("");
     } catch (e) {
-      setError("Não foi possível entrar. Confira suas credenciais.");
+      const code = String(e?.code || "");
+      if (code.includes("invalid-credential") || code.includes("user-not-found") || code.includes("wrong-password") || code.includes("invalid-email"))
+        setError("Matrícula ou senha não conferem. Confira se a senha de 6 dígitos foi salva na web para esta matrícula.");
+      else if (code.includes("user-disabled"))
+        setError("Acesso desativado. Procure a equipe de Frotas.");
+      else if (code.includes("network"))
+        setError("Sem conexão. Verifique a internet e tente novamente.");
+      else
+        setError("Não foi possível entrar agora. Tente novamente em instantes.");
     } finally { setBusy(false); }
   }
-
   async function lookupPlate() {
     const id = plateId(plate);
     if (!id) { setPlateError("Informe a placa do veículo."); return; }

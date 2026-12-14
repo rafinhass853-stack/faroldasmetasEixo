@@ -26,4 +26,16 @@ function normalizeSenha(value) {
   return /^\d+$/.test(senha) ? senha.replace(/^0+(?=\d)/, "") : senha;
 }
 
-module.exports = { normalizeMatricula, matriculaVariants, normalizeSenha };
+// Login simples do condutor: conta Firebase Auth (e-mail/senha) criada
+// pela web ao salvar a senha. E-mail interno derivado da matrícula.
+function driverEmail(matricula) {
+  return `matricula${normalizeMatricula(matricula)}@condutores.faroldasmetaseixo.app`;
+}
+
+// Senha padrão de 6 dígitos: zeros à esquerda ignorados dos dois lados
+// (cadastrada 036912, digitada 36912 ou 036912 — tudo vira 036912).
+function canonicalSenha6(value) {
+  return normalizeSenha(value).padStart(6, "0");
+}
+
+module.exports = { normalizeMatricula, matriculaVariants, normalizeSenha, driverEmail, canonicalSenha6 };
