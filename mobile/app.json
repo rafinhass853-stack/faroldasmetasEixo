@@ -1,1 +1,57 @@
-{"expo":{"android":{"package":"br.com.eixosp.frotas","permissions":["ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION","CAMERA"]},"extra":{"eas":{"projectId":"05d4ae2d-bb9d-4807-ada0-609abe465af2"}},"ios":{"bundleIdentifier":"br.com.eixosp.frotas","infoPlist":{"NSCameraUsageDescription":"A EIXO SP usa a câmera para fotografar o hodômetro no abastecimento, o veículo no checklist e os seus documentos (CNH e termos).","NSLocationWhenInUseUsageDescription":"A EIXO SP usa sua localização, vinculada à sua matrícula, para o monitoramento operacional da frota e para registrar o local do abastecimento e do checklist, somente com o aplicativo aberto.","NSPhotoLibraryUsageDescription":"A EIXO SP acessa suas fotos para você anexar documentos e fotos do veículo e do hodômetro aos registros da frota."}},"name":"EIXO SP Gestão de Frotas","orientation":"portrait","owner":"eixosp","plugins":[["expo-location",{"locationAlwaysAndWhenInUsePermission":"A EIXO SP usa sua localização, vinculada à sua matrícula, para o monitoramento operacional da frota e para registrar o local do abastecimento e do checklist. O envio ocorre com o aplicativo aberto, no máximo a cada 15 minutos e somente se você se deslocar.","locationWhenInUsePermission":"A EIXO SP usa sua localização, vinculada à sua matrícula, para o monitoramento operacional da frota e para registrar o local do abastecimento e do checklist. O envio ocorre com o aplicativo aberto, no máximo a cada 15 minutos e somente se você se deslocar."}],["expo-image-picker",{"cameraPermission":"A EIXO SP usa a câmera para fotografar o hodômetro no abastecimento, o veículo no checklist e os seus documentos (CNH e termos).","photosPermission":"A EIXO SP acessa suas fotos para você anexar documentos e fotos do veículo e do hodômetro aos registros da frota."}]],"slug":"appeixosp","version":"0.1.0"}}
+{
+  "expo": {
+    "android": {
+      "package": "br.com.eixosp.frotas",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#07204a"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "05d4ae2d-bb9d-4807-ada0-609abe465af2"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "br.com.eixosp.frotas",
+      "infoPlist": {
+        "NSCameraUsageDescription": "A EIXO SP usa a câmera para fotografar o hodômetro no abastecimento, o veículo no checklist e os seus documentos (CNH e termos).",
+        "NSLocationWhenInUseUsageDescription": "A EIXO SP usa sua localização, vinculada à sua matrícula, para o monitoramento operacional da frota e para registrar o local do abastecimento e do checklist, somente com o aplicativo aberto.",
+        "NSPhotoLibraryUsageDescription": "A EIXO SP acessa suas fotos para você anexar documentos e fotos do veículo e do hodômetro aos registros da frota."
+      },
+      "icon": "./assets/icon.png"
+    },
+    "name": "EIXO Gestão de Frotas",
+    "orientation": "portrait",
+    "owner": "eixosp",
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "A EIXO SP usa sua localização, vinculada à sua matrícula, para o monitoramento operacional da frota e para registrar o local do abastecimento e do checklist. O envio ocorre com o aplicativo aberto, no máximo a cada 15 minutos e somente se você se deslocar.",
+          "locationWhenInUsePermission": "A EIXO SP usa sua localização, vinculada à sua matrícula, para o monitoramento operacional da frota e para registrar o local do abastecimento e do checklist. O envio ocorre com o aplicativo aberto, no máximo a cada 15 minutos e somente se você se deslocar."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "A EIXO SP usa a câmera para fotografar o hodômetro no abastecimento, o veículo no checklist e os seus documentos (CNH e termos).",
+          "photosPermission": "A EIXO SP acessa suas fotos para você anexar documentos e fotos do veículo e do hodômetro aos registros da frota."
+        }
+      ]
+    ],
+    "slug": "appeixosp",
+    "version": "0.1.0",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#07204a"
+    }
+  }
+}
