@@ -97,6 +97,15 @@ service firebase.storage {
     && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
    allow update, delete: if false;
   }
+  // Documentos do processo de multa (notificação, assinaturas, boleto,
+  // comprovantes): somente editores da web.
+  match /multas/{multaId}/{fileName} {
+   allow read: if isEditor();
+   allow create, update: if isEditor()
+    && request.resource.size < 15 * 1024 * 1024
+    && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+   allow delete: if false;
+  }
   match /{allPaths=**} { allow read, write: if false; }
  }
 }

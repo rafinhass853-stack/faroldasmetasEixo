@@ -11,8 +11,9 @@ function valor(item, chaves) {
   return "";
 }
 
-export default function InfracoesScreen({ db, profile }) {
+export default function InfracoesScreen({ db, driverId, profile }) {
   const [infracoes, setInfracoes] = useState([]);
+  const [multas, setMultas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
 
@@ -22,6 +23,21 @@ export default function InfracoesScreen({ db, profile }) {
     if (!nome) {
       setCarregando(false);
       return undefined;
+    }
+    // Multas do processo de gestão vinculadas à matrícula (driverId):
+    // o infrator acompanha etapa, prazo e desconto no app.
+    if (driverId) {
+      getDocs(query(collection(db, "fleet_operacoes"), where("dados.condutorId", "==", driverId)))
+        .then((snap) => {
+          if (ativo) {
+            const lista = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .filter((m) => m.tipo === "modulo_multas");
+            lista.sort((a, b) => String(b.dados?.dataInfracao || "").localeCompare(String(a.dados?.dataInfracao || "")));
+            setMultas(lista);
+          }
+        })
+        .catch(() => {});
     }
     getDocs(query(collection(db, "multas_importadas"), where("condutor", "==", nome)))
       .then((snap) => {
@@ -36,7 +52,7 @@ export default function InfracoesScreen({ db, profile }) {
     return () => {
       ativo = false;
     };
-  }, [db, profile]);
+  }, [db, driverId, profile]);
 
   const cnh = [
     ["Categoria CNH", profile?.categoriaCnh],
@@ -62,6 +78,40 @@ export default function InfracoesScreen({ db, profile }) {
             Dados da CNH (categoria, vencimento e pontuação) ainda não sincronizados para o app.
             Para atualizar CNH ou extrato de pontuação, use a aba Meus documentos.
           </Texto>
+        )}
+      </Card>
+
+      <Card>
+        <Titulo>Minhas multas (processo)</Titulo>
+        <Texto>Multas vinculadas à sua matrícula {profile?.matricula || ""}, com a etapa atual do processo.</Texto>
+        {multas.length === 0 ? (
+          <Texto>Nenhuma multa em processo para a sua matrícula.</Texto>
+        ) : (
+          multas.map((multa) => {
+            const d = multa.dados || {};
+            return (
+              <View key={multa.id} style={{ gap: 4 }}>
+                <View style={s.separador} />
+                <Texto>
+                  {d.placa || "Placa não informada"}
+                  {d.ait ? " · AIT " + d.ait : ""}
+                  {d.dataInfracao ? " · " + d.dataInfracao.split("-").reverse().join("/") : ""}
+                  {d.horaInfracao ? " " + d.horaInfracao : ""}
+                </Texto>
+                {d.descricao || d.codigo ? <Texto>{[d.codigo, d.descricao].filter(Boolean).join(" — ")}</Texto> : null}
+                <Texto>
+                  {[
+                    d.gravidade && "Gravidade: " + d.gravidade,
+                    d.pontos !== undefined && d.pontos !== "" && "Pontos: " + d.pontos,
+                    d.valor !== undefined && d.valor !== "" && "Valor: R$ " + d.valor,
+                    d.prazo && "Prazo apresentação: " + String(d.prazo).split("-").reverse().join("/"),
+                  ].filter(Boolean).join(" · ")}
+                </Texto>
+                <Texto>Etapa: {multa.status || "Recebida"}</Texto>
+                {d.descontouRH ? <Texto>Desconto em folha: {d.descontouRH}{d.competenciaDesconto ? " · competência " + d.competenciaDesconto : ""}</Texto> : null}
+              </View>
+            );
+          })
         )}
       </Card>
 

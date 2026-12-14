@@ -81,7 +81,12 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /fleet_operacoes/{recordId} {
-   allow read, create, update: if isEditor();
+   // Editor gere tudo; condutor lê somente as próprias multas (infrator
+   // identificado pela matrícula/driverId) para acompanhar no app.
+   allow read: if isEditor() || (isCondutor()
+    && resource.data.tipo == 'modulo_multas'
+    && resource.data.dados.condutorId == driverId());
+   allow create, update: if isEditor();
    allow delete: if false;
   }
   match /documentacao_veiculos/{plateId} {
