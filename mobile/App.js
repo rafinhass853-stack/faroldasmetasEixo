@@ -141,7 +141,7 @@ export default function App() {
         timeout = setTimeout(() => controller.abort(), 15000);
         response = await fetch(DRIVER_LOGIN_URL, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ matricula: email.trim(), senha: password }),
+          body: JSON.stringify({ matricula: email.trim().replace(/^0+(?=\d)/, ""), senha: /^\d+$/.test(password) ? password.replace(/^0+(?=\d)/, "") : password }),
           signal: controller.signal,
         });
       } catch {
