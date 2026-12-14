@@ -8,6 +8,7 @@ import Field from "./components/ui/Field.jsx";
 import LoginScreen from "./components/LoginScreen.jsx";
 import "./farol2.css";
 import "./farol-refactor.css";
+import "./styles/totvs-theme.css";
 import AppShell from "./app/AppShell.jsx";
 import {useAppRoute} from "./app/AppRoutes.js";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";

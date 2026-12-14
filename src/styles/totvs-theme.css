@@ -1,0 +1,123 @@
+/* Camada visual Farol · linguagem inspirada em ERPs TOTVS
+   Mantém as classes funcionais existentes e concentra apenas decisões de apresentação. */
+:root {
+  --totvs-blue: #0066ff;
+  --totvs-blue-deep: #173b75;
+  --totvs-navy: #102a43;
+  --totvs-yellow: #ffd400;
+  --totvs-bg: #f4f7fb;
+  --totvs-border: #dbe4ef;
+  --totvs-muted: #62748a;
+  --totvs-shadow: 0 8px 24px rgba(16, 42, 67, .08);
+}
+
+body {
+  background: var(--totvs-bg);
+  color: var(--totvs-navy);
+}
+
+button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 3px solid rgba(0, 102, 255, .24);
+  outline-offset: 2px;
+}
+
+.erp-header {
+  gap: 14px;
+  padding: 10px clamp(14px, 2.6vw, 36px);
+  min-height: 72px;
+  background: rgba(255, 255, 255, .96);
+  border-bottom: 3px solid var(--totvs-yellow);
+  box-shadow: 0 2px 18px rgba(16, 42, 67, .08);
+}
+.erp-brand { gap: 10px; }
+.erp-brand img { width: 132px; height: 36px; }
+.erp-brand span { color: var(--totvs-navy); font-size: 9px; letter-spacing: .1em; }
+.erp-home {
+  color: var(--totvs-blue) !important;
+  background: #edf4ff !important;
+  border: 1px solid #d6e6ff !important;
+  font-size: 12px !important;
+}
+.erp-home:hover { background: #e1edff !important; }
+.erp-search {
+  order: 0;
+  height: 42px;
+  max-width: 430px;
+  padding: 0 11px;
+  border: 1px solid var(--totvs-border);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: var(--totvs-muted);
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.erp-search:focus-within { background: #fff; border-color: #8db8ff; box-shadow: 0 0 0 3px rgba(0, 102, 255, .10); }
+.erp-search input { color: var(--totvs-navy); font-size: 12px; }
+.erp-search input::placeholder { color: #8a9aae; }
+.erp-search kbd {
+  padding: 3px 6px;
+  border: 1px solid #d6e0eb;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fff;
+  color: #8392a5;
+  font: 700 9px/1 var(--ds-font);
+  white-space: nowrap;
+}
+.erp-actions button:hover, .erp-actions button:focus-visible { background: #edf4ff; color: var(--totvs-blue); }
+.erp-avatar { background: var(--totvs-blue); }
+.erp-popover { border-color: var(--totvs-border); box-shadow: var(--totvs-shadow); }
+
+.new-shell .content-area {
+  background: linear-gradient(180deg, #f8faff 0, var(--totvs-bg) 210px);
+  padding-top: clamp(22px, 3vw, 34px);
+}
+.page-heading h1, .home-welcome h1 { color: var(--totvs-navy); }
+.page-heading p, .home-welcome p { color: var(--totvs-muted); }
+.eyebrow, .home-kicker { color: var(--totvs-blue); }
+.eyebrow i { background: var(--totvs-blue); box-shadow: 0 0 0 4px rgba(0, 102, 255, .13); }
+.panel, .summary-card, .member-card, .objective-card, .module-tile, .recent-actions button, .home-welcome, .home-kpis>div {
+  border-color: var(--totvs-border);
+  box-shadow: 0 2px 8px rgba(16, 42, 67, .035);
+}
+.panel:hover, .module-tile:hover { border-color: #b8cff0; }
+.solid-btn { background: var(--totvs-blue); border-color: var(--totvs-blue); border-radius: 7px; }
+.solid-btn:hover { background: #0052cc; border-color: #0052cc; }
+.outline-btn, .card-actions button { color: var(--totvs-blue); border-color: #cbd9e8; }
+.outline-btn:hover, .card-actions button:hover { background: #edf4ff; border-color: #8db8ff; }
+.home-kpis b, .module-copy b, .section-title h2 { color: var(--totvs-navy); }
+.module-icon, .objective-number, .definition-tag, .cloud-mark { background: #edf4ff; color: var(--totvs-blue); }
+.module-open em { background: #e7f7ef; color: #15803d; }
+
+[data-farol-theme="dark"] .erp-header,
+[data-farol-theme="dark"] .erp-search,
+[data-farol-theme="dark"] .erp-popover,
+[data-farol-theme="dark"] .panel,
+[data-farol-theme="dark"] .summary-card,
+[data-farol-theme="dark"] .member-card,
+[data-farol-theme="dark"] .objective-card,
+[data-farol-theme="dark"] .module-tile,
+[data-farol-theme="dark"] .home-welcome,
+[data-farol-theme="dark"] .home-kpis>div,
+[data-farol-theme="dark"] .recent-actions button {
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  border-color: var(--ds-border);
+}
+[data-farol-theme="dark"] .new-shell .content-area { background: var(--ds-bg); }
+[data-farol-theme="dark"] .erp-search input, [data-farol-theme="dark"] .erp-popover p { color: var(--ds-text); }
+[data-farol-theme="dark"] .erp-search kbd { background: var(--ds-surface-muted); border-color: var(--ds-border); }
+[data-farol-theme="dark"] .page-heading h1, [data-farol-theme="dark"] .home-welcome h1,
+[data-farol-theme="dark"] .section-title h2, [data-farol-theme="dark"] .module-copy b { color: var(--ds-text); }
+
+@media (max-width: 900px) {
+  .erp-search { max-width: none; flex: 1; }
+  .erp-search kbd { display: none; }
+}
+@media (max-width: 700px) {
+  .erp-header { min-height: 64px; }
+  .erp-brand img { width: 112px; }
+  .erp-search { order: 4; flex-basis: 100%; height: 40px; }
+  .new-shell .content-area { padding-top: 18px; }
+  .panel { padding: 16px; }
+}
