@@ -206,6 +206,9 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
 
       await runTransaction(db, async (tx) => {
         const veiculoSnap = await tx.get(veiculoRef);
+        if (!veiculoSnap.exists()) {
+          throw new Error("Veículo não cadastrado. Procure a equipe de Frotas.");
+        }
         const kmRegistrado = veiculoSnap.exists() ? Number(veiculoSnap.data().kmAtual || 0) : 0;
         if (hodometroValor < kmRegistrado) {
           throw new Error(
@@ -283,7 +286,7 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
               ? "Buscando placa…"
               : filtrados.length
                 ? "Toque na placa para selecionar o veículo."
-                : "Nenhum veículo encontrado para essa placa."}
+                : "Veículo não cadastrado para essa placa. Procure a equipe de Frotas."}
         </Texto>
         <View style={s.chips}>
           {filtrados.map((veiculo) => (

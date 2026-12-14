@@ -9,6 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
+import { verificarVeiculoCadastrado } from "../services/veiculoCadastrado";
 
 const ACOES = [
   "Pneus em uso",
@@ -80,11 +81,13 @@ export default function PneusScreen({ db, driverId, profile }) {
     }
     setBusy(true);
     try {
+      const veiculo = await verificarVeiculoCadastrado(db, placa);
       await addDoc(collection(db, "pneus_registros"), {
         driverId,
         matricula: String(profile?.matricula || ""),
         nomeCondutor: String(profile?.nome || ""),
         placa: placa.trim().toUpperCase(),
+        placaId: veiculo.id,
         acao,
         posicao,
         sulcoMm: numero(sulcoMm),
@@ -99,7 +102,7 @@ export default function PneusScreen({ db, driverId, profile }) {
       setPressaoPsi("");
       setObservacoes("");
     } catch (e) {
-      setErro("Não foi possível registrar. Verifique a conexão e tente novamente.");
+      setErro(e?.message?.includes("não cadastrado") ? e.message : "Não foi possível registrar. Verifique a conexão e tente novamente.");
     } finally {
       setBusy(false);
     }

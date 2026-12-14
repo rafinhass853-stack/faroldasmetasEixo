@@ -313,6 +313,11 @@ export default function ReservasGestao({ canEdit, user }) {
         }
         const placa = plateId(reserva.placa);
         if (!placa) throw new Error("Reserva sem placa válida.");
+        // Só carros cadastrados: a placa precisa existir na base de veículos.
+        const docVeiculoSnap = await getDoc(doc(db, "documentacao_veiculos", reserva.placaId || placa));
+        if (!docVeiculoSnap.exists()) {
+          throw new Error(`Veículo ${reserva.placa} não cadastrado na base de veículos. Cadastre o veículo antes de aprovar a reserva.`);
+        }
         // Regra de veículo: diesel exige teste de fumaça preta anexado,
         // conferido (Regular) e dentro da validade para liberar o carro.
         const veiculoSnap = await getDoc(doc(db, "veiculos", placa));
@@ -403,7 +408,31 @@ export default function ReservasGestao({ canEdit, user }) {
     );
   }
 
+  // Foto de confirmação do check-in (retirada) / check-out (devolução),
+  // tirada na hora pelo condutor e ligada à reserva e ao checklist.
+  function fotoConfirmacao(reserva, tipo) {
+    const daReserva = tipo === "retirada" ? reserva.confirmacaoCheckin : reserva.confirmacaoCheckout;
+    if (daReserva?.fotoPath) return daReserva.fotoPath;
+    const doChecklist = checklists.find(
+      (item) => item.reservaId === reserva.id && item.tipo === tipo && item.fotoConfirmacaoPath,
+    );
+    return doChecklist?.fotoConfirmacaoPath || "";
+  }
+
+  // Checklist antigo (anterior à foto de confirmação) continua válido,
+  // com selo; checklist novo já nasce com a foto pelas regras do app.
+  function semFotoConfirmacaoAnterior(reserva, tipo) {
+    return checklistValido(reserva.id, tipo) && !fotoConfirmacao(reserva, tipo);
+  }
+
   function marcarEmUso(reserva) {
+    if (checklistValido(reserva.id, "retirada") && !fotoConfirmacao(reserva, "retirada")
+        && checklists.some((item) => item.reservaId === reserva.id && item.tipo === "retirada" && item.fotoConfirmacaoTipo)) {
+      setMessage(
+        `Falta a foto de confirmação do check-in do veículo ${reserva.placa}: o condutor precisa confirmar a retirada com foto no app antes de o carro entrar em uso.`,
+      );
+      return undefined;
+    }
     if (!checklistValido(reserva.id, "retirada")) {
       setMessage(
         `Falta o checklist de retirada do veículo ${reserva.placa}: o condutor precisa fazer o checklist no app (sem item crítico bloqueado) antes de pegar o carro.`,
@@ -425,6 +454,13 @@ export default function ReservasGestao({ canEdit, user }) {
   // Cancelar/devolver libera os slots para novas reservas do veículo.
   // Devolver exige checklist de devolução; cancelar continua livre.
   function releaseReserva(reserva, status) {
+    if (status === "Devolvida" && checklistValido(reserva.id, "devolucao") && !fotoConfirmacao(reserva, "devolucao")
+        && checklists.some((item) => item.reservaId === reserva.id && item.tipo === "devolucao" && item.fotoConfirmacaoTipo)) {
+      setMessage(
+        `Falta a foto de confirmação do check-out do veículo ${reserva.placa}: o condutor precisa confirmar a devolução com foto no app antes de encerrar a reserva.`,
+      );
+      return undefined;
+    }
     if (status === "Devolvida" && !checklistValido(reserva.id, "devolucao")) {
       setMessage(
         `Falta o checklist de devolução do veículo ${reserva.placa}: o condutor precisa fazer o checklist de devolução no app (sem item crítico bloqueado) antes de encerrar a reserva.`,
@@ -667,6 +703,30 @@ export default function ReservasGestao({ canEdit, user }) {
                     Checklist de retirada: {checklistValido(reserva.id, "retirada") ? "registrado" : "pendente"} ·
                     Checklist de devolução: {checklistValido(reserva.id, "devolucao") ? "registrado" : "pendente"}
                   </p>
+                )}
+                {!reserva.placaId && (
+                  <p style={{ margin: "6px 0", color: "#b54708", fontWeight: 700 }}>
+                    ⚠ Reserva anterior à trava de veículo cadastrado — confira se a placa existe na base de veículos antes de aprovar.
+                  </p>
+                )}
+                {(fotoConfirmacao(reserva, "retirada") || fotoConfirmacao(reserva, "devolucao")
+                  || semFotoConfirmacaoAnterior(reserva, "retirada") || semFotoConfirmacaoAnterior(reserva, "devolucao")) && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "6px 0" }}>
+                    {fotoConfirmacao(reserva, "retirada") ? (
+                      <button type="button" className="outline-btn" onClick={() => openStorageFile(fotoConfirmacao(reserva, "retirada"), `checkin-${reserva.placa}.jpg`)}>
+                        📷 Foto do check-in (retirada)
+                      </button>
+                    ) : semFotoConfirmacaoAnterior(reserva, "retirada") ? (
+                      <span style={{ color: "#b54708", fontWeight: 700 }}>Sem foto de confirmação do check-in (anterior)</span>
+                    ) : null}
+                    {fotoConfirmacao(reserva, "devolucao") ? (
+                      <button type="button" className="outline-btn" onClick={() => openStorageFile(fotoConfirmacao(reserva, "devolucao"), `checkout-${reserva.placa}.jpg`)}>
+                        📷 Foto do check-out (devolução)
+                      </button>
+                    ) : semFotoConfirmacaoAnterior(reserva, "devolucao") ? (
+                      <span style={{ color: "#b54708", fontWeight: 700 }}>Sem foto de confirmação do check-out (anterior)</span>
+                    ) : null}
+                  </div>
                 )}
               </div>
               <div style={actionsStyle}>

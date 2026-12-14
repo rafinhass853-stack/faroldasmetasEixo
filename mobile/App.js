@@ -11,11 +11,13 @@ import DocumentosVeiculoScreen from "./screens/DocumentosVeiculoScreen";
 import InfracoesScreen from "./screens/InfracoesScreen";
 import InicioScreen from "./screens/InicioScreen";
 import VeiculosOnlineScreen from "./screens/VeiculosOnlineScreen";
+import MeusDadosScreen from "./screens/MeusDadosScreen";
+import { verificarVeiculoCadastrado } from "./services/veiculoCadastrado";
 import { iniciarPresenca } from "./services/presenca";
 import React, { useState, useEffect } from "react";
-import { SafeAreaView, View, Image, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import { KeyboardAvoidingView, Platform, SafeAreaView, View, Image, Text, Pressable, StyleSheet, ScrollView, useWindowDimensions } from "react-native";
 import { getFirestore, doc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { getDownloadURL, getStorage, ref as storageRef } from "firebase/storage";
 import { initializeApp } from "firebase/app";
 import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -49,6 +51,7 @@ const TABS = [
   ["abastecimento", "Abastecimento", "combustivel", "Registrar com foto do hodômetro"],
   ["solicitacoes", "Solicitações", "solicitacao", "Sinistro, manutenção e atendimentos"],
   ["pneus", "Gestão de Pneus", "pneu", "Registrar troca e rodízio"],
+  ["meusDados", "Meus dados", "usuario", "Celular, e-mail, foto, gestor e centro de custo"],
   ["documentos", "Meus documentos", "documento", "CNH, extrato e termos"],
   ["docsVeiculo", "Docs do veículo", "escudo", "CRLV e documentos do carro"],
   ["infracoes", "Minhas infrações", "infracao", "Multas da minha matrícula"],
@@ -102,12 +105,47 @@ export default function App() {
     }
   }, []);
 
+  const [perfilVersao, setPerfilVersao] = useState(0);
   useEffect(() => {
     let active = true;
-    setProfile(null);
-    if (user && db) getDoc(doc(db, "mobile_profiles", user.uid)).then((d) => { if (active) setProfile(d.exists() ? d.data() : null); }).catch(() => { if (active) setError("Não foi possível consultar o cadastro."); });
+    if (!user || !db) { setProfile(null); return undefined; }
+    (async () => {
+      try {
+        const perfilSnap = await getDoc(doc(db, "mobile_profiles", user.uid));
+        const base = perfilSnap.exists() ? perfilSnap.data() : null;
+        let cadastro = null;
+        let fotoUrl = "";
+        if (driverId) {
+          const condutorSnap = await getDoc(doc(db, "condutores", driverId));
+          if (condutorSnap.exists()) {
+            cadastro = condutorSnap.data();
+            if (cadastro.fotoPerfil?.storagePath && storage) {
+              try { fotoUrl = await getDownloadURL(storageRef(storage, cadastro.fotoPerfil.storagePath)); } catch (e) { fotoUrl = ""; }
+            }
+          }
+        }
+        if (!active) return;
+        if (!base && !cadastro) { setProfile(null); return; }
+        // mobile_profiles traz o vínculo (nome/matrícula/CNH); os campos
+        // que o funcionário altera no app vêm de condutores, para a
+        // alteração aparecer na hora sem depender de republicar function.
+        setProfile({
+          ...(base || {}),
+          nome: base?.nome || cadastro?.Nome || "",
+          matricula: base?.matricula || cadastro?.["Matrícula"] || "",
+          centroCusto: cadastro?.["Centro Custo"] ?? base?.centroCusto ?? "",
+          telefone: cadastro?.Telefone || "",
+          email: cadastro?.Email || "",
+          gestorImediato: cadastro?.["Responsável Imediato"] || "",
+          fotoPerfilPath: cadastro?.fotoPerfil?.storagePath || "",
+          fotoUrl,
+        });
+      } catch (e) {
+        if (active) setError("Não foi possível consultar o cadastro.");
+      }
+    })();
     return () => { active = false; };
-  }, [user]);
+  }, [user, driverId, perfilVersao]);
 
   // Localização vinculada à matrícula: com o app aberto, envia no máximo
   // 1x a cada 15 min e somente se o condutor se deslocou >= 100 m.
@@ -175,12 +213,14 @@ export default function App() {
     if (!maintPlate.trim() || !maintDesc.trim()) { setDraftMsg("Informe a placa e a descrição da falha."); return; }
     if (!driverId) { setDraftMsg("Sessão sem vínculo de condutor. Saia e entre novamente pela matrícula."); return; }
     try {
+      const veiculo = await verificarVeiculoCadastrado(db, maintPlate);
       const itens = checklistPreventiva.filter((c) => checks[c]);
       await addDoc(collection(db, "solicitacoes_mobile"), {
         driverId,
         matricula: String(profile?.matricula || ""),
         nomeCondutor: String(profile?.nome || ""),
         placa: plateId(maintPlate),
+        placaId: veiculo.id,
         tipo: maintType === "Preventiva" ? "manutencao_preventiva" : "manutencao_corretiva",
         titulo: "Manutenção " + maintType,
         descricao: maintDesc.trim() + (maintKm ? " | Hodômetro: " + maintKm + " km" : "") + (itens.length ? " | Checklist preventiva: " + itens.join(", ") : ""),
@@ -191,7 +231,7 @@ export default function App() {
       setDraftMsg("Solicitação de manutenção enviada. A equipe de Frotas recebe na versão web e você acompanha na aba Solicitações.");
       setMaintDesc(""); setMaintKm(""); setChecks({});
     } catch (e) {
-      setDraftMsg("Não foi possível enviar. Verifique a conexão e tente novamente.");
+      setDraftMsg(e?.message?.includes("não cadastrado") ? e.message : "Não foi possível enviar. Verifique a conexão e tente novamente.");
     }
   }
 
@@ -200,6 +240,7 @@ export default function App() {
 
   if (ready && !user) return <LoginScreen matricula={email} setMatricula={setEmail} password={password} setPassword={setPassword} login={login} busy={busy} error={error} />;
 
+  const { width: larguraTela } = useWindowDimensions();
   const primeiroNome = String(profile?.nome || "").trim().split(" ")[0];
   const abaPrincipal = PRINCIPAIS.includes(tab) ? tab : "mais";
   const irPara = (id) => { setTab(id); setDraftMsg(""); };
@@ -209,7 +250,7 @@ export default function App() {
       <View style={s.header}>
         <View style={s.headerLinha}>
           <View style={s.logoPill}>
-            <Image source={require("./assets/logo-eixo.png")} style={s.logo} resizeMode="contain" accessibilityLabel="EIXO SP" />
+            <Image source={require("./assets/logo-eixo.png")} style={[s.logo, { width: Math.min(132, Math.max(88, larguraTela * 0.36)) }]} resizeMode="contain" accessibilityLabel="EIXO SP" />
           </View>
           {profile?.matricula ? <Selo tom="amarelo">Matrícula {profile.matricula}</Selo> : null}
         </View>
@@ -228,6 +269,7 @@ export default function App() {
         </View>
       </View>
 
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         {!ready ? <Texto>Carregando…</Texto> : user ? (
           <>
@@ -298,6 +340,7 @@ export default function App() {
             {tab === "reservas" && driverId && <ReservasScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
             {tab === "checklist" && driverId && <ChecklistScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
             {tab === "abastecimento" && driverId && <AbastecimentoScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "meusDados" && driverId && <MeusDadosScreen db={db} storage={storage} driverId={driverId} profile={profile} aoSalvar={() => setPerfilVersao((v) => v + 1)} />}
             {tab === "documentos" && driverId && <DocumentosScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
             {tab === "solicitacoes" && driverId && <SolicitacoesScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
             {tab === "viagem" && driverId && <ViagemScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
@@ -333,13 +376,18 @@ export default function App() {
                   {profile ? (
                     <>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                        <AvatarIniciais nome={profile.nome} tamanho={60} />
+                        <Pressable accessibilityRole="button" accessibilityLabel="Alterar foto de perfil em Meus dados" onPress={() => irPara("meusDados")} style={{ minWidth: 60, minHeight: 60, alignItems: "center", justifyContent: "center" }}>
+                          <AvatarIniciais nome={profile.nome} tamanho={60} fotoUrl={profile.fotoUrl} />
+                        </Pressable>
                         <View style={{ flex: 1, gap: 4 }}>
                           <Text style={s.perfilNome}>{profile.nome || "Condutor"}</Text>
                           <Selo tom="amarelo">Matrícula {profile.matricula || "—"}</Selo>
                         </View>
                       </View>
                       <GradeDados itens={[
+                        ["Celular", profile.telefone],
+                        ["E-mail", profile.email],
+                        ["Gestor imediato", profile.gestorImediato],
                         ["Cargo", profile.cargo],
                         ["Unidade", profile.unidade],
                         ["Centro de custo", profile.centroCusto],
@@ -377,6 +425,7 @@ export default function App() {
           </>
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {user ? (
         <View style={s.bottomBar}>
@@ -424,7 +473,7 @@ const s = StyleSheet.create({
   headerStatus: { flexDirection: "row", alignItems: "center", gap: 8 },
   statusDot: { width: 10, height: 10, borderRadius: 5 },
   headerStatusTexto: { flex: 1, color: "#c7d2e8", fontSize: 13, lineHeight: 18 },
-  content: { padding: 16, paddingBottom: 28, flexGrow: 1, gap: 14 },
+  content: { padding: 16, paddingBottom: 48, flexGrow: 1, gap: 14 },
   chips: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   placaBadge: {
     backgroundColor: tema.cores.navy,
@@ -473,12 +522,12 @@ const s = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderTopWidth: 1,
     borderTopColor: tema.cores.borda,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     paddingTop: 8,
-    paddingBottom: 10,
+    paddingBottom: Platform.OS === "android" ? 16 : 10,
     ...tema.sombra,
   },
-  bottomItem: { flex: 1, alignItems: "center", gap: 3, minHeight: 56, justifyContent: "center" },
+  bottomItem: { flex: 1, minWidth: 0, alignItems: "center", gap: 3, minHeight: 56, justifyContent: "center", paddingHorizontal: 2 },
   bottomIcone: {
     width: 52,
     height: 34,
@@ -487,6 +536,6 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   bottomIconeAtivo: { backgroundColor: tema.cores.navy },
-  bottomTexto: { color: "#64748b", fontSize: 12, fontWeight: "700" },
+  bottomTexto: { color: "#64748b", fontSize: 11, fontWeight: "700", textAlign: "center" },
   bottomTextoAtivo: { color: tema.cores.navy, fontWeight: "800" },
 });

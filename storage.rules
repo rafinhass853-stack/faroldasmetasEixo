@@ -36,9 +36,13 @@ service firebase.storage {
    // cada envio é um arquivo novo e o histórico fica preservado.
    allow read: if isEditor() || isOwnDriver(driverId);
    allow create: if (isEditor() || isOwnDriver(driverId))
-    && tipo in ['cnh','extrato_pontuacao','termo_veiculo','termo_boton']
+    && tipo in ['cnh','extrato_pontuacao','termo_veiculo','termo_boton','foto_perfil']
     && request.resource.size < 15 * 1024 * 1024
-    && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
+    && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))')
+    // Foto de perfil: só imagem, até 5 MB, arquivo novo a cada troca.
+    && (tipo != 'foto_perfil'
+        || (request.resource.size < 5 * 1024 * 1024
+            && request.resource.contentType.matches('image/(jpeg|png|webp)')));
    allow update, delete: if false;
   }
   // Modelos dos termos publicados pelo gestor para o condutor baixar no app.
@@ -54,7 +58,7 @@ service firebase.storage {
   match /checklists/{driverId}/{reservaId}/{tipoFoto}/{fileName} {
    allow read: if isEditor() || isOwnDriver(driverId);
    allow create: if isOwnDriver(driverId)
-    && tipoFoto in ['frente','traseira','lateralDireita','lateralEsquerda','hodometro','painel','crlv','avaria']
+    && tipoFoto in ['frente','traseira','lateralDireita','lateralEsquerda','hodometro','painel','crlv','avaria','confirmacaoCheckin','confirmacaoCheckout']
     && request.resource.size < 10 * 1024 * 1024
     && request.resource.contentType.matches('image/(jpeg|png|webp)');
    allow update, delete: if false;

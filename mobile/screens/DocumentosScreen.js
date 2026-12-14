@@ -12,12 +12,12 @@ import {
   onSnapshot,
   serverTimestamp,
   setDoc,
-  updateDoc,
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { Botao, Campo, Card, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
 import { plateId } from "../operationSchema";
 import { pendenciasCadastro } from "../services/cadastro";
+import { salvarAlteracoesApp } from "../services/meusDados";
 
 const TIPOS = [
   ["cnh", "CNH"],
@@ -179,9 +179,14 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
     }
     setBusy("cadastro"); setMensagem(""); setErro("");
     try {
-      await updateDoc(doc(db, "condutores", driverId), {
-        Telefone: celular.trim(),
-        "Responsável Imediato": gestor.trim(),
+      // Mesmo caminho de "Meus dados": alteração registrada no histórico
+      // e visível para o ADM como feita pelo app.
+      await salvarAlteracoesApp({
+        db,
+        driverId,
+        matricula: profile?.matricula,
+        atual: condutor,
+        novos: { Telefone: celular.trim(), "Responsável Imediato": gestor.trim() },
       });
       setCondutor((atual) => ({ ...(atual || {}), Telefone: celular.trim(), "Responsável Imediato": gestor.trim() }));
       setMensagem("Celular e gestor imediato salvos no seu cadastro.");

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
-import { Atalho, Botao, Card, Icone, SecaoTitulo, Selo, Texto, s } from "../components/ui";
+import { Atalho, AvatarIniciais, Botao, Card, Icone, SecaoTitulo, Selo, Texto, s } from "../components/ui";
 import { tema } from "../theme";
 import { pendenciasCadastro } from "../services/cadastro";
 
@@ -68,6 +68,7 @@ export default function InicioScreen({ db, driverId, profile, irPara }) {
     };
   }, [db, driverId]);
 
+  const { width: larguraTela } = useWindowDimensions();
   const primeiroNome = String(profile?.nome || "").trim().split(" ")[0];
 
   const liberado = pendencias !== null && pendencias.length === 0;
@@ -76,14 +77,19 @@ export default function InicioScreen({ db, driverId, profile, irPara }) {
       <View style={{ borderRadius: 20, overflow: "hidden", backgroundColor: tema.cores.navy, ...tema.sombra }}>
         <Image
           source={require("../assets/eixo-operacao.jpg")}
-          style={{ width: "100%", height: 150 }}
+          style={{ width: "100%", height: larguraTela < 360 ? 110 : 150 }}
           resizeMode="cover"
           accessibilityLabel="Fotografia da operação Eixo SP"
         />
         <View style={{ padding: 18, gap: 6 }}>
-          <Text style={{ color: tema.cores.amarelo, fontSize: 12, fontWeight: "800", letterSpacing: 1 }}>
-            OPERAÇÃO EIXO SP
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Alterar foto de perfil em Meus dados" onPress={() => irPara("meusDados")} style={{ minWidth: 56, minHeight: 56, alignItems: "center", justifyContent: "center" }}>
+              <AvatarIniciais nome={profile?.nome} tamanho={56} fotoUrl={profile?.fotoUrl} />
+            </Pressable>
+            <Text style={{ color: tema.cores.amarelo, fontSize: 12, fontWeight: "800", letterSpacing: 1, flex: 1 }}>
+              OPERAÇÃO EIXO SP
+            </Text>
+          </View>
           <Text style={{ color: "#ffffff", fontSize: 24, fontWeight: "800" }}>
             {primeiroNome ? `Olá, ${primeiroNome}` : "Olá"}
           </Text>

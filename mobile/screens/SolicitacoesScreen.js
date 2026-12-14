@@ -9,6 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, Selo, CabecalhoTela } from "../components/ui";
+import { verificarVeiculoCadastrado } from "../services/veiculoCadastrado";
 
 // Grade de solicitações das telas de referência EIXO SP.
 const TIPOS = [
@@ -69,11 +70,14 @@ export default function SolicitacoesScreen({ db, driverId, profile }) {
     }
     setBusy(true);
     try {
+      // Placa informada precisa ser de veículo cadastrado.
+      const veiculo = placa.trim() ? await verificarVeiculoCadastrado(db, placa) : null;
       await addDoc(collection(db, "solicitacoes_mobile"), {
         driverId,
         matricula: String(profile?.matricula || ""),
         nomeCondutor: String(profile?.nome || ""),
         placa: placa.trim().toUpperCase(),
+        placaId: veiculo ? veiculo.id : "",
         tipo,
         titulo,
         descricao: descricaoFinal,
@@ -85,7 +89,7 @@ export default function SolicitacoesScreen({ db, driverId, profile }) {
       setDescricao("");
       setDataPreferida("");
     } catch (e) {
-      setErro("Não foi possível enviar a solicitação. Verifique a conexão e tente novamente.");
+      setErro(e?.message?.includes("não cadastrado") ? e.message : "Não foi possível enviar a solicitação. Verifique a conexão e tente novamente.");
     } finally {
       setBusy(false);
     }

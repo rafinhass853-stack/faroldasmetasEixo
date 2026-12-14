@@ -19,6 +19,7 @@ import {
 import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
 import { plateId } from "../operationSchema";
 import { pendenciasCadastro } from "../services/cadastro";
+import { MENSAGEM_VEICULO_NAO_CADASTRADO, verificarVeiculoCadastrado } from "../services/veiculoCadastrado";
 
 const SLOT_MINUTOS = 30;
 const DURACAO_MAXIMA_MS = 72 * 60 * 60 * 1000;
@@ -213,7 +214,7 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
       return;
     }
     if (!selecionado) {
-      setErro("Selecione o veículo pela placa.");
+      setErro("Selecione um veículo cadastrado pela placa. " + MENSAGEM_VEICULO_NAO_CADASTRADO);
       return;
     }
     const inicio = parseDataHora(dataInicio, horaInicio);
@@ -241,6 +242,8 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
 
     setBusy(true);
     try {
+      // Só carros cadastrados: confere a placa na base antes de solicitar.
+      const veiculo = await verificarVeiculoCadastrado(db, selecionado.placa);
       // Disponibilidade: slots de 30 min das reservas já aprovadas.
       const idPlaca = plateId(selecionado.placa);
       const slots = slotsDoPeriodo(inicio, fim);
@@ -258,6 +261,7 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
         matricula: String(profile?.matricula || ""),
         nomeCondutor: String(profile?.nome || ""),
         placa: String(selecionado.placa).toUpperCase(),
+        placaId: veiculo.id,
         modelo: String(selecionado.veiculo?.modelo || ""),
         inicio: Timestamp.fromDate(inicio),
         fim: Timestamp.fromDate(fim),
@@ -277,7 +281,7 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
       setPassageiros("");
       setMotivo("");
     } catch (e) {
-      setErro("Não foi possível solicitar a reserva. Verifique a conexão e tente novamente.");
+      setErro(e?.message?.includes("não cadastrado") ? e.message : "Não foi possível solicitar a reserva. Verifique a conexão e tente novamente.");
     } finally {
       setBusy(false);
     }
@@ -397,7 +401,7 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
               ? "Buscando placa…"
               : filtrados.length
                 ? "Toque na placa para selecionar o veículo."
-                : "Nenhum veículo encontrado para essa placa."}
+                : "Veículo não cadastrado para essa placa. Procure a equipe de Frotas."}
         </Texto>
         <View style={s.chips}>
           {filtrados.map((veiculo) => (

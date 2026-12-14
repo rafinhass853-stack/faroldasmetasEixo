@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { tema } from "../theme";
 
@@ -216,6 +216,10 @@ export function ItemLista({ icone, titulo, descricao, selo, onPress, children })
 }
 
 export function Atalho({ icone, titulo, descricao, onPress, destaque }) {
+  const { width } = useWindowDimensions();
+  // Grade responsiva: 2 colunas em celular estreito, 3 em tela larga,
+  // 1 coluna em aparelhos muito estreitos (nada fica cortado/sem toque).
+  const flexBasis = width >= 560 ? "31%" : width >= 320 ? "47%" : "100%";
   return (
     <Pressable
       accessibilityRole="button"
@@ -223,6 +227,7 @@ export function Atalho({ icone, titulo, descricao, onPress, destaque }) {
       onPress={onPress}
       style={({ pressed }) => [
         s.atalho,
+        { flexBasis },
         destaque && s.atalhoDestaque,
         pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
       ]}
@@ -249,7 +254,17 @@ export function EstadoVazio({ icone = "documento", texto }) {
   );
 }
 
-export function AvatarIniciais({ nome, tamanho = 56 }) {
+export function AvatarIniciais({ nome, tamanho = 56, fotoUrl }) {
+  if (fotoUrl) {
+    return (
+      <Image
+        source={{ uri: fotoUrl }}
+        style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, borderWidth: 2, borderColor: C.amarelo }}
+        resizeMode="cover"
+        accessibilityLabel="Foto de perfil"
+      />
+    );
+  }
   const partes = String(nome || "?").trim().split(/\s+/).filter(Boolean);
   const iniciais = (partes[0]?.[0] || "?") + (partes.length > 1 ? partes[partes.length - 1][0] : "");
   return (
@@ -266,12 +281,14 @@ export function AvatarIniciais({ nome, tamanho = 56 }) {
 
 // Grade de dados rotulados (perfil, veículo, resumo)
 export function GradeDados({ itens }) {
+  const { width } = useWindowDimensions();
+  const flexBasis = width >= 560 ? "31%" : width >= 320 ? "47%" : "100%";
   const validos = (itens || []).filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
   if (!validos.length) return null;
   return (
     <View style={s.grade}>
       {validos.map(([rotulo, valor]) => (
-        <View key={rotulo} style={s.gradeItem}>
+        <View key={rotulo} style={[s.gradeItem, { flexBasis }]}>
           <Text style={s.gradeRotulo}>{rotulo}</Text>
           <Text style={s.gradeValor}>{String(valor)}</Text>
         </View>
@@ -312,7 +329,7 @@ export const s = StyleSheet.create({
     gap: 10,
     ...tema.sombra,
   },
-  buttonText: { color: "#ffffff", fontWeight: "800", textAlign: "center", fontSize: 16 },
+  buttonText: { color: "#ffffff", fontWeight: "800", textAlign: "center", fontSize: 16, flexShrink: 1 },
   buttonSecundario: {
     backgroundColor: "#ffffff",
     minHeight: 52,
@@ -326,7 +343,7 @@ export const s = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
   },
-  buttonSecundarioText: { color: C.navy, fontWeight: "800", textAlign: "center", fontSize: 15 },
+  buttonSecundarioText: { color: C.navy, fontWeight: "800", textAlign: "center", fontSize: 15, flexShrink: 1 },
   disabled: { opacity: 0.45 },
   card: {
     backgroundColor: C.superficie,
@@ -381,7 +398,7 @@ export const s = StyleSheet.create({
     borderColor: C.borda,
   },
   chipActive: { backgroundColor: C.navy, borderColor: C.navy },
-  chipText: { color: "#29415f", fontWeight: "700", fontSize: 15 },
+  chipText: { color: "#29415f", fontWeight: "700", fontSize: 15, flexShrink: 1 },
   chipTextActive: { color: "#ffffff" },
   linha: { flexDirection: "row", gap: 10, alignItems: "center", flexWrap: "wrap" },
   separador: { height: 1, backgroundColor: "#e6edf6" },

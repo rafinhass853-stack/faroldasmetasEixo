@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, CabecalhoTela } from "../components/ui";
+import { verificarVeiculoCadastrado } from "../services/veiculoCadastrado";
 
 const TIPOS = ["CRLV", "Tacógrafo", "Fumaça preta", "Seguro", "Outros"];
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -74,6 +75,7 @@ export default function DocumentosVeiculoScreen({ db, storage, driverId, profile
     const tipoFinal = tipoDocumento === "Outros" && tipoLivre.trim() ? tipoLivre.trim() : tipoDocumento;
     setBusy("enviar");
     try {
+      const veiculo = await verificarVeiculoCadastrado(db, placa);
       const referencia = doc(collection(db, "documentos_veiculo_mobile"));
       const path = "veiculos-mobile/" + driverId + "/" + referencia.id;
       const blob = await (await fetch(arquivo.uri)).blob();
@@ -83,6 +85,7 @@ export default function DocumentosVeiculoScreen({ db, storage, driverId, profile
         matricula: String(profile?.matricula || ""),
         nomeCondutor: String(profile?.nome || ""),
         placa: placa.trim().toUpperCase(),
+        placaId: veiculo.id,
         tipoDocumento: tipoFinal,
         nome: arquivo.nome,
         path,
@@ -93,7 +96,7 @@ export default function DocumentosVeiculoScreen({ db, storage, driverId, profile
       setMensagem("Documento do veículo enviado. Ele fica como “Aguardando conferência” até a equipe de Frotas validar.");
       setArquivo(null);
     } catch (e) {
-      setErro("Não foi possível enviar o documento. Verifique a conexão e tente novamente.");
+      setErro(e?.message?.includes("não cadastrado") ? e.message : "Não foi possível enviar o documento. Verifique a conexão e tente novamente.");
     } finally {
       setBusy("");
     }

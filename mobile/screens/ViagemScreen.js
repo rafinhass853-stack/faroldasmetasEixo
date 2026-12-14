@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { ref, uploadBytes } from "firebase/storage";
 import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
+import { verificarVeiculoCadastrado } from "../services/veiculoCadastrado";
 import { capturarLocalizacaoExata } from "../services/presenca";
 
 const OPERACOES = ["Saída", "Retorno", "Check-in hodômetro", "SPOT check-in", "SPOT check-out"];
@@ -104,6 +105,7 @@ export default function ViagemScreen({ db, storage, driverId, profile }) {
     }
     setBusy(true);
     try {
+      const veiculo = await verificarVeiculoCadastrado(db, placa);
       const kmRegistrado = await consultarKmAtual(placa);
       if (kmRegistrado && hodometroValor < kmRegistrado) {
         setErro(
@@ -131,6 +133,7 @@ export default function ViagemScreen({ db, storage, driverId, profile }) {
         matricula: String(profile?.matricula || ""),
         nomeCondutor: String(profile?.nome || ""),
         placa: placa.trim().toUpperCase(),
+        placaId: veiculo.id,
         operacao,
         hodometro: hodometroValor,
         usoServico,
@@ -146,7 +149,7 @@ export default function ViagemScreen({ db, storage, driverId, profile }) {
       setDestino("");
       setFotoUri("");
     } catch (e) {
-      setErro("Não foi possível registrar a viagem. Verifique a conexão e tente novamente.");
+      setErro(e?.message?.includes("não cadastrado") ? e.message : "Não foi possível registrar a viagem. Verifique a conexão e tente novamente.");
     } finally {
       setBusy(false);
     }

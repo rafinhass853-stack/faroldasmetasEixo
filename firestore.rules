@@ -55,17 +55,55 @@ service cloud.firestore {
     allow update: if isEditor();
     allow delete: if false;
    }
+   // Histórico imutável das alterações que o próprio funcionário faz pelo
+   // app (celular, e-mail, foto, gestor imediato, centro de custo): nasce
+   // no mesmo lote da alteração e ninguém edita nem apaga.
+   match /historico_alteracoes/{historicoId} {
+    allow read: if isEditor() || isOwnDriver(recordId);
+    allow create: if isOwnDriver(recordId)
+     && request.resource.data.keys().hasOnly(['driverId','matricula','origem','campos','criadoEm','criadoEmLocal'])
+     && request.resource.data.driverId == recordId
+     && request.resource.data.origem == 'app'
+     && request.resource.data.matricula is string && request.resource.data.matricula.size() <= 20
+     && request.resource.data.campos is list
+     && request.resource.data.campos.size() >= 1 && request.resource.data.campos.size() <= 5
+     && request.resource.data.criadoEm == request.time;
+    allow update, delete: if false;
+   }
    // Condutor lê o próprio cadastro (para a trava de cadastro completo) e
-   // só pode atualizar celular e gestor imediato; o restante é do gestor.
+   // só altera celular, e-mail, foto de perfil, gestor imediato e centro
+   // de custo — sempre com os marcadores atualizadoPeloApp* e o registro
+   // no histórico no mesmo lote (getAfter), para o ADM ver o que mudou.
    allow read: if isEditor() || isOwnDriver(recordId);
    allow create: if isEditor();
    allow update: if isEditor() || (isOwnDriver(recordId)
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Telefone','Responsável Imediato'])
-    && request.resource.data.Telefone is string
-    && request.resource.data.Telefone.size() >= 8 && request.resource.data.Telefone.size() <= 20
-    && request.resource.data['Responsável Imediato'] is string
-    && request.resource.data['Responsável Imediato'].size() >= 3
-    && request.resource.data['Responsável Imediato'].size() <= 120);
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Telefone','Email','Responsável Imediato','Centro Custo','fotoPerfil','atualizadoPeloAppEm','atualizadoPeloAppCampos','atualizadoPeloAppHistoricoId'])
+    && request.resource.data.atualizadoPeloAppEm == request.time
+    && request.resource.data.atualizadoPeloAppCampos is list
+    && request.resource.data.atualizadoPeloAppCampos.size() >= 1
+    && request.resource.data.atualizadoPeloAppCampos.size() <= 5
+    && getAfter(/databases/$(database)/documents/condutores/$(recordId)/historico_alteracoes/$(request.resource.data.atualizadoPeloAppHistoricoId)).data.origem == 'app'
+    && getAfter(/databases/$(database)/documents/condutores/$(recordId)/historico_alteracoes/$(request.resource.data.atualizadoPeloAppHistoricoId)).data.driverId == recordId
+    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['Telefone'])
+        || (request.resource.data.Telefone is string
+            && request.resource.data.Telefone.size() >= 8 && request.resource.data.Telefone.size() <= 20))
+    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['Email'])
+        || (request.resource.data.Email is string
+            && request.resource.data.Email.size() <= 160
+            && (request.resource.data.Email == '' || request.resource.data.Email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'))))
+    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['Responsável Imediato'])
+        || (request.resource.data['Responsável Imediato'] is string
+            && request.resource.data['Responsável Imediato'].size() >= 3
+            && request.resource.data['Responsável Imediato'].size() <= 120))
+    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['Centro Custo'])
+        || (request.resource.data['Centro Custo'] is string
+            && request.resource.data['Centro Custo'].size() <= 120))
+    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['fotoPerfil'])
+        || (request.resource.data.fotoPerfil is map
+            && request.resource.data.fotoPerfil.keys().hasOnly(['storagePath','origem','atualizadoEm'])
+            && request.resource.data.fotoPerfil.origem == 'app'
+            && request.resource.data.fotoPerfil.storagePath is string
+            && request.resource.data.fotoPerfil.storagePath.matches('condutores/' + recordId + '/foto_perfil/.+'))));
    allow delete: if false;
   }
   // Necessário para a consulta agregada de documentos dos condutores no dashboard.
@@ -178,11 +216,14 @@ service cloud.firestore {
   match /reservas/{reservaId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
    allow create: if isCondutor()
-    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','modelo','inicio','fim','localRetirada','categoria','passageiros','destino','motivo','status','criadoEm','atualizadoEm'])
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','placaId','modelo','inicio','fim','localRetirada','categoria','passageiros','destino','motivo','status','criadoEm','atualizadoEm'])
     && request.resource.data.driverId == driverId()
     && request.resource.data.status == 'Solicitada'
     && request.resource.data.placa is string
     && request.resource.data.placa.size() >= 5 && request.resource.data.placa.size() <= 10
+    // Só carros cadastrados: a placa precisa existir na base de veículos.
+    && request.resource.data.placaId is string
+    && exists(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId))
     && request.resource.data.inicio is timestamp
     && request.resource.data.fim is timestamp
     && request.resource.data.fim > request.resource.data.inicio
@@ -202,7 +243,28 @@ service cloud.firestore {
     && resource.data.driverId == driverId()
     && resource.data.status == 'Solicitada'
     && request.resource.data.status == 'Cancelada'
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm']));
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm']))
+    // Confirmação por foto do check-in/check-out: o condutor só anexa a
+    // foto de confirmação à própria reserva aprovada/em uso (o status
+    // continua mudando só pela web, que exige a foto presente).
+    || (isCondutor()
+    && resource.data.driverId == driverId()
+    && resource.data.status in ['Aprovada','Em uso']
+    && request.resource.data.status == resource.data.status
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmacaoCheckin','atualizadoEm'])
+    && request.resource.data.confirmacaoCheckin is map
+    && request.resource.data.confirmacaoCheckin.keys().hasOnly(['fotoPath','checklistId','em','emLocal','latitude','longitude'])
+    && request.resource.data.confirmacaoCheckin.fotoPath is string
+    && request.resource.data.confirmacaoCheckin.fotoPath.matches('checklists/' + driverId() + '/' + reservaId + '/confirmacaoCheckin/.+'))
+    || (isCondutor()
+    && resource.data.driverId == driverId()
+    && resource.data.status in ['Aprovada','Em uso']
+    && request.resource.data.status == resource.data.status
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmacaoCheckout','atualizadoEm'])
+    && request.resource.data.confirmacaoCheckout is map
+    && request.resource.data.confirmacaoCheckout.keys().hasOnly(['fotoPath','checklistId','em','emLocal','latitude','longitude'])
+    && request.resource.data.confirmacaoCheckout.fotoPath is string
+    && request.resource.data.confirmacaoCheckout.fotoPath.matches('checklists/' + driverId() + '/' + reservaId + '/confirmacaoCheckout/.+'));
    allow delete: if false;
   }
   // Slots de 30 min das reservas aprovadas: a aprovação cria os slots em
@@ -217,9 +279,16 @@ service cloud.firestore {
   match /checklists_reserva/{checklistId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
    allow create: if isCondutor()
-    && request.resource.data.keys().hasOnly(['reservaId','driverId','matricula','placa','tipo','motivoChecklist','respostas','fotos','hodometro','combustivelPct','observacoes','critico','status','latitude','longitude','precisao','criadoEm'])
+    && request.resource.data.keys().hasOnly(['reservaId','driverId','matricula','placa','placaId','fotoConfirmacaoPath','fotoConfirmacaoTipo','fotoConfirmacaoEmLocal','tipo','motivoChecklist','respostas','fotos','hodometro','combustivelPct','observacoes','critico','status','latitude','longitude','precisao','criadoEm'])
     && request.resource.data.driverId == driverId()
     && request.resource.data.tipo in ['retirada','devolucao']
+    // Foto de confirmação do check-in/check-out obrigatória e coerente
+    // com o tipo; placa precisa ser de veículo cadastrado.
+    && request.resource.data.placaId is string
+    && exists(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId))
+    && request.resource.data.fotoConfirmacaoTipo == (request.resource.data.tipo == 'retirada' ? 'checkin' : 'checkout')
+    && request.resource.data.fotoConfirmacaoPath is string
+    && request.resource.data.fotoConfirmacaoPath.matches('checklists/' + driverId() + '/' + request.resource.data.reservaId + '/' + (request.resource.data.tipo == 'retirada' ? 'confirmacaoCheckin' : 'confirmacaoCheckout') + '/.+')
     && request.resource.data.critico is bool
     && request.resource.data.status in ['Concluído','Bloqueado — item crítico']
     && request.resource.data.respostas is map
@@ -262,11 +331,13 @@ service cloud.firestore {
   match /solicitacoes_mobile/{recordId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
    allow create: if isCondutor()
-    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','tipo','titulo','descricao','dataPreferida','status','criadoEm'])
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','placaId','tipo','titulo','descricao','dataPreferida','status','criadoEm'])
     && request.resource.data.driverId == driverId()
     && request.resource.data.status == 'Solicitada'
     && request.resource.data.tipo in ['sinistro','manutencao_corretiva','manutencao_preventiva','agendamento_manutencao','atendimento']
-    && request.resource.data.descricao is string && request.resource.data.descricao.size() <= 1000;
+    && request.resource.data.descricao is string && request.resource.data.descricao.size() <= 1000
+    && (request.resource.data.get('placa','') == ''
+        || exists(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId)));
    allow update: if isEditor();
    allow delete: if false;
   }
@@ -274,11 +345,12 @@ service cloud.firestore {
   match /registros_viagem/{recordId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
    allow create: if isCondutor()
-    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','operacao','hodometro','usoServico','destino','fotoPath','latitude','longitude','precisao','criadoEm'])
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','placaId','operacao','hodometro','usoServico','destino','fotoPath','latitude','longitude','precisao','criadoEm'])
     && request.resource.data.driverId == driverId()
     && request.resource.data.operacao in ['Saída','Retorno','Check-in hodômetro','SPOT check-in','SPOT check-out']
     && request.resource.data.hodometro is number && request.resource.data.hodometro >= 0
-    && request.resource.data.usoServico in ['Sim','Não'];
+    && request.resource.data.usoServico in ['Sim','Não']
+    && exists(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId));
    allow update: if isEditor();
    allow delete: if false;
   }
@@ -286,9 +358,10 @@ service cloud.firestore {
   match /pneus_registros/{recordId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
    allow create: if isCondutor()
-    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','acao','posicao','sulcoMm','pressaoPsi','hodometro','observacoes','status','criadoEm'])
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','placaId','acao','posicao','sulcoMm','pressaoPsi','hodometro','observacoes','status','criadoEm'])
     && request.resource.data.driverId == driverId()
-    && request.resource.data.status == 'Registrado';
+    && request.resource.data.status == 'Registrado'
+    && exists(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId));
    allow update: if isEditor();
    allow delete: if false;
   }
@@ -296,10 +369,11 @@ service cloud.firestore {
   match /documentos_veiculo_mobile/{recordId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
    allow create: if isCondutor()
-    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','tipoDocumento','nome','path','status','criadoEm','criadoEmLocal'])
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','placaId','tipoDocumento','nome','path','status','criadoEm','criadoEmLocal'])
     && request.resource.data.driverId == driverId()
     && request.resource.data.status == 'Aguardando conferência'
-    && request.resource.data.path == 'veiculos-mobile/' + driverId() + '/' + recordId;
+    && request.resource.data.path == 'veiculos-mobile/' + driverId() + '/' + recordId
+    && exists(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId));
    allow update: if isEditor();
    allow delete: if false;
   }

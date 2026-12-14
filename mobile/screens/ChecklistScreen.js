@@ -2,16 +2,19 @@ import React, { useEffect, useState } from "react";
 import { Image, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import {
-  addDoc,
   collection,
+  doc,
   onSnapshot,
   query,
   serverTimestamp,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { ref, uploadBytes } from "firebase/storage";
 import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, Selo, CabecalhoTela } from "../components/ui";
 import { capturarLocalizacaoExata } from "../services/presenca";
+import { verificarVeiculoCadastrado } from "../services/veiculoCadastrado";
+import { plateId } from "../operationSchema";
 
 const FOTOS = [
   ["frente", "Frente", true],
@@ -79,6 +82,9 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
   const [tipo, setTipo] = useState("retirada");
   const [motivoChecklist, setMotivoChecklist] = useState("RECEBIMENTO VEÍCULO PELO CONDUTOR");
   const [fotos, setFotos] = useState({});
+  // Foto de confirmação do check-in (retirada) / check-out (devolução):
+  // tirada na hora, só pela câmera — sem ela não conclui.
+  const [fotoConfirmacao, setFotoConfirmacao] = useState("");
   const [respostas, setRespostas] = useState({});
   const [hodometro, setHodometro] = useState("");
   const [combustivelPct, setCombustivelPct] = useState("");
@@ -135,6 +141,18 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
     setFotos((atual) => ({ ...atual, [chave]: resultado.assets[0].uri }));
   }
 
+  async function fotografarConfirmacao() {
+    setErro("");
+    const permissao = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permissao.granted) {
+      setErro("Permissão de câmera negada. Ative a câmera do aplicativo nas configurações do celular.");
+      return;
+    }
+    const resultado = await ImagePicker.launchCameraAsync({ quality: 0.6 });
+    if (resultado.canceled || !resultado.assets || !resultado.assets[0]) return;
+    setFotoConfirmacao(resultado.assets[0].uri);
+  }
+
   async function enviar() {
     setMensagem("");
     setErro("");
@@ -149,6 +167,14 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
           " e encerra em " +
           formatarDataHora(janelaAtual.encerra) +
           "."
+      );
+      return;
+    }
+    if (!fotoConfirmacao) {
+      setErro(
+        tipo === "retirada"
+          ? "Tire a foto de confirmação do check-in (retirada) para concluir."
+          : "Tire a foto de confirmação do check-out (devolução) para concluir."
       );
       return;
     }
@@ -176,6 +202,8 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
 
     setBusy(true);
     try {
+      // Só carros cadastrados: a placa da reserva precisa existir na base.
+      const veiculo = await verificarVeiculoCadastrado(db, reserva.placa);
       const localizacao = await capturarLocalizacaoExata();
       const carimbo = Date.now();
       const fotosPaths = {};
@@ -187,11 +215,24 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
         await uploadBytes(ref(storage, path), blob, { contentType: "image/jpeg" });
         fotosPaths[chave] = path;
       }
-      await addDoc(collection(db, "checklists_reserva"), {
+      const tipoConfirmacao = tipo === "retirada" ? "checkin" : "checkout";
+      const fotoConfirmacaoPath =
+        "checklists/" + driverId + "/" + reserva.id + "/" +
+        (tipo === "retirada" ? "confirmacaoCheckin" : "confirmacaoCheckout") +
+        "/" + carimbo + ".jpg";
+      const blobConfirmacao = await (await fetch(fotoConfirmacao)).blob();
+      await uploadBytes(ref(storage, fotoConfirmacaoPath), blobConfirmacao, { contentType: "image/jpeg" });
+      const checklistRef = doc(collection(db, "checklists_reserva"));
+      const batch = writeBatch(db);
+      batch.set(checklistRef, {
         reservaId: reserva.id,
         driverId,
         matricula: String(profile?.matricula || ""),
         placa: reserva.placa,
+        placaId: veiculo.id || plateId(reserva.placa),
+        fotoConfirmacaoPath,
+        fotoConfirmacaoTipo: tipoConfirmacao,
+        fotoConfirmacaoEmLocal: carimbo,
         tipo,
         motivoChecklist,
         respostas,
@@ -206,6 +247,21 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
         precisao: localizacao.precisao,
         criadoEm: serverTimestamp(),
       });
+      // Confirmação ligada à reserva: a web mostra a foto e só marca
+      // em uso/devolvida com ela presente (checklist antigo, sem foto,
+      // continua válido com selo de anterior).
+      batch.update(doc(db, "reservas", reserva.id), {
+        [tipo === "retirada" ? "confirmacaoCheckin" : "confirmacaoCheckout"]: {
+          fotoPath: fotoConfirmacaoPath,
+          checklistId: checklistRef.id,
+          em: serverTimestamp(),
+          emLocal: carimbo,
+          latitude: localizacao.latitude,
+          longitude: localizacao.longitude,
+        },
+        atualizadoEm: serverTimestamp(),
+      });
+      await batch.commit();
       if (critico) {
         setErro(
           "Checklist enviado com item crítico: o veículo está BLOQUEADO para liberação até a revisão do gestor. Não saia com o carro e avise a equipe de Frotas."
@@ -218,13 +274,14 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
         );
       }
       setFotos({});
+      setFotoConfirmacao("");
       setRespostas({});
       setHodometro("");
       setCombustivelPct("");
       setObservacoes("");
     } catch (e) {
       setErro(
-        e && e.message && (e.message.includes("localização") || e.message.includes("GPS"))
+        e && e.message && (e.message.includes("localização") || e.message.includes("GPS") || e.message.includes("não cadastrado"))
           ? e.message
           : "Não foi possível enviar o checklist. Verifique a conexão e tente novamente."
       );
@@ -250,7 +307,7 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
               <Chip
                 key={item.id}
                 ativo={reservaId === item.id}
-                onPress={() => setReservaId(item.id)}
+                onPress={() => { setReservaId(item.id); setFotoConfirmacao(""); }}
               >
                 {item.placa} · {formatarDataHora(item.inicio.toDate())}
               </Chip>
@@ -260,10 +317,10 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
         {reserva ? (
           <View style={{ gap: 12 }}>
             <View style={s.chips}>
-              <Chip ativo={tipo === "retirada"} onPress={() => { setTipo("retirada"); setMotivoChecklist("RECEBIMENTO VEÍCULO PELO CONDUTOR"); }}>
+              <Chip ativo={tipo === "retirada"} onPress={() => { setTipo("retirada"); setFotoConfirmacao(""); setMotivoChecklist("RECEBIMENTO VEÍCULO PELO CONDUTOR"); }}>
                 Retirada (check-in)
               </Chip>
-              <Chip ativo={tipo === "devolucao"} onPress={() => { setTipo("devolucao"); setMotivoChecklist("DEVOLUÇÃO VEÍCULO PELO CONDUTOR"); }}>
+              <Chip ativo={tipo === "devolucao"} onPress={() => { setTipo("devolucao"); setFotoConfirmacao(""); setMotivoChecklist("DEVOLUÇÃO VEÍCULO PELO CONDUTOR"); }}>
                 Devolução
               </Chip>
             </View>
@@ -296,6 +353,28 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
                 }
               />
             )}
+
+            <Titulo>{tipo === "retirada" ? "Confirmação do check-in" : "Confirmação do check-out"}</Titulo>
+            <Texto>
+              {tipo === "retirada"
+                ? "Para confirmar a retirada, tire agora uma foto do veículo (só câmera, sem galeria). Sem essa foto o check-in não conclui."
+                : "Para confirmar a devolução, tire agora uma foto do veículo (só câmera, sem galeria). Sem essa foto o check-out não conclui."}
+            </Texto>
+            <Botao disabled={busy} onPress={fotografarConfirmacao}>
+              {fotoConfirmacao
+                ? "Refazer foto de confirmação"
+                : tipo === "retirada"
+                  ? "Confirmar retirada com foto"
+                  : "Confirmar devolução com foto"}
+            </Botao>
+            {fotoConfirmacao ? (
+              <Image
+                source={{ uri: fotoConfirmacao }}
+                style={{ width: "100%", height: 180, borderRadius: 10 }}
+                resizeMode="cover"
+                accessibilityLabel="Foto de confirmação"
+              />
+            ) : null}
 
             <Titulo>Fotos</Titulo>
             {FOTOS.map(([chave, rotulo, obrigatoria]) => (
