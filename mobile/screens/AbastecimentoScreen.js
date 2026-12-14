@@ -338,7 +338,7 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
       </Card>
       <Card>
         <Titulo>Meus abastecimentos</Titulo>
-        <Texto>Saldo e crédito do cartão dependem do Ticket Log e do gestor — solicite pela aba Solicitações. Aqui ficam os abastecimentos registrados neste app.</Texto>
+        <Texto>Aqui ficam os abastecimentos registrados neste app, com o status da conferência do gestor.</Texto>
         {meus.length === 0 ? <Texto>Nenhum abastecimento registrado ainda.</Texto> : meus.map((item) => (
           <View key={item.id} style={{ gap: 2 }}>
             <View style={s.separador} />

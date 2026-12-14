@@ -15,8 +15,6 @@ const TIPOS = [
   ["sinistro", "Suporte a Sinistro"],
   ["manutencao_corretiva", "Manutenção Corretiva"],
   ["manutencao_preventiva", "Manutenção Preventiva"],
-  ["credito_combustivel", "Crédito Combustível"],
-  ["segunda_via_cartao", "2ª Via Cartão"],
   ["agendamento_manutencao", "Agendamento de Manutenção"],
   ["atendimento", "Novo Atendimento"],
 ];
@@ -122,12 +120,6 @@ export default function SolicitacoesScreen({ db, driverId, profile }) {
               onChangeText={setDataPreferida}
             />
           </>
-        ) : null}
-        {(tipo === "credito_combustivel" || tipo === "segunda_via_cartao") ? (
-          <Texto>
-            Saldo do cartão e liberação de crédito dependem do Ticket Log e da aprovação do
-            gestor. Aqui a solicitação fica registrada — nenhum saldo é exibido sem a fonte oficial.
-          </Texto>
         ) : null}
         <Campo label="Placa do veículo" placeholder="Ex.: ABC1234" autoCapitalize="characters" value={placa} onChangeText={setPlaca} />
         <Campo

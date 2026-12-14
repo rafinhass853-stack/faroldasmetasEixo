@@ -4,7 +4,7 @@ import { getBlob, ref } from "firebase/storage";
 import { db, storage } from "../services/firebase";
 
 // Gestão das solicitações e registros enviados pelo app do condutor:
-// solicitações (sinistro, manutenção, crédito, 2ª via, agendamento,
+// solicitações (sinistro, manutenção, agendamento,
 // atendimento), registros de viagem/hodômetro, pneus e documentos de veículo.
 const ABAS = [
   ["solicitacoes", "Solicitações"],
@@ -116,7 +116,7 @@ export default function SolicitacoesGestao({ canEdit, user }) {
         <div>
           <span className="fleet-kicker">APP DO CONDUTOR · SOLICITAÇÕES</span>
           <h2>Solicitações e registros do aplicativo</h2>
-          <p>Sinistro, manutenção, crédito combustível, 2ª via de cartão, agendamentos, viagens, pneus e documentos de veículo enviados pelo celular.</p>
+          <p>Sinistro, manutenção, agendamentos, viagens, pneus e documentos de veículo enviados pelo celular.</p>
         </div>
       </div>
 

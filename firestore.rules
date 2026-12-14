@@ -215,15 +215,14 @@ service cloud.firestore {
   }
 
   // Solicitações do condutor: sinistro, manutenção corretiva/preventiva,
-  // agendamento de manutenção, crédito combustível, 2ª via de cartão e
-  // atendimentos. O gestor atende na web; saldo de cartão não é inventado.
+  // agendamento de manutenção e atendimentos. O gestor atende na web.
   match /solicitacoes_mobile/{recordId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
    allow create: if isCondutor()
     && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','tipo','titulo','descricao','dataPreferida','status','criadoEm'])
     && request.resource.data.driverId == driverId()
     && request.resource.data.status == 'Solicitada'
-    && request.resource.data.tipo in ['sinistro','manutencao_corretiva','manutencao_preventiva','credito_combustivel','segunda_via_cartao','agendamento_manutencao','atendimento']
+    && request.resource.data.tipo in ['sinistro','manutencao_corretiva','manutencao_preventiva','agendamento_manutencao','atendimento']
     && request.resource.data.descricao is string && request.resource.data.descricao.size() <= 1000;
    allow update: if isEditor();
    allow delete: if false;
