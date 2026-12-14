@@ -12,7 +12,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, CabecalhoTela } from "../components/ui";
 
 const TIPOS = ["CRLV", "Tacógrafo", "Fumaça preta", "Seguro", "Outros"];
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -139,6 +139,7 @@ export default function DocumentosVeiculoScreen({ db, storage, driverId, profile
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="escudo" titulo="Docs do veículo" subtitulo="CRLV e documentos do carro" />
       <Card>
         <Titulo>Carrega Documentos</Titulo>
         <Campo label="Placa do veículo*" placeholder="Ex.: ABC1234" autoCapitalize="characters" value={placa} onChangeText={setPlaca} />

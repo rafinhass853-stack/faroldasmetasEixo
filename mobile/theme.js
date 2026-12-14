@@ -1,0 +1,43 @@
+// Design system do app do condutor EIXO Gestão de Frotas.
+// Identidade alinhada à tela de login e ao ícone: azul-marinho + amarelo,
+// superfícies brancas, texto escuro de alto contraste para uso em campo.
+export const tema = {
+  cores: {
+    navy: "#101d42",
+    navyClaro: "#1b2a5e",
+    navySuave: "#24356e",
+    azul: "#0b5cad",
+    azulClaro: "#e8f1fc",
+    amarelo: "#facc15",
+    amareloSuave: "#fef9e0",
+    fundo: "#edf1f8",
+    superficie: "#ffffff",
+    texto: "#102a43",
+    textoSuave: "#475569",
+    borda: "#d7e0ee",
+    sucesso: "#067647",
+    sucessoFundo: "#e6f4ec",
+    atencao: "#b54708",
+    atencaoFundo: "#fef3e2",
+    erro: "#b42318",
+    erroFundo: "#fdecea",
+    info: "#0b5cad",
+    infoFundo: "#e8f1fc",
+  },
+  raio: { pequeno: 10, medio: 14, grande: 18, pilula: 999 },
+  espaco: { xs: 6, sm: 10, md: 14, lg: 18, xl: 24 },
+  fonte: {
+    titulo: 22,
+    subtitulo: 17,
+    corpo: 15,
+    pequeno: 13,
+    rotulo: 12,
+  },
+  sombra: {
+    shadowColor: "#101d42",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+};

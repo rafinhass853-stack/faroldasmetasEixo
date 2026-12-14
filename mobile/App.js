@@ -13,13 +13,15 @@ import InicioScreen from "./screens/InicioScreen";
 import VeiculosOnlineScreen from "./screens/VeiculosOnlineScreen";
 import { iniciarPresenca } from "./services/presenca";
 import React, { useState, useEffect } from "react";
-import { SafeAreaView, View, Image, Text, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
+import { SafeAreaView, View, Image, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { getFirestore, doc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { initializeApp } from "firebase/app";
 import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { mobileModules, fieldFlows, checklistPreventiva, maintenanceTypes, daysUntilMobile, plateId } from "./operationSchema";
+import { Atalho, AvatarIniciais, Botao, CabecalhoTela, Campo, Card, Chip, EstadoVazio, GradeDados, Icone, Mensagem, SecaoTitulo, Selo, Texto, Titulo } from "./components/ui";
+import { tema } from "./theme";
 
 function createAuth() {
   const app = initializeApp({
@@ -39,28 +41,29 @@ let db;
 let storage;
 const DRAFTS_KEY = "eixo-sp-drafts-v1";
 const TABS = [
-  ["inicio", "Início"],
-  ["consulta", "Veículo"],
-  ["reservas", "Pool · Reserva"],
-  ["checklist", "Checklist"],
-  ["viagem", "Registro Viagem"],
-  ["abastecimento", "Abastecimento"],
-  ["solicitacoes", "Solicitações"],
-  ["pneus", "Gestão de Pneus"],
-  ["documentos", "Meus documentos"],
-  ["docsVeiculo", "Docs do veículo"],
-  ["infracoes", "Minhas infrações"],
-  ["online", "Veículos online"],
-  ["bases", "Bases operacionais"],
-  ["manutencao", "Manutenção"],
-  ["pendencias", "Pendências"],
+  ["inicio", "Início", "inicio", "Resumo e atalhos"],
+  ["consulta", "Veículo", "busca", "Consultar placa e documentos"],
+  ["reservas", "Pool · Reserva", "calendario", "Reservar carro do pool"],
+  ["checklist", "Checklist", "checklist", "Retirada e devolução com fotos"],
+  ["viagem", "Registro Viagem", "viagem", "Check-in e hodômetro"],
+  ["abastecimento", "Abastecimento", "combustivel", "Registrar com foto do hodômetro"],
+  ["solicitacoes", "Solicitações", "solicitacao", "Sinistro, manutenção e atendimentos"],
+  ["pneus", "Gestão de Pneus", "pneu", "Registrar troca e rodízio"],
+  ["documentos", "Meus documentos", "documento", "CNH, extrato e termos"],
+  ["docsVeiculo", "Docs do veículo", "escudo", "CRLV e documentos do carro"],
+  ["infracoes", "Minhas infrações", "infracao", "Multas da minha matrícula"],
+  ["online", "Veículos online", "localizacao", "Posição dos veículos"],
+  ["bases", "Bases operacionais", "bases", "Cercas e bases da operação"],
+  ["manutencao", "Manutenção", "manutencao", "Corretiva e preventiva"],
+  ["pendencias", "Pendências", "pendencias", "Rascunhos neste aparelho"],
 ];
+const PRINCIPAIS = ["inicio", "reservas", "checklist", "abastecimento"];
 
 function statusLabel(days) {
-  if (days === null) return { text: "Sem validade informada", tone: "#94a3b8" };
-  if (days < 0) return { text: `Vencido há ${-days} dias`, tone: "#ef4444" };
-  if (days <= 30) return { text: `Vence em ${days} dias`, tone: "#f59e0b" };
-  return { text: `Conforme · ${days} dias`, tone: "#22c55e" };
+  if (days === null) return { text: "Sem validade informada", tone: "#64748b" };
+  if (days < 0) return { text: `Vencido há ${-days} dias`, tone: "#b42318" };
+  if (days <= 30) return { text: `Vence em ${days} dias`, tone: "#b54708" };
+  return { text: `Conforme · ${days} dias`, tone: "#067647" };
 }
 
 export default function App() {
@@ -197,90 +200,99 @@ export default function App() {
 
   if (ready && !user) return <LoginScreen matricula={email} setMatricula={setEmail} password={password} setPassword={setPassword} login={login} busy={busy} error={error} />;
 
+  const primeiroNome = String(profile?.nome || "").trim().split(" ")[0];
+  const abaPrincipal = PRINCIPAIS.includes(tab) ? tab : "mais";
+  const irPara = (id) => { setTab(id); setDraftMsg(""); };
+
   return (
     <SafeAreaView style={s.root}>
-      <ScrollView contentContainerStyle={s.content}>
-        <View style={s.brandCard}>
-          <Image source={require("./assets/logo-eixo.png")} style={{ width: 240, height: 52, maxWidth: "100%" }} resizeMode="contain" accessibilityLabel="EIXO SP" />
+      <View style={s.header}>
+        <View style={s.headerLinha}>
+          <View style={s.logoPill}>
+            <Image source={require("./assets/logo-eixo.png")} style={s.logo} resizeMode="contain" accessibilityLabel="EIXO SP" />
+          </View>
+          {profile?.matricula ? <Selo tom="amarelo">Matrícula {profile.matricula}</Selo> : null}
         </View>
-        <Text style={s.title}>Gestão de Frotas</Text>
-        {!ready ? <Text style={s.text}>Carregando…</Text> : user ? (
+        <Text style={s.headerTitulo}>{primeiroNome ? `Olá, ${primeiroNome}` : "Gestão de Frotas"}</Text>
+        <View style={s.headerStatus}>
+          <View style={[s.statusDot, { backgroundColor: presenca?.estado === "ativa" ? "#4ade80" : "#facc15" }]} />
+          <Text style={s.headerStatusTexto} numberOfLines={2}>
+            {!ready
+              ? "Carregando…"
+              : presenca?.estado === "ativa"
+                ? `Localização ativa${presenca.ultimaEnvioEm ? ` · último envio às ${new Date(presenca.ultimaEnvioEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}`
+                : presenca?.estado === "negada"
+                  ? "Localização não autorizada neste aparelho"
+                  : "Sessão autenticada · localização indisponível no momento"}
+          </Text>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        {!ready ? <Texto>Carregando…</Texto> : user ? (
           <>
-            <Text style={s.text}>Sessão autenticada</Text>
-            {profile ? (
-              <View style={s.profileCard}>
-                {[["Condutor", profile.nome], ["Matrícula", profile.matricula], ["Cargo", profile.cargo], ["Unidade", profile.unidade], ["Centro de custo", profile.centroCusto], ["Categoria CNH", profile.categoriaCnh], ["Vencimento CNH", profile.validadeCnh], ["Pontuação ativa CNH", profile.pontuacaoCnh], ["Status CNH", profile.statusCnh], ["Placa do veículo", profile.placaVeiculo]].filter(([, value]) => value).map(([label, value]) => (
-                  <Text key={label} style={s.text}>{label}: {value || "Não informado"}</Text>
-                ))}
-              </View>
-            ) : <Text style={s.text}>Cadastro individual ainda não vinculado à conta.</Text>}
-            {presenca ? (
-              <Text style={s.text}>
-                {presenca.estado === "ativa"
-                  ? `Localização ativa para a matrícula ${profile?.matricula || ""}${presenca.ultimaEnvioEm ? ` · último envio às ${new Date(presenca.ultimaEnvioEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""} (atualiza no máximo a cada 15 min, só se você se deslocar)`
-                  : presenca.estado === "negada"
-                    ? "Localização não autorizada neste aparelho. Ative a permissão para a operação acompanhar sua posição pela matrícula."
-                    : "Localização indisponível no momento."}
-              </Text>
-            ) : null}
-
-            <View style={s.tabs}>
-              {TABS.map(([id, label]) => (
-                <Pressable key={id} style={[s.tab, tab === id && s.tabActive]} onPress={() => { setTab(id); setDraftMsg(""); }}>
-                  <Text style={[s.tabText, tab === id && s.tabTextActive]}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {tab === "inicio" && driverId && <InicioScreen db={db} driverId={driverId} profile={profile} irPara={setTab} />}
+            {tab === "inicio" && driverId && <InicioScreen db={db} driverId={driverId} profile={profile} irPara={irPara} />}
             {tab === "bases" && <BasesConsulta db={db}/>}
             {tab === "consulta" && (
-              <View style={s.card}>
-                <Text style={s.cardTitle}>{fieldFlows.consulta.title}</Text>
-                <Text style={s.text}>{fieldFlows.consulta.hint}</Text>
-                <TextInput style={s.input} placeholder="Placa (ex.: ABC1234)" placeholderTextColor="#94a3b8" autoCapitalize="characters" value={plate} onChangeText={setPlate} />
-                <Pressable disabled={plateBusy} style={s.button} onPress={lookupPlate}><Text style={s.buttonText}>{plateBusy ? "Consultando…" : "Consultar placa"}</Text></Pressable>
-                {plateError ? <Text style={s.error}>{plateError}</Text> : null}
-                {plateResult && (
-                  <View style={{ gap: 8, marginTop: 8 }}>
-                    <Text style={s.text}>Placa: {plateResult.placa || plateResult.id}</Text>
-                    <Text style={s.text}>CRLV anexado: {plateResult.crlv?.storagePath ? "Sim" : "Não informado"}</Text>
-                    {[["Tacógrafo", plateResult.dadosDocumentais?.tacografoDataValidade], ["Fumaça preta", plateResult.dadosDocumentais?.fumacaPretaDataLimite]].map(([label, date]) => {
-                      const st = statusLabel(daysUntilMobile(date));
-                      return <Text key={label} style={[s.text, { color: st.tone }]}>{label}: {st.text}{date ? ` · ${String(date).slice(0, 10)}` : ""}</Text>;
-                    })}
-                    <Text style={s.text}>Disponibilidade: {plateResult.veiculo?.statusVeiculo || plateResult.veiculo?.status || "Não informada"}</Text>
-                    <Text style={s.text}>Km atual registrado: {plateResult.kmAtual ? `${Number(plateResult.kmAtual).toLocaleString("pt-BR")} km` : "ainda não registrado pelo app"}</Text>
-                  </View>
-                )}
-              </View>
+              <>
+                <CabecalhoTela icone="busca" titulo={fieldFlows.consulta.title} subtitulo={fieldFlows.consulta.hint} />
+                <Card>
+                  <Campo label="Placa" placeholder="Ex.: ABC1234" autoCapitalize="characters" value={plate} onChangeText={setPlate} />
+                  <Botao icone="busca" disabled={plateBusy} onPress={lookupPlate}>{plateBusy ? "Consultando…" : "Consultar placa"}</Botao>
+                  <Mensagem erro texto={plateError} />
+                  {plateResult && (
+                    <>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                        <View style={s.placaBadge}><Text style={s.placaTexto}>{plateResult.placa || plateResult.id}</Text></View>
+                        <Selo>{plateResult.veiculo?.statusVeiculo || plateResult.veiculo?.status || "Disponibilidade não informada"}</Selo>
+                      </View>
+                      <GradeDados itens={[
+                        ["CRLV anexado", plateResult.crlv?.storagePath ? "Sim" : "Não informado"],
+                        ["Km atual registrado", plateResult.kmAtual ? `${Number(plateResult.kmAtual).toLocaleString("pt-BR")} km` : "Ainda não registrado pelo app"],
+                      ]} />
+                      {[["Tacógrafo", plateResult.dadosDocumentais?.tacografoDataValidade], ["Fumaça preta", plateResult.dadosDocumentais?.fumacaPretaDataLimite]].map(([label, date]) => {
+                        const st = statusLabel(daysUntilMobile(date));
+                        return (
+                          <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                            <Texto style={{ fontWeight: "700" }}>{label}</Texto>
+                            <Selo tom={st.tone === "#067647" ? "sucesso" : st.tone === "#b54708" ? "atencao" : st.tone === "#b42318" ? "erro" : "info"}>{st.text}</Selo>
+                            {date ? <Texto>{String(date).slice(0, 10)}</Texto> : null}
+                          </View>
+                        );
+                      })}
+                    </>
+                  )}
+                </Card>
+              </>
             )}
 
             {tab === "manutencao" && (
-              <View style={s.card}>
-                <Text style={s.cardTitle}>{fieldFlows.manutencao.title}</Text>
-                <Text style={s.text}>{fieldFlows.manutencao.hint}</Text>
-                <TextInput style={s.input} placeholder="Placa" placeholderTextColor="#94a3b8" autoCapitalize="characters" value={maintPlate} onChangeText={setMaintPlate} />
-                <View style={s.chips}>
-                  {maintenanceTypes.map((t) => (
-                    <Pressable key={t} style={[s.chip, maintType === t && s.chipActive]} onPress={() => setMaintType(t)}>
-                      <Text style={[s.chipText, maintType === t && s.chipTextActive]}>{t}</Text>
+              <>
+                <CabecalhoTela icone="manutencao" titulo={fieldFlows.manutencao.title} subtitulo={fieldFlows.manutencao.hint} />
+                <Card>
+                  <Campo label="Placa" placeholder="Ex.: ABC1234" autoCapitalize="characters" value={maintPlate} onChangeText={setMaintPlate} />
+                  <SecaoTitulo>Tipo de manutenção</SecaoTitulo>
+                  <View style={s.chips}>
+                    {maintenanceTypes.map((t) => (
+                      <Chip key={t} ativo={maintType === t} onPress={() => setMaintType(t)}>{t}</Chip>
+                    ))}
+                  </View>
+                  <Campo label="Descrição" style={{ minHeight: 96, textAlignVertical: "top" }} placeholder="Descrição da falha / serviço" multiline value={maintDesc} onChangeText={setMaintDesc} />
+                  <Campo label="Hodômetro (km)" placeholder="Ex.: 101027" keyboardType="numeric" value={maintKm} onChangeText={setMaintKm} />
+                  <Titulo>Checklist de preventiva</Titulo>
+                  {checklistPreventiva.map((item) => (
+                    <Pressable key={item} accessibilityRole="checkbox" accessibilityState={{ checked: !!checks[item] }} style={[s.checkRow, checks[item] && s.checkRowAtivo]} onPress={() => setChecks((o) => ({ ...o, [item]: !o[item] }))}>
+                      <View style={[s.checkBox, checks[item] && s.checkBoxAtivo]}>
+                        {checks[item] ? <Icone nome="check" tamanho={16} cor="#ffffff" largura={2.6} /> : null}
+                      </View>
+                      <Texto style={{ flex: 1 }}>{item}</Texto>
                     </Pressable>
                   ))}
-                </View>
-                <TextInput style={[s.input, { minHeight: 90, textAlignVertical: "top" }]} placeholder="Descrição da falha / serviço" placeholderTextColor="#94a3b8" multiline value={maintDesc} onChangeText={setMaintDesc} />
-                <TextInput style={s.input} placeholder="Hodômetro (km)" placeholderTextColor="#94a3b8" keyboardType="numeric" value={maintKm} onChangeText={setMaintKm} />
-                <Text style={s.cardTitle}>Checklist de preventiva</Text>
-                {checklistPreventiva.map((item) => (
-                  <Pressable key={item} style={s.checkRow} onPress={() => setChecks((o) => ({ ...o, [item]: !o[item] }))}>
-                    <Text style={s.checkBox}>{checks[item] ? "☑" : "☐"}</Text>
-                    <Text style={s.text}>{item}</Text>
-                  </Pressable>
-                ))}
-                <Text style={s.text}>Foto de avaria do veículo da reserva: use a aba Checklist.</Text>
-                <Pressable style={s.button} onPress={saveMaintenance}><Text style={s.buttonText}>Enviar solicitação</Text></Pressable>
-                {draftMsg ? <Text style={s.text}>{draftMsg}</Text> : null}
-              </View>
+                  <Texto>Foto de avaria do veículo da reserva: use a aba Checklist.</Texto>
+                  <Botao icone="manutencao" onPress={saveMaintenance}>Enviar solicitação</Botao>
+                  <Mensagem texto={draftMsg} erro={draftMsg.startsWith("Não") || draftMsg.startsWith("Informe") || draftMsg.startsWith("Sessão")} />
+                </Card>
+              </>
             )}
 
             {tab === "reservas" && driverId && <ReservasScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
@@ -295,52 +307,186 @@ export default function App() {
             {tab === "online" && driverId && <VeiculosOnlineScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
 
             {tab === "pendencias" && (
-              <View style={s.card}>
-                <Text style={s.cardTitle}>{fieldFlows.pendencias.title}</Text>
-                <Text style={s.text}>{fieldFlows.pendencias.hint}</Text>
-                <Text style={s.text}>Módulos ativos neste aparelho: {activeModules.map((m) => m.title).join(" · ")}</Text>
-                <Text style={s.text}>Multas vinculadas ao condutor só aparecem após validação de um editor — a consulta de multas é restrita no Firestore.</Text>
-                {drafts.length === 0 ? <Text style={s.text}>Nenhum rascunho salvo neste aparelho.</Text> : drafts.map((d, i) => (
-                  <View key={i} style={s.draftRow}>
-                    <Text style={s.text}>{d.kind === "manutencao" ? "Manutenção" : "Abastecimento"} · {d.placa} · {String(d.createdAt || "").slice(0, 10)}</Text>
-                    <Text style={s.text}>{d.descricao || `${d.litros || ""} L`}</Text>
+              <>
+                <CabecalhoTela icone="pendencias" titulo={fieldFlows.pendencias.title} subtitulo={fieldFlows.pendencias.hint} />
+                <Card>
+                  <SecaoTitulo>Módulos ativos neste aparelho</SecaoTitulo>
+                  <View style={s.chips}>
+                    {activeModules.map((m) => <Selo key={m.title} tom="info">{m.title}</Selo>)}
                   </View>
-                ))}
-              </View>
+                  <Texto>Multas vinculadas ao condutor só aparecem após validação de um editor — a consulta de multas é restrita no Firestore.</Texto>
+                  {drafts.length === 0 ? (
+                    <EstadoVazio icone="pendencias" texto="Nenhum rascunho salvo neste aparelho." />
+                  ) : drafts.map((d, i) => (
+                    <View key={i} style={s.draftRow}>
+                      <Texto style={{ fontWeight: "700" }}>{d.kind === "manutencao" ? "Manutenção" : "Abastecimento"} · {d.placa} · {String(d.createdAt || "").slice(0, 10)}</Texto>
+                      <Texto>{d.descricao || `${d.litros || ""} L`}</Texto>
+                    </View>
+                  ))}
+                </Card>
+              </>
             )}
 
-            <Pressable style={s.button} onPress={() => signOut(auth)}><Text style={s.buttonText}>Sair</Text></Pressable>
+            {tab === "mais" && (
+              <>
+                <Card>
+                  {profile ? (
+                    <>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                        <AvatarIniciais nome={profile.nome} tamanho={60} />
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <Text style={s.perfilNome}>{profile.nome || "Condutor"}</Text>
+                          <Selo tom="amarelo">Matrícula {profile.matricula || "—"}</Selo>
+                        </View>
+                      </View>
+                      <GradeDados itens={[
+                        ["Cargo", profile.cargo],
+                        ["Unidade", profile.unidade],
+                        ["Centro de custo", profile.centroCusto],
+                        ["Categoria CNH", profile.categoriaCnh],
+                        ["Vencimento CNH", profile.validadeCnh],
+                        ["Pontuação ativa CNH", profile.pontuacaoCnh],
+                        ["Status CNH", profile.statusCnh],
+                        ["Placa do veículo", profile.placaVeiculo],
+                      ]} />
+                    </>
+                  ) : (
+                    <EstadoVazio icone="usuario" texto="Cadastro individual ainda não vinculado à conta." />
+                  )}
+                  {presenca ? (
+                    <Texto>
+                      {presenca.estado === "ativa"
+                        ? `Localização ativa para a matrícula ${profile?.matricula || ""}${presenca.ultimaEnvioEm ? ` · último envio às ${new Date(presenca.ultimaEnvioEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""} (atualiza no máximo a cada 15 min, só se você se deslocar)`
+                        : presenca.estado === "negada"
+                          ? "Localização não autorizada neste aparelho. Ative a permissão para a operação acompanhar sua posição pela matrícula."
+                          : "Localização indisponível no momento."}
+                    </Texto>
+                  ) : null}
+                </Card>
+
+                <SecaoTitulo>Todas as funções</SecaoTitulo>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+                  {TABS.filter(([id]) => !PRINCIPAIS.includes(id)).map(([id, label, icone, descricao]) => (
+                    <Atalho key={id} icone={icone} titulo={label} descricao={descricao} onPress={() => irPara(id)} />
+                  ))}
+                </View>
+
+                <Botao secundario icone="sair" onPress={() => signOut(auth)}>Sair da conta</Botao>
+              </>
+            )}
           </>
         ) : null}
       </ScrollView>
+
+      {user ? (
+        <View style={s.bottomBar}>
+          {[...TABS.filter(([id]) => PRINCIPAIS.includes(id)), ["mais", "Mais", "mais"]].map(([id, label, icone]) => {
+            const ativo = abaPrincipal === id;
+            return (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: ativo }}
+                onPress={() => irPara(id)}
+                style={({ pressed }) => [s.bottomItem, pressed && { opacity: 0.8 }]}
+              >
+                <View style={[s.bottomIcone, ativo && s.bottomIconeAtivo]}>
+                  <Icone nome={icone} tamanho={24} cor={ativo ? tema.cores.amarelo : "#8aa0b8"} />
+                </View>
+                <Text style={[s.bottomTexto, ativo && s.bottomTextoAtivo]} numberOfLines={1}>
+                  {id === "reservas" ? "Reservas" : label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
-
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f2f6fb" },
-  content: { padding: 18, paddingBottom: 32, flexGrow: 1, justifyContent: "center", gap: 14 },
-  brandCard: { backgroundColor: "white", borderRadius: 14, padding: 16, alignItems: "center", borderWidth: 1, borderColor: "#dbe4ef", elevation: 2 },
-  title: { color: "#173b75", fontSize: 24, fontWeight: "800", textAlign: "center" },
-  text: { color: "#29415f", fontSize: 16, lineHeight: 23 },
-  error: { color: "#b42318", fontSize: 15, lineHeight: 21 },
-  input: { backgroundColor: "white", color: "#102a43", padding: 15, borderRadius: 10, fontSize: 16, borderWidth: 1, borderColor: "#cbd8e7" },
-  button: { backgroundColor: "#0066ff", padding: 16, borderRadius: 10, elevation: 2 },
-  buttonText: { color: "white", fontWeight: "800", textAlign: "center", fontSize: 15, textTransform: "uppercase", letterSpacing: 0.4 },
-  profileCard: { backgroundColor: "white", padding: 16, borderRadius: 12, gap: 6, borderWidth: 1, borderColor: "#dbe4ef", elevation: 2 },
-  card: { backgroundColor: "white", padding: 16, borderRadius: 12, gap: 12, borderWidth: 1, borderColor: "#dbe4ef", elevation: 2 },
-  cardTitle: { color: "#173b75", fontSize: 20, fontWeight: "800", textAlign: "center" },
-  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tab: { backgroundColor: "white", paddingVertical: 11, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: "#cbd8e7" },
-  tabActive: { backgroundColor: "#0066ff", borderColor: "#0066ff" },
-  tabText: { color: "#29415f", fontWeight: "700" },
-  tabTextActive: { color: "white" },
+  root: { flex: 1, backgroundColor: tema.cores.fundo },
+  header: {
+    backgroundColor: tema.cores.navy,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 18,
+    gap: 8,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    ...tema.sombra,
+  },
+  headerLinha: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  logoPill: { backgroundColor: "#ffffff", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
+  logo: { width: 132, height: 30 },
+  headerTitulo: { color: "#ffffff", fontSize: 22, fontWeight: "800" },
+  headerStatus: { flexDirection: "row", alignItems: "center", gap: 8 },
+  statusDot: { width: 10, height: 10, borderRadius: 5 },
+  headerStatusTexto: { flex: 1, color: "#c7d2e8", fontSize: 13, lineHeight: 18 },
+  content: { padding: 16, paddingBottom: 28, flexGrow: 1, gap: 14 },
   chips: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  chip: { backgroundColor: "#edf4ff", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: "#b8d2f5" },
-  chipActive: { backgroundColor: "#0066ff", borderColor: "#0066ff" },
-  chipText: { color: "#29415f", fontWeight: "700" },
-  chipTextActive: { color: "white" },
-  checkRow: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 6 },
-  checkBox: { color: "#0066ff", fontSize: 20 },
-  draftRow: { backgroundColor: "#edf4ff", padding: 12, borderRadius: 10, gap: 4, borderWidth: 1, borderColor: "#d6e6ff" },
+  placaBadge: {
+    backgroundColor: tema.cores.navy,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1.5,
+    borderColor: tema.cores.amarelo,
+  },
+  placaTexto: { color: "#ffffff", fontSize: 18, fontWeight: "800", letterSpacing: 1.5 },
+  checkRow: {
+    flexDirection: "row",
+    gap: 12,
+    alignItems: "center",
+    minHeight: 52,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: tema.raio.medio,
+    borderWidth: 1,
+    borderColor: "#e6edf6",
+    backgroundColor: "#fbfcfe",
+  },
+  checkRowAtivo: { borderColor: tema.cores.azul, backgroundColor: tema.cores.azulClaro },
+  checkBox: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: "#b8c7da",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#ffffff",
+  },
+  checkBoxAtivo: { backgroundColor: tema.cores.navy, borderColor: tema.cores.navy },
+  draftRow: {
+    backgroundColor: "#fbfcfe",
+    padding: 14,
+    borderRadius: tema.raio.medio,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#e6edf6",
+  },
+  perfilNome: { color: tema.cores.navy, fontSize: 19, fontWeight: "800" },
+  bottomBar: {
+    flexDirection: "row",
+    backgroundColor: "#ffffff",
+    borderTopWidth: 1,
+    borderTopColor: tema.cores.borda,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 10,
+    ...tema.sombra,
+  },
+  bottomItem: { flex: 1, alignItems: "center", gap: 3, minHeight: 56, justifyContent: "center" },
+  bottomIcone: {
+    width: 52,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bottomIconeAtivo: { backgroundColor: tema.cores.navy },
+  bottomTexto: { color: "#64748b", fontSize: 12, fontWeight: "700" },
+  bottomTextoAtivo: { color: tema.cores.navy, fontWeight: "800" },
 });

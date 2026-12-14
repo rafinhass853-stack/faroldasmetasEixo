@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
-import { Botao, Card, Texto, Titulo, s } from "../components/ui";
+import { Atalho, Botao, Card, Icone, SecaoTitulo, Selo, Texto, s } from "../components/ui";
+import { tema } from "../theme";
 import { pendenciasCadastro } from "../services/cadastro";
 
 // Tela inicial do condutor: o que importa agora, em linguagem simples —
 // cadastro liberado ou pendente, próxima reserva e atalhos grandes para
 // as tarefas do dia a dia.
 const ATALHOS = [
-  ["reservas", "Reservar carro", "Pedir um carro do pool"],
-  ["checklist", "Checklist do carro", "Retirada e devolução com fotos"],
-  ["abastecimento", "Abastecer", "Registrar com foto do hodômetro"],
-  ["documentos", "Meus documentos", "CNH, extrato e termos"],
-  ["infracoes", "Minhas multas", "Ver multas da minha matrícula"],
-  ["solicitacoes", "Solicitações", "Sinistro, manutenção e atendimentos"],
+  ["reservas", "calendario", "Reservar carro", "Pedir um carro do pool", true],
+  ["checklist", "checklist", "Checklist do carro", "Retirada e devolução com fotos", false],
+  ["abastecimento", "combustivel", "Abastecer", "Registrar com foto do hodômetro", false],
+  ["documentos", "documento", "Meus documentos", "CNH, extrato e termos", false],
+  ["infracoes", "infracao", "Minhas multas", "Ver multas da minha matrícula", false],
+  ["solicitacoes", "solicitacao", "Solicitações", "Sinistro, manutenção e atendimentos", false],
 ];
 
 function fmtDataHora(ts) {
@@ -69,72 +70,120 @@ export default function InicioScreen({ db, driverId, profile, irPara }) {
 
   const primeiroNome = String(profile?.nome || "").trim().split(" ")[0];
 
+  const liberado = pendencias !== null && pendencias.length === 0;
   return (
     <View style={{ gap: 14 }}>
+      <View style={{ borderRadius: 20, overflow: "hidden", backgroundColor: tema.cores.navy, ...tema.sombra }}>
+        <Image
+          source={require("../assets/eixo-operacao.jpg")}
+          style={{ width: "100%", height: 150 }}
+          resizeMode="cover"
+          accessibilityLabel="Fotografia da operação Eixo SP"
+        />
+        <View style={{ padding: 18, gap: 6 }}>
+          <Text style={{ color: tema.cores.amarelo, fontSize: 12, fontWeight: "800", letterSpacing: 1 }}>
+            OPERAÇÃO EIXO SP
+          </Text>
+          <Text style={{ color: "#ffffff", fontSize: 24, fontWeight: "800" }}>
+            {primeiroNome ? `Olá, ${primeiroNome}` : "Olá"}
+          </Text>
+          <Text style={{ color: "#c7d2e8", fontSize: 15 }}>
+            Matrícula {profile?.matricula || "—"} · o que você precisa fazer agora?
+          </Text>
+        </View>
+      </View>
+
       <Card>
-        <Titulo>{primeiroNome ? `Olá, ${primeiroNome}` : "Olá"}</Titulo>
-        <Texto>Matrícula {profile?.matricula || "—"} · o que você precisa fazer agora?</Texto>
-        {pendencias === null ? (
-          <Texto>Verificando seu cadastro…</Texto>
-        ) : pendencias.length ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 15,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: pendencias === null ? tema.cores.infoFundo : liberado ? tema.cores.sucessoFundo : tema.cores.atencaoFundo,
+            }}
+          >
+            <Icone
+              nome={pendencias === null ? "relogio" : liberado ? "check" : "alerta"}
+              tamanho={26}
+              cor={pendencias === null ? tema.cores.info : liberado ? tema.cores.sucesso : tema.cores.atencao}
+            />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: tema.cores.navy, fontSize: 17, fontWeight: "800" }}>
+              {pendencias === null ? "Verificando seu cadastro…" : liberado ? "Cadastro completo" : "Cadastro com pendências"}
+            </Text>
+            {pendencias !== null ? (
+              <Selo tom={liberado ? "sucesso" : "atencao"}>
+                {liberado ? "Liberado para pegar carro" : `${pendencias.length} pendência(s)`}
+              </Selo>
+            ) : null}
+          </View>
+        </View>
+        {pendencias !== null && !liberado ? (
           <>
             <Texto>
               Seu cadastro tem {pendencias.length} pendência(s) e a reserva de carro fica
               bloqueada até completar: {pendencias.join("; ")}.
             </Texto>
-            <Botao onPress={() => irPara("documentos")}>Completar meu cadastro</Botao>
-          </>
-        ) : (
-          <Texto>Cadastro completo — você está liberado para pegar carro.</Texto>
-        )}
-        {proxima ? (
-          <>
-            <View style={s.separador} />
-            <Texto>
-              Sua reserva: {proxima.placa} · {fmtDataHora(proxima.inicio)} até {fmtDataHora(proxima.fim)} ·{" "}
-              {proxima.status}
-              {proxima.status === "Aprovada" ? " — faça o checklist de retirada ao pegar o carro." : ""}
-              {proxima.status === "Em uso" ? " — faça o checklist de devolução ao entregar." : ""}
-            </Texto>
-            <Botao secundario onPress={() => irPara(proxima.status === "Solicitada" ? "reservas" : "checklist")}>
-              {proxima.status === "Solicitada" ? "Ver minha reserva" : "Fazer checklist"}
-            </Botao>
+            <Botao icone="documento" onPress={() => irPara("documentos")}>Completar meu cadastro</Botao>
           </>
         ) : null}
-        {multasAbertas ? (
-          <>
-            <View style={s.separador} />
-            <Texto>Você tem {multasAbertas} multa(s) em processo na sua matrícula.</Texto>
-            <Botao secundario onPress={() => irPara("infracoes")}>Ver minhas multas</Botao>
-          </>
-        ) : null}
+        {liberado ? <Texto>Você está liberado para pegar carro.</Texto> : null}
       </Card>
 
-      <Card>
-        <Titulo>Atalhos</Titulo>
-        <View style={{ gap: 10 }}>
-          {ATALHOS.map(([id, titulo, descricao]) => (
-            <Pressable
-              key={id}
-              onPress={() => irPara(id)}
-              accessibilityRole="button"
-              accessibilityLabel={titulo}
-              style={{
-                borderWidth: 1,
-                borderColor: "#bfdbfe",
-                backgroundColor: "#eff6ff",
-                borderRadius: 12,
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-              }}
-            >
-              <Texto>{titulo}</Texto>
-              <Texto>{descricao}</Texto>
-            </Pressable>
-          ))}
-        </View>
-        <Texto>As demais funções ficam nas abas acima: veículo, viagem, pneus, bases e manutenção.</Texto>
-      </Card>
+      {proxima ? (
+        <Card style={{ borderColor: tema.cores.amarelo, borderWidth: 1.5 }}>
+          <SecaoTitulo>Sua reserva</SecaoTitulo>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: tema.cores.amareloSuave, alignItems: "center", justifyContent: "center" }}>
+              <Icone nome="veiculo" tamanho={26} cor={tema.cores.navy} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: tema.cores.navy, fontSize: 20, fontWeight: "800" }}>{proxima.placa}</Text>
+              <Texto>{fmtDataHora(proxima.inicio)} até {fmtDataHora(proxima.fim)}</Texto>
+              <Selo>{proxima.status}</Selo>
+            </View>
+          </View>
+          {proxima.status === "Aprovada" ? <Texto>Faça o checklist de retirada ao pegar o carro.</Texto> : null}
+          {proxima.status === "Em uso" ? <Texto>Faça o checklist de devolução ao entregar.</Texto> : null}
+          <Botao
+            icone={proxima.status === "Solicitada" ? "calendario" : "checklist"}
+            onPress={() => irPara(proxima.status === "Solicitada" ? "reservas" : "checklist")}
+          >
+            {proxima.status === "Solicitada" ? "Ver minha reserva" : "Fazer checklist"}
+          </Botao>
+        </Card>
+      ) : null}
+
+      {multasAbertas ? (
+        <Card style={{ backgroundColor: tema.cores.atencaoFundo, borderColor: "#f3d3a7" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Icone nome="infracao" tamanho={28} cor={tema.cores.atencao} />
+            <Text style={{ flex: 1, color: tema.cores.texto, fontSize: 16, fontWeight: "700", lineHeight: 22 }}>
+              Você tem {multasAbertas} multa(s) em processo na sua matrícula.
+            </Text>
+          </View>
+          <Botao secundario icone="infracao" onPress={() => irPara("infracoes")}>Ver minhas multas</Botao>
+        </Card>
+      ) : null}
+
+      <SecaoTitulo>Atalhos</SecaoTitulo>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+        {ATALHOS.map(([id, icone, titulo, descricao, destaque]) => (
+          <Atalho
+            key={id}
+            icone={icone}
+            titulo={titulo}
+            descricao={descricao}
+            destaque={destaque}
+            onPress={() => irPara(id)}
+          />
+        ))}
+      </View>
+      <Texto>As demais funções ficam em “Mais”, na barra inferior: veículo, viagem, pneus, bases e manutenção.</Texto>
     </View>
   );
 }

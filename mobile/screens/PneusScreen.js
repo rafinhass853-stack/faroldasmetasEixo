@@ -8,7 +8,7 @@ import {
   serverTimestamp,
   where,
 } from "firebase/firestore";
-import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
 
 const ACOES = [
   "Pneus em uso",
@@ -107,6 +107,7 @@ export default function PneusScreen({ db, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="pneu" titulo="Gestão de pneus" subtitulo="Troca, rodízio e estado dos pneus" />
       <Card>
         <Titulo>Gestão de Pneus</Titulo>
         <View style={s.chips}>
@@ -143,7 +144,7 @@ export default function PneusScreen({ db, driverId, profile }) {
       <Card>
         <Titulo>Meus últimos registros</Titulo>
         {registros.length === 0 ? (
-          <Texto>Nenhum registro de pneu ainda.</Texto>
+          <EstadoVazio icone="pneu" texto="Nenhum registro de pneu ainda." />
         ) : (
           registros.slice(0, 20).map((item) => (
             <View key={item.id} style={{ gap: 4 }}>

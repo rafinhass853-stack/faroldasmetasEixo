@@ -15,7 +15,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { Botao, Campo, Card, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Campo, Card, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
 import { plateId } from "../operationSchema";
 import { pendenciasCadastro } from "../services/cadastro";
 
@@ -212,6 +212,7 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="documento" titulo="Meus documentos" subtitulo="CNH, extrato de pontos e termos" />
       <Card>
         <Titulo>Cadastro obrigatório para pegar carro</Titulo>
         <Texto>
@@ -241,7 +242,7 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
           Baixe o termo, assine e depois envie o arquivo assinado no item correspondente abaixo.
         </Texto>
         {modelos.length === 0 ? (
-          <Texto>Nenhum modelo de termo publicado pelo gestor ainda.</Texto>
+          <EstadoVazio icone="documento" texto="Nenhum modelo de termo publicado pelo gestor ainda." />
         ) : (
           modelos.map((modelo) => (
             <View key={modelo.id} style={{ gap: 8 }}>

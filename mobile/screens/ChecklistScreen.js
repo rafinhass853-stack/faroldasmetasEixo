@@ -10,7 +10,7 @@ import {
   where,
 } from "firebase/firestore";
 import { ref, uploadBytes } from "firebase/storage";
-import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, Selo, CabecalhoTela } from "../components/ui";
 import { capturarLocalizacaoExata } from "../services/presenca";
 
 const FOTOS = [
@@ -235,6 +235,7 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="checklist" titulo="Checklist do carro" subtitulo="Retirada e devolução com fotos" />
       <Card>
         <Titulo>Checklist do carro</Titulo>
         <Texto>
@@ -388,12 +389,12 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
       </Card>
       <Card>
         <Titulo>Últimos 20 checklists</Titulo>
-        {meusChecklists.length === 0 ? <Texto>Nenhum checklist enviado ainda.</Texto> : meusChecklists.map((item) => (
+        {meusChecklists.length === 0 ? <EstadoVazio icone="checklist" texto="Nenhum checklist enviado ainda." /> : meusChecklists.map((item) => (
           <View key={item.id} style={{ gap: 2 }}>
             <View style={s.separador} />
             <Texto>{item.motivoChecklist || (item.tipo === "devolucao" ? "DEVOLUÇÃO VEÍCULO PELO CONDUTOR" : "RECEBIMENTO VEÍCULO PELO CONDUTOR")}</Texto>
             <Texto>{item.placa} · {item.criadoEm?.toDate ? formatarDataHora(item.criadoEm.toDate()) : "—"} · hodômetro {Number(item.hodometro || 0).toLocaleString("pt-BR")} km</Texto>
-            <Texto>Status: {item.status}</Texto>
+            <Selo>{item.status}</Selo>
           </View>
         ))}
       </Card>

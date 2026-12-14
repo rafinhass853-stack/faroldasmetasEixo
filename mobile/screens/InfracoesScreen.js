@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Card, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Card, Mensagem, Texto, Titulo, s, EstadoVazio, Selo, CabecalhoTela } from "../components/ui";
 
 function valor(item, chaves) {
   for (const chave of chaves) {
@@ -59,6 +59,7 @@ export default function InfracoesScreen({ db, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="infracao" titulo="Minhas infrações" subtitulo="Multas vinculadas à sua matrícula" />
       <Card>
         <Titulo>Condutor</Titulo>
         <Texto>{profile?.nome || "—"}</Texto>
@@ -81,7 +82,7 @@ export default function InfracoesScreen({ db, driverId, profile }) {
         <Titulo>Minhas multas (processo)</Titulo>
         <Texto>Multas vinculadas à sua matrícula {profile?.matricula || ""}, com a etapa atual do processo.</Texto>
         {multas.length === 0 ? (
-          <Texto>Nenhuma multa em processo para a sua matrícula.</Texto>
+          <EstadoVazio icone="infracao" texto="Nenhuma multa em processo para a sua matrícula." />
         ) : (
           multas.map((multa) => {
             const d = multa.dados || {};
@@ -103,7 +104,7 @@ export default function InfracoesScreen({ db, driverId, profile }) {
                     d.prazo && "Prazo apresentação: " + String(d.prazo).split("-").reverse().join("/"),
                   ].filter(Boolean).join(" · ")}
                 </Texto>
-                <Texto>Etapa: {multa.status || "Recebida"}</Texto>
+                <Selo>{multa.status || "Recebida"}</Selo>
                 {d.escolhaCondutor === "recusa_nic" ? (
                   <Texto>Recusa de indicação registrada — pontos não vão para a CNH, com aceite da NIC.</Texto>
                 ) : null}

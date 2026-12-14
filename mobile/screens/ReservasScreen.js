@@ -16,7 +16,7 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
 import { plateId } from "../operationSchema";
 import { pendenciasCadastro } from "../services/cadastro";
 
@@ -369,6 +369,7 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="calendario" titulo="Pool · Reserva" subtitulo="Reserve um carro do pool" />
       <Card>
         <Titulo>Reservar carro</Titulo>
         {pendencias === null ? <Texto>Verificando se seu cadastro está completo…</Texto> : null}
@@ -457,7 +458,7 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
 
       <Card>
         <Titulo>Minhas reservas</Titulo>
-        {reservas.length === 0 ? <Texto>Nenhuma reserva solicitada ainda.</Texto> : null}
+        {reservas.length === 0 ? <EstadoVazio icone="calendario" texto="Nenhuma reserva solicitada ainda." /> : null}
         {reservas.map((reserva) => (
           <View key={reserva.id} style={{ gap: 8 }}>
             <View style={s.separador} />

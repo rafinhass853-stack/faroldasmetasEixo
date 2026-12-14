@@ -12,7 +12,7 @@ import {
   where,
 } from "firebase/firestore";
 import { ref, uploadBytes } from "firebase/storage";
-import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
 import { capturarLocalizacaoExata } from "../services/presenca";
 
 const OPERACOES = ["Saída", "Retorno", "Check-in hodômetro", "SPOT check-in", "SPOT check-out"];
@@ -157,6 +157,7 @@ export default function ViagemScreen({ db, storage, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="viagem" titulo="Registro de viagem" subtitulo="Check-in, hodômetro e SPOT" />
       <Card>
         <Titulo>Registro de Viagem</Titulo>
         <Texto>Selecione a operação*</Texto>
@@ -219,7 +220,7 @@ export default function ViagemScreen({ db, storage, driverId, profile }) {
       <Card>
         <Titulo>Meus últimos registros</Titulo>
         {registros.length === 0 ? (
-          <Texto>Nenhum registro de viagem ainda.</Texto>
+          <EstadoVazio icone="viagem" texto="Nenhum registro de viagem ainda." />
         ) : (
           registros.slice(0, 20).map((item) => (
             <View key={item.id} style={{ gap: 4 }}>

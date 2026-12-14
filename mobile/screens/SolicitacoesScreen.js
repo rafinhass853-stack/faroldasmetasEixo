@@ -8,7 +8,7 @@ import {
   serverTimestamp,
   where,
 } from "firebase/firestore";
-import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s, EstadoVazio, Selo, CabecalhoTela } from "../components/ui";
 
 // Grade de solicitações das telas de referência EIXO SP.
 const TIPOS = [
@@ -93,6 +93,7 @@ export default function SolicitacoesScreen({ db, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="solicitacao" titulo="Solicitações" subtitulo="Sinistro, manutenção e atendimentos" />
       <Card>
         <Titulo>Selecione uma Nova Solicitação</Titulo>
         <View style={s.chips}>
@@ -148,7 +149,7 @@ export default function SolicitacoesScreen({ db, driverId, profile }) {
       <Card>
         <Titulo>Minhas solicitações</Titulo>
         {solicitacoes.length === 0 ? (
-          <Texto>Nenhuma solicitação registrada ainda.</Texto>
+          <EstadoVazio icone="solicitacao" texto="Nenhuma solicitação registrada ainda." />
         ) : (
           solicitacoes.slice(0, 20).map((item) => (
             <View key={item.id} style={{ gap: 4 }}>
@@ -159,7 +160,7 @@ export default function SolicitacoesScreen({ db, driverId, profile }) {
               </Texto>
               <Texto>{item.descricao}</Texto>
               {item.dataPreferida ? <Texto>Data preferida: {item.dataPreferida}</Texto> : null}
-              <Texto>Status: {item.status || "Solicitada"}</Texto>
+              <Selo>{item.status || "Solicitada"}</Selo>
             </View>
           ))
         )}

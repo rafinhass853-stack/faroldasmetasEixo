@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { collection, getDocs } from "firebase/firestore";
-import { Botao, Card, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { Botao, Card, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoTela } from "../components/ui";
 import MapPreview from "../components/MapPreview";
 import { capturarLocalizacaoExata } from "../services/presenca";
 
@@ -52,6 +52,7 @@ export default function VeiculosOnlineScreen({ db, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <CabecalhoTela icone="localizacao" titulo="Veículos online" subtitulo="Posição dos veículos da operação" />
       <Card>
         <Titulo>Veículos Online</Titulo>
         <Texto>
@@ -78,7 +79,7 @@ export default function VeiculosOnlineScreen({ db, profile }) {
       <Card>
         <Titulo>Bases operacionais</Titulo>
         {bases.length === 0 ? (
-          <Texto>Nenhuma base operacional cadastrada ainda.</Texto>
+          <EstadoVazio icone="bases" texto="Nenhuma base operacional cadastrada ainda." />
         ) : (
           bases.map((base) => (
             <View key={base.id} style={{ gap: 4 }}>
