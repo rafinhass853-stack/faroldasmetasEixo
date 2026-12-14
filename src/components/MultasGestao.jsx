@@ -30,6 +30,7 @@ import { db, storage } from "../services/firebase";
 import { classifyFine } from "../data/fineCatalog";
 import { aitKey, aitDocId } from "../utils/aitKey.js";
 import { termoDescontoHtml, termoRecusaNicHtml, abrirTermo } from "../utils/termoMulta.js";
+import { registrarAuditoria } from "../utils/auditoria.js";
 import FineDashboard from "./FineDashboard.jsx";
 import FineBulkImport from "./FineBulkImport.jsx";
 
@@ -337,7 +338,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setLocais((atual) => ({ ...atual, [row.id]: row }));
   }
 
-  async function salvarMulta(row, dados, status, historicoExtra) {
+  async function salvarMulta(row, dados, status, historicoExtra, auditoria) {
     const agora = new Date().toISOString();
     const historico = [...(dados.historico || [])];
     if (historicoExtra) historico.push({ ...historicoExtra, em: agora, por: user?.email || "" });
@@ -353,6 +354,13 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     };
     const id = row?.id || aitDocId(dados.ait);
     await setDoc(doc(db, "fleet_operacoes", id), payload, { merge: true });
+    registrarAuditoria({
+      user,
+      acao: auditoria?.acao || "Salvar multa",
+      entidade: "fleet_operacoes",
+      entidadeId: id,
+      detalhe: auditoria?.detalhe || `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · matrícula ${dados.matricula || ""} · etapa ${status}`,
+    });
     aplicarLocal({ ...(row || {}), id, ...payload });
     await onRefresh?.();
     return id;
@@ -467,7 +475,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             : []),
         ],
       };
-      if (row) await salvarMulta(row, novos, etapaDe(row));
+      if (row) await salvarMulta(row, novos, etapaDe(row), null, {
+        acao: tipo === "recusa_nic" ? "Gerar termo de recusa (NIC)" : "Gerar termo de desconto",
+        detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · infrator ${dados.condutor || ""} matrícula ${dados.matricula || ""}`,
+      });
       if (!abrirTermo(html)) {
         setErro("Termo gerado e salvo no Storage (documentos da multa), mas o navegador bloqueou a janela de impressão. Libere popups ou baixe a cópia nos documentos.");
         return { ok: false, bloqueado: true, dados: novos, semCadastro: !cadastro };
@@ -531,7 +542,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
         );
         if (achados.docs.some((d) => d.data().tipo === "modulo_multas" && aitKey(d.data().dados?.ait) === chaveAit))
           throw new Error("AIT já registrado.");
-        const id = await salvarMulta(null, dados, "Recebida", { etapa: "Recebida" });
+        const id = await salvarMulta(null, dados, "Recebida", { etapa: "Recebida" }, {
+          acao: "Receber multa",
+          detalhe: `AIT ${dados.ait} · placa ${dados.placa} · código ${dados.codigo || ""}${dados.condutor ? ` · infrator ${dados.condutor} matrícula ${dados.matricula || ""} (${dados.origemIdentificacao || ""})` : " · infrator a identificar"}`,
+        });
         setSelecionadaId(id);
         if (dados.condutorId) {
           // Termo gerado automaticamente ao salvar com o infrator identificado.
@@ -561,7 +575,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
         const row = multas.find((m) => m.id === editandoId);
         if (aitKey(row?.dados?.ait) !== aitKey(dados.ait))
           throw new Error("O AIT não pode ser alterado após o cadastro.");
-        await salvarMulta(row, { ...(row.dados || {}), ...dados }, etapaDe(row));
+        await salvarMulta(row, { ...(row.dados || {}), ...dados }, etapaDe(row), null, {
+          acao: dados.condutorId && dados.condutorId !== row.dados?.condutorId ? "Identificar/alterar infrator" : "Atualizar dados da multa",
+          detalhe: `AIT ${dados.ait} · placa ${dados.placa} · infrator ${dados.condutor || ""} matrícula ${dados.matricula || ""} (${dados.origemIdentificacao || ""})`,
+        });
         setSelecionadaId(editandoId);
         setMensagem("Dados da multa atualizados.");
       }
@@ -607,7 +624,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             : []),
         ],
       };
-      await salvarMulta(selecionada, dados, etapaDe(selecionada));
+      await salvarMulta(selecionada, dados, etapaDe(selecionada), null, {
+        acao: "Anexar documento da multa",
+        detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · documento ${tipo} (${file.name})`,
+      });
       setDetalhe(dados);
       setMensagem("Documento anexado: " + file.name + (anterior?.path ? " O arquivo anterior foi preservado no histórico de documentos." : ""));
     } catch (e) {
@@ -645,7 +665,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
           { em: new Date().toISOString(), por: user?.email || "", descontou: "Não", competencia: dados.competenciaDesconto, observacao: dados.observacaoDesconto || "" },
         ];
         const novos = { ...dados, conferenciasDesconto: conferencias, ultimaConferenciaDesconto: new Date().toISOString() };
-        await salvarMulta(selecionada, novos, atual, { etapa: atual + " (RH ainda não descontou — monitorando)" });
+        await salvarMulta(selecionada, novos, atual, { etapa: atual + " (RH ainda não descontou — monitorando)" }, {
+          acao: "Conferir desconto (RH ainda não descontou)",
+          detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · matrícula ${dados.matricula || ""} · competência ${dados.competenciaDesconto}`,
+        });
         setDetalhe(novos);
         setMensagem("Registrado: RH ainda não descontou nesta competência. A multa segue em monitoramento do desconto.");
       } catch (e) {
@@ -662,7 +685,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     }
     setBusy("etapa");
     try {
-      await salvarMulta(selecionada, dados, alvo, { etapa: alvo });
+      await salvarMulta(selecionada, dados, alvo, { etapa: alvo }, {
+        acao: "Avançar etapa da multa",
+        detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · matrícula ${dados.matricula || ""} · ${atual} -> ${alvo}`,
+      });
       setDetalhe(dados);
       setMensagem(`Multa avançou para “${alvo}”.`);
     } catch (e) {
@@ -678,7 +704,12 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setErro("");
     try {
       const dados = { ...(selecionada.dados || {}), ...detalhe };
-      await salvarMulta(selecionada, dados, etapaDe(selecionada));
+      await salvarMulta(selecionada, dados, etapaDe(selecionada), null, {
+        acao: dados.condutorId && dados.condutorId !== selecionada.dados?.condutorId
+          ? "Identificar/alterar infrator"
+          : "Atualizar dados da multa",
+        detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · infrator ${dados.condutor || ""} matrícula ${dados.matricula || ""} (${dados.origemIdentificacao || ""})`,
+      });
       setDetalhe(dados);
       setMensagem(mensagemOk || "Alterações salvas.");
     } catch (e) {
@@ -695,7 +726,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setBusy("etapa");
     try {
       const dados = { ...(selecionada.dados || {}), ...detalhe, motivoCancelamento: motivo.trim() };
-      await salvarMulta(selecionada, dados, "Cancelada", { etapa: "Cancelada" });
+      await salvarMulta(selecionada, dados, "Cancelada", { etapa: "Cancelada" }, {
+        acao: "Cancelar multa",
+        detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · motivo: ${motivo.trim() || "não informado"}`,
+      });
       setMensagem("Multa cancelada.");
     } catch (e) {
       setErro(e.message || "Não foi possível cancelar.");

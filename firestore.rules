@@ -83,6 +83,12 @@ service cloud.firestore {
    allow delete: if false;
   }
   // Vínculo dos arquivos originais de importação guardados no Storage.
+  // Trilha de auditoria: quem fez cada alteração. Append-only: editor lê e
+  // cria; ninguém atualiza nem apaga.
+  match /auditoria/{recordId} {
+   allow read, create: if isEditor();
+   allow update, delete: if false;
+  }
   match /importacoes_arquivos/{recordId} {
    allow read, create, update: if isEditor();
    allow delete: if false;

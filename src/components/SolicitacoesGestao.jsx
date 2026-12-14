@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { getBlob, ref } from "firebase/storage";
 import { db, storage } from "../services/firebase";
+import { registrarAuditoria } from "../utils/auditoria.js";
 
 // Gestão das solicitações e registros enviados pelo app do condutor:
 // solicitações (sinistro, manutenção, agendamento,
@@ -64,7 +65,7 @@ export default function SolicitacoesGestao({ canEdit, user }) {
     [dados]
   );
 
-  async function atualizar(colecao, id, patch, sucesso) {
+  async function atualizar(colecao, id, patch, sucesso, detalhe) {
     if (!canEdit || busyId) return;
     setBusyId(id);
     setMessage("");
@@ -73,6 +74,15 @@ export default function SolicitacoesGestao({ canEdit, user }) {
         ...patch,
         atendidoPor: user?.email || "",
         atualizadoEm: serverTimestamp(),
+      });
+      registrarAuditoria({
+        user,
+        acao: colecao === "documentos_veiculo_mobile"
+          ? `Conferir documento de veículo (${patch.status})`
+          : `Alterar status de solicitação (${patch.status})`,
+        entidade: colecao,
+        entidadeId: id,
+        detalhe: detalhe || "",
       });
       setMessage(sucesso);
     } catch (error) {
@@ -151,13 +161,13 @@ export default function SolicitacoesGestao({ canEdit, user }) {
               </p>
               <p style={{ margin: "0 0 8px" }}>{item.descricao}</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button type="button" className="outline-btn" disabled={busyId === item.id} onClick={() => atualizar("solicitacoes_mobile", item.id, { status: "Em atendimento" }, "Solicitação marcada como em atendimento.")}>
+                <button type="button" className="outline-btn" disabled={busyId === item.id} onClick={() => atualizar("solicitacoes_mobile", item.id, { status: "Em atendimento" }, "Solicitação marcada como em atendimento.", `${item.titulo || item.tipo || ""} · placa ${item.placa || ""} · matrícula ${item.matricula || ""}`)}>
                   Em atendimento
                 </button>
-                <button type="button" className="solid-btn" disabled={busyId === item.id} onClick={() => atualizar("solicitacoes_mobile", item.id, { status: "Concluída" }, "Solicitação concluída.")}>
+                <button type="button" className="solid-btn" disabled={busyId === item.id} onClick={() => atualizar("solicitacoes_mobile", item.id, { status: "Concluída" }, "Solicitação concluída.", `${item.titulo || item.tipo || ""} · placa ${item.placa || ""} · matrícula ${item.matricula || ""}`)}>
                   Concluir
                 </button>
-                <button type="button" className="outline-btn" disabled={busyId === item.id} onClick={() => atualizar("solicitacoes_mobile", item.id, { status: "Recusada" }, "Solicitação recusada.")}>
+                <button type="button" className="outline-btn" disabled={busyId === item.id} onClick={() => atualizar("solicitacoes_mobile", item.id, { status: "Recusada" }, "Solicitação recusada.", `${item.titulo || item.tipo || ""} · placa ${item.placa || ""} · matrícula ${item.matricula || ""}`)}>
                   Recusar
                 </button>
               </div>
@@ -237,10 +247,10 @@ export default function SolicitacoesGestao({ canEdit, user }) {
                 <button type="button" className="outline-btn" onClick={() => abrirArquivo(item.path, item.nome)}>
                   Baixar arquivo
                 </button>
-                <button type="button" className="solid-btn" disabled={busyId === item.id} onClick={() => atualizar("documentos_veiculo_mobile", item.id, { status: "Regular" }, "Documento aprovado na conferência.")}>
+                <button type="button" className="solid-btn" disabled={busyId === item.id} onClick={() => atualizar("documentos_veiculo_mobile", item.id, { status: "Regular" }, "Documento aprovado na conferência.", `${item.tipoDocumento || ""} · placa ${item.placa || ""} · matrícula ${item.matricula || ""}`)}>
                   Aprovar conferência
                 </button>
-                <button type="button" className="outline-btn" disabled={busyId === item.id} onClick={() => atualizar("documentos_veiculo_mobile", item.id, { status: "Reprovado" }, "Documento reprovado na conferência.")}>
+                <button type="button" className="outline-btn" disabled={busyId === item.id} onClick={() => atualizar("documentos_veiculo_mobile", item.id, { status: "Reprovado" }, "Documento reprovado na conferência.", `${item.tipoDocumento || ""} · placa ${item.placa || ""} · matrícula ${item.matricula || ""}`)}>
                   Reprovar
                 </button>
               </div>

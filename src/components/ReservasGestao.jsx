@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { db, storage } from "../services/firebase";
 import { mediaConsumo, pendenciasCadastro } from "../utils/cadastroCondutor.js";
+import { registrarAuditoria } from "../utils/auditoria.js";
 
 // Gestão (web) do fluxo mobile do condutor: reservas de veículo pool,
 // abastecimentos registrados no app, checklists de retirada/devolução e
@@ -264,12 +265,13 @@ export default function ReservasGestao({ canEdit, user }) {
     };
   }, [reservas, abastecimentos, checklists]);
 
-  async function runAction(id, action, successMessage) {
+  async function runAction(id, action, successMessage, auditoria) {
     if (!canEdit || busyId) return;
     setBusyId(id);
     setMessage("");
     try {
       await action();
+      if (auditoria) registrarAuditoria({ user, entidadeId: id, ...auditoria });
       if (successMessage) setMessage(successMessage);
     } catch (error) {
       setMessage(error.message || "Não foi possível concluir a ação.");
@@ -347,6 +349,7 @@ export default function ReservasGestao({ canEdit, user }) {
         });
       },
       `Reserva do veículo ${reserva.placa} aprovada e agenda bloqueada no período.`,
+      { acao: "Aprovar reserva", entidade: "reservas", detalhe: `Placa ${reserva.placa} · condutor ${reserva.nomeCondutor || ""} matrícula ${reserva.matricula || ""}` },
     );
   }
 
@@ -365,6 +368,7 @@ export default function ReservasGestao({ canEdit, user }) {
           atualizadoEm: serverTimestamp(),
         }),
       "Reserva recusada.",
+      { acao: "Recusar reserva", entidade: "reservas", detalhe: `Placa ${reserva.placa} · matrícula ${reserva.matricula || ""} · motivo: ${motivo.trim() || "não informado"}` },
     );
   }
 
@@ -395,6 +399,7 @@ export default function ReservasGestao({ canEdit, user }) {
           atualizadoEm: serverTimestamp(),
         }),
       `Veículo ${reserva.placa} em uso, com checklist de retirada registrado.`,
+      { acao: "Marcar reserva em uso", entidade: "reservas", detalhe: `Placa ${reserva.placa} · matrícula ${reserva.matricula || ""}` },
     );
   }
 
@@ -424,6 +429,7 @@ export default function ReservasGestao({ canEdit, user }) {
       status === "Cancelada"
         ? "Reserva cancelada e horários liberados."
         : "Reserva marcada como devolvida e horários liberados.",
+      { acao: status === "Cancelada" ? "Cancelar reserva" : "Marcar reserva devolvida", entidade: "reservas", detalhe: `Placa ${reserva.placa} · matrícula ${reserva.matricula || ""}` },
     );
   }
 
@@ -437,6 +443,7 @@ export default function ReservasGestao({ canEdit, user }) {
           conferidoEm: serverTimestamp(),
         }),
       status === "Regular" ? "Abastecimento conferido como regular." : "Abastecimento reprovado.",
+      { acao: `Conferir abastecimento (${status})`, entidade: "abastecimentos_mobile", detalhe: `Placa ${item.placa || ""} · matrícula ${item.matricula || ""} · hodômetro ${item.hodometro || ""}` },
     );
   }
 
@@ -452,6 +459,7 @@ export default function ReservasGestao({ canEdit, user }) {
       status === "Conferido"
         ? "Checklist conferido."
         : "Checklist liberado após revisão do gestor.",
+      { acao: `Revisar checklist (${status})`, entidade: "checklists_reserva", detalhe: `Placa ${item.placa || ""} · matrícula ${item.matricula || ""} · tipo ${item.tipo || ""}` },
     );
   }
 
@@ -522,7 +530,8 @@ export default function ReservasGestao({ canEdit, user }) {
         atualizadoPor: user?.email || "",
       });
       setUploadProgress((old) => ({ ...old, [tipo]: undefined }));
-    }, `Modelo “${titulo}” publicado para download no aplicativo.`);
+    }, `Modelo “${titulo}” publicado para download no aplicativo.`,
+    { acao: "Publicar modelo de termo", entidade: "modelos_documentos", detalhe: `${titulo} · arquivo ${file.name}` });
   }
 
   if (!canEdit) {

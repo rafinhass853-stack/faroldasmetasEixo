@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Fuel,
   Gauge,
+  History,
   MapPin,
   Radar,
   Search,
@@ -27,6 +28,7 @@ const rotinaDoDia = [
   ["Condutores e pendências", "condutores", Users, "Cadastro, CNH, documentos e quem está liberado ou bloqueado para pegar carro."],
   ["Veículos e CRLV", "checklist:veiculo", CarFront, "Cadastro dos veículos, documento (CRLV) e vencimentos."],
   ["Abastecimento", "abastecimento:paineis:painel_abastecimento", Fuel, "Quanto foi abastecido, valores, transações do cartão e média de consumo."],
+  ["Auditoria — quem fez o quê", "auditoria", History, "Ver quem fez cada alteração no sistema, com o login de quem fez e quando."],
 ];
 
 const groups = [
@@ -44,6 +46,7 @@ const groups = [
       ["Condutores", "condutores", Users, "Cadastro dos motoristas, CNH, documentos e pendências.", "condutor motorista cnh documento cadastro matricula ibutton pontos"],
       ["Bases Operacionais EIXO", "bases_operacionais", MapPin, "Cadastrar bases e cercas geográficas no mapa.", "base bases cerca geofence mapa localizacao"],
       ["Monitoramento em Tempo Real", "monitoramento_tempo_real", Radar, "Ver no mapa onde estão bases e condutores agora.", "mapa localizacao tempo real monitoramento gps posicao"],
+      ["Auditoria — quem fez o quê", "auditoria", History, "Consultar quem fez cada alteração, com login, data e hora.", "auditoria historico quem fez login alteracao registro trilha"],
     ],
   },
   {
@@ -71,7 +74,7 @@ const groups = [
   },
 ];
 
-const exemplosBusca = ["multa", "CNH", "reserva", "abastecer", "CRLV", "mapa", "manutenção"];
+const exemplosBusca = ["multa", "CNH", "reserva", "abastecer", "CRLV", "mapa", "manutenção", "auditoria"];
 
 const normalize = (value) =>
   String(value ?? "")

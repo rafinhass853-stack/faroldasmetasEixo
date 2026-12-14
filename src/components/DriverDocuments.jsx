@@ -3,13 +3,14 @@ import {useEffect,useState} from "react";
 import {collection,doc,getDocs,setDoc,serverTimestamp,updateDoc} from "firebase/firestore";
 import {LIMITE_PONTOS_CNH} from "../utils/cadastroCondutor.js";
 import {ref,uploadBytesResumable,getBlob} from "firebase/storage";
-import {db,storage} from "../services/firebase";
+import {auth,db,storage} from "../services/firebase";
+import {registrarAuditoria} from "../utils/auditoria.js";
 const types=[["cnh","CNH"],["extrato_pontuacao","Extrato de pontuação CNH"],["termo_veiculo","Termo de Responsabilidade — Uso e Guarda de Veículos"],["termo_boton","Termo de Responsabilidade — Uso e Guarda de Identificador (Boton) Telemetria"]];
 export default function DriverDocuments({driverId,canEdit}){
 const [rows,setRows]=useState([]),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[message,setMessage]=useState("");
 async function load(){try{const s=await getDocs(collection(db,"condutores",driverId,"documentos"));setRows(s.docs.map(d=>({id:d.id,...d.data()})));}catch(e){setMessage(e.message);}}
 useEffect(()=>{setRows([]);setMessage("");if(driverId&&canEdit)load();},[driverId,canEdit]);
-async function upload(type,file){if(!file||!canEdit||busy)return;if(!["application/pdf","image/jpeg","image/png"].includes(file.type)||file.size>=15*1024*1024){setMessage("Selecione PDF, JPG ou PNG com menos de 15 MB.");return;}setBusy(true);setProgress(0);setMessage("");try{const d=doc(collection(db,"condutores",driverId,"documentos"));const path="condutores/"+driverId+"/"+type+"/"+d.id;const task=uploadBytesResumable(ref(storage,path),file,{contentType:file.type});await new Promise((resolve,reject)=>task.on("state_changed",s=>setProgress(Math.round(s.bytesTransferred/s.totalBytes*100)),reject,resolve));await setDoc(d,{tipo:type,nome:file.name,path,status:"Aguardando conferência",criadoEm:serverTimestamp(),criadoEmLocal:Date.now()});await load();setMessage("Arquivo enviado. Confira a assinatura antes de aprovar.");}catch(e){setMessage("Falha: "+e.message);}finally{setBusy(false);}}
+async function upload(type,file){if(!file||!canEdit||busy)return;if(!["application/pdf","image/jpeg","image/png"].includes(file.type)||file.size>=15*1024*1024){setMessage("Selecione PDF, JPG ou PNG com menos de 15 MB.");return;}setBusy(true);setProgress(0);setMessage("");try{const d=doc(collection(db,"condutores",driverId,"documentos"));const path="condutores/"+driverId+"/"+type+"/"+d.id;const task=uploadBytesResumable(ref(storage,path),file,{contentType:file.type});await new Promise((resolve,reject)=>task.on("state_changed",s=>setProgress(Math.round(s.bytesTransferred/s.totalBytes*100)),reject,resolve));await setDoc(d,{tipo:type,nome:file.name,path,status:"Aguardando conferência",criadoEm:serverTimestamp(),criadoEmLocal:Date.now()});registrarAuditoria({user:auth?.currentUser,acao:"Anexar documento do condutor",entidade:"condutores/documentos",entidadeId:driverId,detalhe:`Documento ${type} (${file.name})`});await load();setMessage("Arquivo enviado. Confira a assinatura antes de aprovar.");}catch(e){setMessage("Falha: "+e.message);}finally{setBusy(false);}}
 async function review(row,status){if(!canEdit)return;
  // Conferir o extrato alimenta a trava de pontuação: o gestor lê os pontos
  // no documento e informa; >= limite bloqueia o condutor para reserva.
@@ -26,6 +27,7 @@ async function review(row,status){if(!canEdit)return;
    await updateDoc(doc(db,"condutores",driverId),{"Total Pontuação Ativa CNH Frota":pontos,"Consulta CNH Data":new Date().toISOString().slice(0,10)});
    setMessage(pontos>=LIMITE_PONTOS_CNH?`ALERTA: ${pontos} pontos na CNH — risco de perder a carteira (limite ${LIMITE_PONTOS_CNH}). Condutor bloqueado para reserva até regularizar.`:`Extrato conferido: ${pontos} pontos ativos na CNH, abaixo do limite de ${LIMITE_PONTOS_CNH}.`);
   }
+  registrarAuditoria({user:auth?.currentUser,acao:status==="Regular"?"Aprovar conferência de documento":"Reprovar conferência de documento",entidade:"condutores/documentos",entidadeId:driverId,detalhe:`Documento ${row.tipo} (${row.nome||""})${pontos!==null?` · pontuação CNH informada: ${pontos}`:""}`});
   await load();
  }catch(e){setMessage(e.message);}}
 async function download(row){try{const blob=await getBlob(ref(storage,row.path));const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=row.nome;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setMessage("Falha ao baixar: "+e.message);}}

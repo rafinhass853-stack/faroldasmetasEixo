@@ -1,5 +1,6 @@
 import { formatDateBR } from "./utils/formatDateBR.js";
 import { salvarArquivoOriginal } from "./utils/arquivoOriginal.js";
+import { registrarAuditoria } from "./utils/auditoria.js";
 import "./styles/tokens.css";
 import "./styles/design-system.css";
 import { fmt, initials, hash, normalize, parsePasted, rowKey } from "./utils/farolUtils.js";
@@ -20,6 +21,7 @@ const MonitoramentoTempoReal = lazy(() => import("./components/MonitoramentoTemp
 const BasesOperacionais = lazy(() => import("./components/BasesOperacionais.jsx"));
 const MigrationHub = lazy(() => import("./components/MigrationHub.jsx"));
 const FleetOverview = lazy(() => import("./components/FleetOverview.jsx"));
+const AuditoriaGestao = lazy(() => import("./components/AuditoriaGestao.jsx"));
 const CarregandoModulo = () => <p className="feedback">Carregando módulo…</p>;
 
 import { FLEET_MENU, fleetPageLabel } from "./data/fleetMenu.js";
@@ -272,6 +274,7 @@ export default function App() {
       }
       const snap = await getDocs(collection(db, "multas_importadas"));
       setRecords(snap.docs.map(s => ({ id: s.id, ...s.data() })));
+      registrarAuditoria({ user, acao: "Importou multas (colagem)", entidade: "multas_importadas", detalhe: preview.rows.length + " linhas" });
       setImportMessage(`Importação concluída: ${preview.rows.length.toLocaleString("pt-BR")} linhas processadas. Registros gravados no Firestore.`);
       setPaste(""); setPreview(null);
     } catch (error) {
@@ -373,6 +376,7 @@ export default function App() {
       }
       const snapshot = await getDocs(collection(db, "documentacao_veiculos"));
       setVehicleDocs(snapshot.docs.map(s => ({ id: s.id, ...s.data() })));
+      registrarAuditoria({ user, acao: "Importou base de veículos", entidade: "documentacao_veiculos", detalhe: imported.length + " veículos" });
       setVehicleImportMessage(`Importação concluída: ${imported.length} veículos cadastrados/atualizados. CRLVs já anexados foram preservados.`);
     } catch (error) {
       console.error("Falha ao importar base de veículos:", error);
@@ -535,6 +539,7 @@ export default function App() {
         />}
 
         {isOverviewPage && <Suspense fallback={<CarregandoModulo/>}><FleetOverview db={db}/></Suspense>}
+        {page === "auditoria" && <Suspense fallback={<CarregandoModulo/>}><AuditoriaGestao canEdit={canEdit} user={user}/></Suspense>}
         {page === "migracao" && <Suspense fallback={<CarregandoModulo/>}><MigrationHub db={db} canEdit={canEdit}/></Suspense>}
         {(page === "condutores" || isDriverProfilePage) && <Suspense fallback={<CarregandoModulo/>}><DriversPanel canEdit={canEdit} user={user} profileId={driverProfileId} onOpenProfile={id=>setPage("condutor:"+id)} onBackToList={()=>setPage("condutores")}/></Suspense>}
         {page === "bases_operacionais" && <Suspense fallback={<CarregandoModulo/>}><BasesOperacionais canEdit={canEdit}/></Suspense>}
