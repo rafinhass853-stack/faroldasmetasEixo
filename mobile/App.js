@@ -12,10 +12,13 @@ import InfracoesScreen from "./screens/InfracoesScreen";
 import InicioScreen from "./screens/InicioScreen";
 import VeiculosOnlineScreen from "./screens/VeiculosOnlineScreen";
 import MeusDadosScreen from "./screens/MeusDadosScreen";
+import AlertaCondutor from "./components/AlertaCondutor";
+import { atualizarSessaoApp, obterExpoPushToken, registrarEventoAcesso } from "./services/acessosAlertas";
+import { HEARTBEAT_MS } from "./services/acessosLogica";
 import { verificarVeiculoCadastrado } from "./services/veiculoCadastrado";
 import { iniciarPresenca } from "./services/presenca";
-import React, { useState, useEffect } from "react";
-import { KeyboardAvoidingView, Platform, SafeAreaView, View, Image, Text, Pressable, StyleSheet, ScrollView, useWindowDimensions } from "react-native";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { AppState, KeyboardAvoidingView, Platform, SafeAreaView, View, Image, Text, Pressable, StyleSheet, ScrollView, useWindowDimensions } from "react-native";
 import { getFirestore, doc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { getDownloadURL, getStorage, ref as storageRef } from "firebase/storage";
 import { initializeApp } from "firebase/app";
@@ -93,11 +96,16 @@ export default function App() {
   const [draftMsg, setDraftMsg] = useState("");
   const [driverId, setDriverId] = useState("");
   const [presenca, setPresenca] = useState(null);
+  const [alertasPendentes, setAlertasPendentes] = useState(0);
+  const [sinalAbrirAlerta, setSinalAbrirAlerta] = useState(0);
+  const loginPendenteRef = useRef(false);
+  const acessoRegistradoRef = useRef("");
+  const aoMudarPendentes = useCallback((n) => setAlertasPendentes(n), []);
 
   useEffect(() => {
     try {
       auth = auth || createAuth();
-      return onAuthStateChanged(auth, async (u) => { try { if (u) { const c=(await u.getIdTokenResult()).claims; if (c.role!=="condutor" || !c.driverId) { await signOut(auth); u=null; setDriverId(""); } else setDriverId(String(c.driverId)); } else setDriverId(""); setUser(u); } catch { setUser(null); setDriverId(""); } finally { setReady(true); } }, (e) => { setError(e.code || "Falha na autenticação"); setReady(true); });
+      return onAuthStateChanged(auth, async (u) => { try { if (u) { const c=(await u.getIdTokenResult()).claims; if (c.role!=="condutor" || !c.driverId) { await signOut(auth); u=null; setDriverId(""); } else setDriverId(String(c.driverId)); } else { setDriverId(""); acessoRegistradoRef.current = ""; } setUser(u); } catch { setUser(null); setDriverId(""); acessoRegistradoRef.current = ""; } finally { setReady(true); } }, (e) => { setError(e.code || "Falha na autenticação"); setReady(true); });
     } catch (e) {
       startupError = e.code || e.message || "Falha na inicialização";
       setError(startupError);
@@ -159,6 +167,45 @@ export default function App() {
     return () => { cancelado = true; if (parar) parar(); };
   }, [user, driverId, profile]);
 
+  // Histórico de acessos + sessão/online para o painel web: registra
+  // login (sign-in) ou abertura (sessão restaurada) uma vez por sessão,
+  // heartbeat a cada 2 min em primeiro plano e token de push do aparelho.
+  useEffect(() => {
+    if (!user || !driverId || !profile || !db) return undefined;
+    const chave = `${user.uid}:${driverId}`;
+    let cancelado = false;
+    if (acessoRegistradoRef.current !== chave) {
+      acessoRegistradoRef.current = chave;
+      const tipo = loginPendenteRef.current ? "login" : "abertura";
+      loginPendenteRef.current = false;
+      registrarEventoAcesso(db, { driverId, profile, tipo }).catch(() => {});
+      atualizarSessaoApp(db, { driverId, profile, online: true, ultimoAcesso: true, tipoAcesso: tipo }).catch(() => {});
+      obterExpoPushToken()
+        .then((token) => {
+          if (!cancelado && token) {
+            return atualizarSessaoApp(db, { driverId, profile, online: true, expoPushToken: token });
+          }
+          return undefined;
+        })
+        .catch(() => {});
+    }
+    const heartbeat = () => {
+      if (AppState.currentState === "active") {
+        atualizarSessaoApp(db, { driverId, profile, online: true }).catch(() => {});
+      }
+    };
+    const temporizador = setInterval(heartbeat, HEARTBEAT_MS);
+    const assinatura = AppState.addEventListener("change", (estado) => {
+      if (estado === "active") heartbeat();
+      else atualizarSessaoApp(db, { driverId, profile, online: false }).catch(() => {});
+    });
+    return () => {
+      cancelado = true;
+      clearInterval(temporizador);
+      assinatura.remove();
+    };
+  }, [user, driverId, profile]);
+
   useEffect(() => {
     AsyncStorage.getItem(DRAFTS_KEY).then((raw) => { if (raw) setDrafts(JSON.parse(raw)); }).catch(() => {});
   }, []);
@@ -180,11 +227,13 @@ export default function App() {
       // pela web ao salvar a senha. Zeros à esquerda ignorados dos dois
       // lados: matrícula 007964 entra como 7964; senha 036912 pode ser
       // digitada 36912 ou 036912.
+      loginPendenteRef.current = true;
       const emailInterno = `matricula${matricula}@condutores.faroldasmetaseixo.app`;
       const senha = password.replace(/^0+(?=\d)/, "").padStart(6, "0");
       await signInWithEmailAndPassword(auth, emailInterno, senha);
       setPassword("");
     } catch (e) {
+      loginPendenteRef.current = false;
       const code = String(e?.code || "");
       if (code.includes("invalid-credential") || code.includes("user-not-found") || code.includes("wrong-password") || code.includes("invalid-email"))
         setError("Matrícula ou senha não conferem. Confira se a senha de 6 dígitos foi salva na web para esta matrícula.");
@@ -195,6 +244,18 @@ export default function App() {
       else
         setError("Não foi possível entrar agora. Tente novamente em instantes.");
     } finally { setBusy(false); }
+  }
+  async function sair() {
+    try {
+      if (db && driverId && profile) {
+        await registrarEventoAcesso(db, { driverId, profile, tipo: "logout" });
+        await atualizarSessaoApp(db, { driverId, profile, online: false, ultimoAcesso: true, tipoAcesso: "logout" });
+      }
+    } catch (e) {
+      // Sair da conta não pode travar por falha de registro.
+    }
+    acessoRegistradoRef.current = "";
+    await signOut(auth);
   }
   async function lookupPlate() {
     const id = plateId(plate);
@@ -273,7 +334,7 @@ export default function App() {
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         {!ready ? <Texto>Carregando…</Texto> : user ? (
           <>
-            {tab === "inicio" && driverId && <InicioScreen db={db} driverId={driverId} profile={profile} irPara={irPara} />}
+            {tab === "inicio" && driverId && <InicioScreen db={db} driverId={driverId} profile={profile} irPara={irPara} alertasPendentes={alertasPendentes} abrirAlertas={() => setSinalAbrirAlerta((n) => n + 1)} />}
             {tab === "bases" && <BasesConsulta db={db}/>}
             {tab === "consulta" && (
               <>
@@ -419,7 +480,7 @@ export default function App() {
                   ))}
                 </View>
 
-                <Botao secundario icone="sair" onPress={() => signOut(auth)}>Sair da conta</Botao>
+                <Botao secundario icone="sair" onPress={sair}>Sair da conta</Botao>
               </>
             )}
           </>
@@ -450,6 +511,9 @@ export default function App() {
             );
           })}
         </View>
+      ) : null}
+      {user && driverId ? (
+        <AlertaCondutor db={db} driverId={driverId} sinalAbrir={sinalAbrirAlerta} aoMudarPendentes={aoMudarPendentes} />
       ) : null}
     </SafeAreaView>
   );

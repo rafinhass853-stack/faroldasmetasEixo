@@ -5,7 +5,9 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
-        "CAMERA"
+        "CAMERA",
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -22,7 +24,10 @@
       "infoPlist": {
         "NSCameraUsageDescription": "A EIXO SP usa a câmera para fotografar o hodômetro no abastecimento, o veículo no checklist e os seus documentos (CNH e termos).",
         "NSLocationWhenInUseUsageDescription": "A EIXO SP usa sua localização, vinculada à sua matrícula, para o monitoramento operacional da frota e para registrar o local do abastecimento e do checklist, somente com o aplicativo aberto.",
-        "NSPhotoLibraryUsageDescription": "A EIXO SP acessa suas fotos para você anexar documentos e fotos do veículo e do hodômetro aos registros da frota."
+        "NSPhotoLibraryUsageDescription": "A EIXO SP acessa suas fotos para você anexar documentos e fotos do veículo e do hodômetro aos registros da frota.",
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
       },
       "icon": "./assets/icon.png"
     },
@@ -42,6 +47,14 @@
         {
           "cameraPermission": "A EIXO SP usa a câmera para fotografar o hodômetro no abastecimento, o veículo no checklist e os seus documentos (CNH e termos).",
           "photosPermission": "A EIXO SP acessa suas fotos para você anexar documentos e fotos do veículo e do hodômetro aos registros da frota."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#101d42",
+          "sounds": []
         }
       ]
     ],

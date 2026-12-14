@@ -9,6 +9,7 @@ import {
   Gauge,
   History,
   MapPin,
+  BellRing,
   Radar,
   Search,
   ShieldAlert,
@@ -29,6 +30,7 @@ const rotinaDoDia = [
   ["Veículos e CRLV", "checklist:veiculo", CarFront, "Cadastro dos veículos, documento (CRLV) e vencimentos."],
   ["Abastecimento", "abastecimento:paineis:painel_abastecimento", Fuel, "Quanto foi abastecido, valores, transações do cartão e média de consumo."],
   ["Auditoria — quem fez o quê", "auditoria", History, "Ver quem fez cada alteração no sistema, com o login de quem fez e quando."],
+  ["Quem está no app / tocar condutor", "acessos_app", BellRing, "Ver quem está no app agora, histórico de logins e enviar uma chamada personalizada que toca no celular do condutor."],
 ];
 
 const groups = [
@@ -47,6 +49,7 @@ const groups = [
       ["Bases Operacionais EIXO", "bases_operacionais", MapPin, "Cadastrar bases e cercas geográficas no mapa.", "base bases cerca geofence mapa localizacao"],
       ["Monitoramento em Tempo Real", "monitoramento_tempo_real", Radar, "Ver no mapa onde estão bases e condutores agora.", "mapa localizacao tempo real monitoramento gps posicao"],
       ["Auditoria — quem fez o quê", "auditoria", History, "Consultar quem fez cada alteração, com login, data e hora.", "auditoria historico quem fez login alteracao registro trilha"],
+      ["Acessos ao app", "acessos_app", BellRing, "Quem está online no app, histórico de logins e toque personalizado para o condutor.", "app acesso login online condutor toque notificacao chamada alerta celular telefone"],
     ],
   },
   {

@@ -1,4 +1,6 @@
 const {onRequest}=require("firebase-functions/v2/https");
+const {onDocumentCreated}=require("firebase-functions/v2/firestore");
+const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
 const {getAuth}=require("firebase-admin/auth");
@@ -39,4 +41,58 @@ exports.manageDriverAccess=onRequest({region:"us-central1",cors:true,maxInstance
  try{await auth.revokeRefreshTokens(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}
  return res.json({ok:true});
  }catch(e){return res.status(400).json({error:e.message==="password"?"Defina a senha de 6 dígitos para ativar o acesso":e.message==="matricula"?"Condutor sem matrícula cadastrada: informe a matrícula antes de salvar a senha":"Não foi possível atualizar o acesso ("+(e.code||e.message||"erro")+")"});}
+});
+
+// Toque da equipe de Frotas: push SOMENTE quando o condutor não está no
+// app. Se a sessão tem heartbeat recente (< 3 min, online), a chamada é
+// só dentro do app (tela cheia + vibração pelo listener) e nenhum push
+// duplicado é enviado. Offline, envia pela Expo Push API para o token
+// registrado em sessoes_app. Requer a credencial FCM configurada no
+// EAS/Firebase (google-services.json / chave FCM V1 no Expo) para o
+// push chegar com o app fechado no Android.
+exports.enviarPushAlertaCondutor=onDocumentCreated({document:"alertas_condutor/{alertaId}",region:"us-central1",maxInstances:5},async(event)=>{
+ const alerta=event.data?.data()||{},alertaId=event.params.alertaId;
+ const ref=db.collection("alertas_condutor").doc(alertaId);
+ const registrar=async(pushStatus,pushDetalhe="")=>{
+  try{await ref.update({pushStatus,pushDetalhe:String(pushDetalhe||"").slice(0,300),pushTentadoEm:FieldValue.serverTimestamp()});}catch(e){console.error("push alerta: falha ao registrar status",e);}
+ };
+ try{
+  if(!alerta.driverId)return registrar("erro","Alerta sem driverId");
+  const sessaoSnap=await db.collection("sessoes_app").doc(String(alerta.driverId)).get();
+  const sessao=sessaoSnap.exists?sessaoSnap.data()||{}:{};
+  const heartbeat=sessao.ultimoHeartbeat?.toMillis?sessao.ultimoHeartbeat.toMillis():0;
+  const online=sessao.online===true&&heartbeat>0&&Date.now()-heartbeat<3*60*1000;
+  if(online)return registrar("nao_enviado_online","Condutor online no app: toque somente dentro do app");
+  const token=String(sessao.expoPushToken||"");
+  if(!/^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/.test(token))return registrar("sem_token","Aparelho sem token de notificação registrado");
+  const headers={"Content-Type":"application/json",Accept:"application/json"};
+  if(process.env.EXPO_ACCESS_TOKEN)headers.Authorization="Bearer "+process.env.EXPO_ACCESS_TOKEN;
+  const resposta=await fetch("https://exp.host/--/api/v2/push/send",{
+   method:"POST",
+   headers,
+   body:JSON.stringify({
+    to:token,
+    title:String(alerta.titulo||"Chamada da equipe de Frotas").slice(0,80),
+    body:String(alerta.mensagem||"A equipe de Frotas precisa falar com você.").slice(0,500),
+    sound:"default",
+    priority:"high",
+    channelId:"chamadas-frotas",
+    ttl:3600,
+    data:{tipo:"alerta_condutor",alertaId},
+   }),
+  });
+  const corpo=await resposta.json().catch(()=>({}));
+  const ticket=Array.isArray(corpo.data)?corpo.data[0]:corpo.data;
+  if(!resposta.ok||ticket?.status==="error"){
+   const detalhe=ticket?.details?.error||ticket?.message||("HTTP "+resposta.status);
+   if(ticket?.details?.error==="DeviceNotRegistered"){
+    try{await db.collection("sessoes_app").doc(String(alerta.driverId)).update({expoPushToken:""});}catch(e){console.error("push alerta: falha ao limpar token",e);}
+   }
+   return registrar("erro",detalhe);
+  }
+  return registrar("enviado",ticket?.id?("Expo ticket "+ticket.id):"Push aceito pela Expo");
+ }catch(e){
+  console.error("push alerta: erro inesperado",e);
+  return registrar("erro",e.code||e.message||"erro inesperado");
+ }
 });

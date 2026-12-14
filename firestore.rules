@@ -404,6 +404,92 @@ service cloud.firestore {
    allow update: if isEditor();
    allow delete: if false;
   }
+  // Histórico de acessos ao app do condutor (login, abertura com sessão
+  // restaurada e logout). Append-only: o condutor grava só os próprios
+  // eventos, o ADM consulta no painel "Acessos ao app" e ninguém edita
+  // nem apaga.
+  match /acessos_app/{acessoId} {
+   allow read: if isEditor();
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nome','tipo','plataforma','versaoSistema','criadoEm'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.matricula is string && request.resource.data.matricula.size() <= 20
+    && request.resource.data.nome is string && request.resource.data.nome.size() <= 150
+    && request.resource.data.tipo in ['login','abertura','logout']
+    && request.resource.data.plataforma is string && request.resource.data.plataforma.size() <= 20
+    && request.resource.data.versaoSistema is string && request.resource.data.versaoSistema.size() <= 30
+    && request.resource.data.criadoEm == request.time;
+   allow update, delete: if false;
+  }
+  // Sessão/online do condutor: heartbeat a cada 2 min com o app em
+  // primeiro plano (online agora = heartbeat de menos de 3 min) e token
+  // de push do aparelho para a chamada da equipe de Frotas. O condutor
+  // só escreve o próprio documento; o ADM lê.
+  match /sessoes_app/{sessaoId} {
+   allow read: if isEditor() || isOwnDriver(sessaoId);
+   allow create, update: if isOwnDriver(sessaoId)
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nome','online','ultimoHeartbeat','atualizadoEm','ultimoAcessoEm','ultimoTipoAcesso','plataforma','versaoSistema','expoPushToken','tokenAtualizadoEm'])
+    && request.resource.data.driverId == sessaoId
+    && request.resource.data.matricula is string && request.resource.data.matricula.size() <= 20
+    && request.resource.data.nome is string && request.resource.data.nome.size() <= 150
+    && request.resource.data.online is bool
+    && request.resource.data.ultimoHeartbeat == request.time
+    && request.resource.data.atualizadoEm == request.time
+    && request.resource.data.plataforma is string && request.resource.data.plataforma.size() <= 20
+    && request.resource.data.versaoSistema is string && request.resource.data.versaoSistema.size() <= 30
+    && (!('ultimoAcessoEm' in request.resource.data)
+        || (request.resource.data.ultimoAcessoEm is timestamp
+            && request.resource.data.ultimoAcessoEm <= request.time))
+    && (!('ultimoTipoAcesso' in request.resource.data)
+        || request.resource.data.ultimoTipoAcesso in ['login','abertura','logout'])
+    && (!('expoPushToken' in request.resource.data)
+        || (request.resource.data.expoPushToken is string
+            && request.resource.data.expoPushToken.size() <= 300
+            && (request.resource.data.expoPushToken == ''
+                || request.resource.data.expoPushToken.matches('^(ExponentPushToken|ExpoPushToken)[[][^]]+[]]$'))))
+    && (!('tokenAtualizadoEm' in request.resource.data)
+        || (request.resource.data.tokenAtualizadoEm is timestamp
+            && request.resource.data.tokenAtualizadoEm <= request.time));
+   allow delete: if false;
+  }
+  // Toque/alerta personalizado da equipe de Frotas para um condutor: o
+  // ADM cria pela web, o celular toca (tela cheia + vibração, push com
+  // app fechado via Cloud Function) e o condutor marca visto/confirmado.
+  // Ninguém apaga; o ADM acompanha o status no painel.
+  match /alertas_condutor/{alertaId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isEditor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','titulo','mensagem','criadoPor','criadoEm','status'])
+    && request.resource.data.driverId is string && request.resource.data.driverId.size() > 0
+    && exists(/databases/$(database)/documents/condutores/$(request.resource.data.driverId))
+    && request.resource.data.matricula is string && request.resource.data.matricula.size() <= 20
+    && request.resource.data.nomeCondutor is string && request.resource.data.nomeCondutor.size() <= 150
+    && request.resource.data.titulo is string
+    && request.resource.data.titulo.size() >= 1 && request.resource.data.titulo.size() <= 80
+    && request.resource.data.mensagem is string
+    && request.resource.data.mensagem.size() >= 1 && request.resource.data.mensagem.size() <= 500
+    && request.resource.data.criadoPor == request.auth.token.get('email','')
+    && request.resource.data.criadoEm == request.time
+    && request.resource.data.status == 'enviado';
+   allow update: if isCondutor()
+    && resource.data.driverId == driverId()
+    && (
+      (resource.data.status == 'enviado'
+       && request.resource.data.status == 'visto'
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','vistoEm','atualizadoEm'])
+       && request.resource.data.vistoEm == request.time
+       && request.resource.data.atualizadoEm == request.time)
+      ||
+      (resource.data.status in ['enviado','visto']
+       && request.resource.data.status == 'confirmado'
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','vistoEm','confirmadoEm','atualizadoEm'])
+       && request.resource.data.confirmadoEm == request.time
+       && request.resource.data.atualizadoEm == request.time
+       && request.resource.data.vistoEm is timestamp
+       && request.resource.data.vistoEm <= request.time)
+    );
+   allow delete: if false;
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }

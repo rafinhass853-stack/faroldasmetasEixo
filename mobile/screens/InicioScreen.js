@@ -24,7 +24,7 @@ function fmtDataHora(ts) {
     : "";
 }
 
-export default function InicioScreen({ db, driverId, profile, irPara }) {
+export default function InicioScreen({ db, driverId, profile, irPara, alertasPendentes = 0, abrirAlertas }) {
   const [pendencias, setPendencias] = useState(null);
   const [proxima, setProxima] = useState(null);
   const [multasAbertas, setMultasAbertas] = useState(null);
@@ -98,6 +98,25 @@ export default function InicioScreen({ db, driverId, profile, irPara }) {
           </Text>
         </View>
       </View>
+
+      {alertasPendentes > 0 ? (
+        <Card style={{ backgroundColor: tema.cores.navy, borderColor: tema.cores.amarelo, borderWidth: 2 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: tema.cores.amarelo, alignItems: "center", justifyContent: "center" }}>
+              <Icone nome="alerta" tamanho={30} cor={tema.cores.navy} largura={2.2} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: "#ffffff", fontSize: 18, fontWeight: "800" }}>
+                Chamada da equipe de Frotas
+              </Text>
+              <Text style={{ color: "#c7d2e8", fontSize: 15, lineHeight: 21 }}>
+                Você tem {alertasPendentes} chamada(s) pendente(s) de confirmação.
+              </Text>
+            </View>
+          </View>
+          <Botao icone="alerta" onPress={abrirAlertas}>Ver chamada agora</Botao>
+        </Card>
+      ) : null}
 
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
