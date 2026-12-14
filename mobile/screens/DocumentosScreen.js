@@ -12,16 +12,18 @@ import {
   onSnapshot,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { Botao, Campo, Card, Mensagem, Texto, Titulo, s } from "../components/ui";
 import { plateId } from "../operationSchema";
+import { pendenciasCadastro } from "../services/cadastro";
 
 const TIPOS = [
   ["cnh", "CNH"],
   ["extrato_pontuacao", "Extrato de pontos da CNH"],
   ["termo_veiculo", "Termo de uso e guarda do veículo (assinado)"],
-  ["termo_boton", "Termo de uso do Boton (assinado)"],
+  ["termo_boton", "Termo de uso do iButton de telemetria (assinado)"],
 ];
 const MAX_BYTES = 15 * 1024 * 1024;
 const MIME_OK = ["application/pdf", "image/jpeg", "image/png"];
@@ -41,6 +43,9 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
   const [erro, setErro] = useState("");
   const [placaCrlv, setPlacaCrlv] = useState("");
   const [crlvInfo, setCrlvInfo] = useState(null);
+  const [condutor, setCondutor] = useState(null);
+  const [celular, setCelular] = useState("");
+  const [gestor, setGestor] = useState("");
 
   useEffect(() => {
     let ativo = true;
@@ -51,6 +56,15 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
       .catch(() => {
         if (ativo) setErro("Não foi possível consultar os modelos de termos. Verifique a conexão.");
       });
+    getDoc(doc(db, "condutores", driverId))
+      .then((snap) => {
+        if (!ativo || !snap.exists()) return;
+        const dados = snap.data();
+        setCondutor(dados);
+        setCelular(String(dados.Telefone || ""));
+        setGestor(String(dados["Responsável Imediato"] || ""));
+      })
+      .catch(() => {});
     const cancelar = onSnapshot(
       collection(db, "condutores", driverId, "documentos"),
       (snap) => setDocumentos(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -154,6 +168,24 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
     });
   }
 
+  async function salvarCadastro() {
+    if (!celular.trim() || !gestor.trim()) {
+      setErro("Celular e gestor imediato são obrigatórios.");
+      return;
+    }
+    setBusy("cadastro"); setMensagem(""); setErro("");
+    try {
+      await updateDoc(doc(db, "condutores", driverId), {
+        Telefone: celular.trim(),
+        "Responsável Imediato": gestor.trim(),
+      });
+      setCondutor((atual) => ({ ...(atual || {}), Telefone: celular.trim(), "Responsável Imediato": gestor.trim() }));
+      setMensagem("Celular e gestor imediato salvos no seu cadastro.");
+    } catch (e) {
+      setErro("Não foi possível salvar. Verifique a conexão e tente novamente.");
+    } finally { setBusy(""); }
+  }
+
   async function baixarCrlv() {
     const id = plateId(placaCrlv);
     if (!id) { setErro("Informe a placa para baixar o CRLV."); return; }
@@ -176,6 +208,29 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
 
   return (
     <View style={{ gap: 14 }}>
+      <Card>
+        <Titulo>Cadastro obrigatório para pegar carro</Titulo>
+        <Texto>
+          Sem cadastro completo e anexos conferidos, a reserva fica bloqueada. Informe seu
+          celular e seu gestor imediato; CPF, RG, CNH, categoria, vencimento e iButton são
+          do cadastro da empresa — se faltar algum, procure a equipe de Frotas.
+        </Texto>
+        <Campo label="Celular*" placeholder="Ex.: (11) 99999-9999" keyboardType="phone-pad" value={celular} onChangeText={setCelular} />
+        <Campo label="Gestor imediato*" placeholder="Nome do seu gestor" value={gestor} onChangeText={setGestor} />
+        <Botao disabled={busy !== ""} onPress={salvarCadastro}>
+          {busy === "cadastro" ? "Salvando…" : "Salvar celular e gestor"}
+        </Botao>
+        {condutor ? (
+          pendenciasCadastro(condutor, documentos).length ? (
+            <Texto>Pendências: {pendenciasCadastro(condutor, documentos).join("; ")}.</Texto>
+          ) : (
+            <Texto>Cadastro completo e conferido — liberado para reservar carro.</Texto>
+          )
+        ) : (
+          <Texto>Carregando seu cadastro…</Texto>
+        )}
+      </Card>
+
       <Card>
         <Titulo>Termos para baixar e assinar</Titulo>
         <Texto>

@@ -53,7 +53,17 @@ service cloud.firestore {
     allow update: if isEditor();
     allow delete: if false;
    }
-   allow read, create, update: if isEditor();
+   // Condutor lê o próprio cadastro (para a trava de cadastro completo) e
+   // só pode atualizar celular e gestor imediato; o restante é do gestor.
+   allow read: if isEditor() || isOwnDriver(recordId);
+   allow create: if isEditor();
+   allow update: if isEditor() || (isOwnDriver(recordId)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Telefone','Responsável Imediato'])
+    && request.resource.data.Telefone is string
+    && request.resource.data.Telefone.size() >= 8 && request.resource.data.Telefone.size() <= 20
+    && request.resource.data['Responsável Imediato'] is string
+    && request.resource.data['Responsável Imediato'].size() >= 3
+    && request.resource.data['Responsável Imediato'].size() <= 120);
    allow delete: if false;
   }
   // Necessário para a consulta agregada de documentos dos condutores no dashboard.
@@ -136,6 +146,15 @@ service cloud.firestore {
    allow create, update: if isEditor() && tipo in ['termo_veiculo','termo_boton'];
    allow delete: if isEditor();
   }
+  function cadastroCompleto(id) {
+   let c = get(/databases/$(database)/documents/condutores/$(id)).data;
+   return c.get('Telefone', '') is string && c.get('Telefone', '').size() >= 8
+    && c.get('Responsável Imediato', '') is string && c.get('Responsável Imediato', '').size() >= 3
+    && c.get('CPF', '') != '' && c.get('RG', '') != ''
+    && c.get('Número CNH', '') != '' && c.get('Categoria CNH', '') != ''
+    && c.get('Validade CNH', '') != ''
+    && c.get('Número Ibutton', '') != '';
+  }
   // Reserva de carro solicitada pelo condutor; aprovação é do gestor.
   match /reservas/{reservaId} {
    allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
@@ -152,7 +171,12 @@ service cloud.firestore {
     && request.resource.data.inicio >= request.time - duration.value(1, 'h')
     && request.resource.data.localRetirada is string && request.resource.data.localRetirada.size() <= 200
     && request.resource.data.destino is string && request.resource.data.destino.size() <= 300
-    && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 300;
+    && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 300
+    && cadastroCompleto(driverId());
+   // Trava: sem celular, gestor imediato, CPF, RG, CNH (número/categoria/
+   // validade) e iButton no cadastro, nem a solicitação de reserva entra.
+   // Anexos conferidos e pontuação da CNH são verificados no app e
+   // bloqueiam a aprovação na web.
    // Condutor só cancela a própria solicitação ainda não aprovada; aprovar,
    // recusar, cancelar aprovada e concluir são ações do gestor.
    allow update: if isEditor() || (isCondutor()

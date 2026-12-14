@@ -17,6 +17,7 @@ import {
 } from "firebase/firestore";
 import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
 import { plateId } from "../operationSchema";
+import { pendenciasCadastro } from "../services/cadastro";
 
 const SLOT_MINUTOS = 30;
 const DURACAO_MAXIMA_MS = 72 * 60 * 60 * 1000;
@@ -95,6 +96,29 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
   const [busy, setBusy] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
+  const [pendencias, setPendencias] = useState(null);
+
+  // Trava: só reserva com cadastro completo e anexos conferidos.
+  useEffect(() => {
+    let ativo = true;
+    async function verificar() {
+      try {
+        const [condutorSnap, docsSnap] = await Promise.all([
+          getDoc(doc(db, "condutores", driverId)),
+          getDocs(collection(db, "condutores", driverId, "documentos")),
+        ]);
+        if (!ativo) return;
+        setPendencias(pendenciasCadastro(
+          condutorSnap.exists() ? condutorSnap.data() : null,
+          docsSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        ));
+      } catch (e) {
+        if (ativo) setPendencias(["Não foi possível verificar seu cadastro. Verifique a conexão."]);
+      }
+    }
+    verificar();
+    return () => { ativo = false; };
+  }, [db, driverId]);
 
   useEffect(() => {
     let ativo = true;
@@ -139,6 +163,14 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
   async function solicitar() {
     setMensagem("");
     setErro("");
+    if (pendencias === null) {
+      setErro("Verificando seu cadastro… tente novamente em instantes.");
+      return;
+    }
+    if (pendencias.length) {
+      setErro("Cadastro incompleto — complete na aba Meus documentos: " + pendencias.join("; ") + ".");
+      return;
+    }
     if (!selecionado) {
       setErro("Selecione o veículo pela placa.");
       return;
@@ -298,6 +330,17 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
     <View style={{ gap: 14 }}>
       <Card>
         <Titulo>Reservar carro</Titulo>
+        {pendencias === null ? <Texto>Verificando se seu cadastro está completo…</Texto> : null}
+        {pendencias && pendencias.length ? (
+          <Texto>
+            Para pegar carro, seu cadastro precisa estar completo. Pendências:{" "}
+            {pendencias.join("; ")}. Complete na aba Meus documentos (celular e gestor imediato
+            você informa lá; os demais dados e anexos o gestor confere).
+          </Texto>
+        ) : null}
+        {pendencias && !pendencias.length ? (
+          <Texto>Cadastro completo e conferido — você está liberado para reservar.</Texto>
+        ) : null}
         <Campo
           label="Buscar placa"
           placeholder="Ex.: ABC1234"

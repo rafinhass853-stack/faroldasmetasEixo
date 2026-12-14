@@ -3,6 +3,7 @@ import {
   Timestamp,
   collection,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   orderBy,
@@ -25,6 +26,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { db, storage } from "../services/firebase";
+import { mediaConsumo, pendenciasCadastro } from "../utils/cadastroCondutor.js";
 
 // Gestão (web) do fluxo mobile do condutor: reservas de veículo pool,
 // abastecimentos registrados no app, checklists de retirada/devolução e
@@ -158,6 +160,7 @@ export default function ReservasGestao({ canEdit, user }) {
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
   const [uploadProgress, setUploadProgress] = useState({});
+  const [pendenciasPorCondutor, setPendenciasPorCondutor] = useState({});
 
   useEffect(() => {
     if (!canEdit || !db) {
@@ -196,6 +199,54 @@ export default function ReservasGestao({ canEdit, user }) {
     return () => subscriptions.forEach((unsubscribe) => unsubscribe());
   }, [canEdit]);
 
+  // Cadastro completo é trava para pegar carro: mostra as pendências nas
+  // reservas solicitadas antes mesmo de o gestor tentar aprovar.
+  useEffect(() => {
+    if (!canEdit || !db) return undefined;
+    const driverIds = [
+      ...new Set(
+        reservas
+          .filter((r) => r.status === "Solicitada" && r.driverId)
+          .map((r) => r.driverId),
+      ),
+    ].filter((driverId) => !(driverId in pendenciasPorCondutor));
+    if (driverIds.length === 0) return undefined;
+    let ativo = true;
+    Promise.all(
+      driverIds.map(async (driverId) => {
+        try {
+          const [condutorSnap, docsSnap] = await Promise.all([
+            getDoc(doc(db, "condutores", driverId)),
+            getDocs(collection(db, "condutores", driverId, "documentos")),
+          ]);
+          return [
+            driverId,
+            pendenciasCadastro(
+              condutorSnap.exists() ? condutorSnap.data() : null,
+              docsSnap.docs.map((item) => ({ id: item.id, ...item.data() })),
+            ),
+          ];
+        } catch {
+          return [driverId, null]; // falha de leitura não trava a tela; aprovação revalida
+        }
+      }),
+    ).then((entradas) => {
+      if (ativo) {
+        setPendenciasPorCondutor((atual) => ({ ...atual, ...Object.fromEntries(entradas) }));
+      }
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [reservas, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const medias = useMemo(() => mediaConsumo(abastecimentos), [abastecimentos]);
+  const trechoPorAbastecimento = useMemo(() => {
+    const mapa = {};
+    medias.forEach((media) => media.trechos.forEach((trecho) => { mapa[trecho.id] = trecho.kmL; }));
+    return mapa;
+  }, [medias]);
+
   const kpis = useMemo(() => {
     const now = Date.now();
     return {
@@ -232,6 +283,24 @@ export default function ReservasGestao({ canEdit, user }) {
     return runAction(
       reserva.id,
       async () => {
+        // Trava de cadastro completo: sem celular, gestor imediato, CPF, RG,
+        // CNH válida e em anexo, extrato conferido sem risco de perder a
+        // carteira, termos assinados e iButton, não aprova.
+        if (!reserva.driverId) throw new Error("Reserva sem condutor vinculado (matrícula).");
+        const [condutorSnap, docsSnap] = await Promise.all([
+          getDoc(doc(db, "condutores", reserva.driverId)),
+          getDocs(collection(db, "condutores", reserva.driverId, "documentos")),
+        ]);
+        const pendencias = pendenciasCadastro(
+          condutorSnap.exists() ? condutorSnap.data() : null,
+          docsSnap.docs.map((item) => ({ id: item.id, ...item.data() })),
+        );
+        setPendenciasPorCondutor((atual) => ({ ...atual, [reserva.driverId]: pendencias }));
+        if (pendencias.length > 0) {
+          throw new Error(
+            `Cadastro incompleto — ${reserva.nomeCondutor || "condutor"} não pode pegar carro. Pendências: ${pendencias.join("; ")}.`,
+          );
+        }
         const inicio = toDate(reserva.inicio);
         const fim = toDate(reserva.fim);
         if (!inicio || !fim || fim <= inicio) throw new Error("Reserva com período inválido.");
@@ -298,8 +367,45 @@ export default function ReservasGestao({ canEdit, user }) {
     );
   }
 
+  // Reserva e devolução exigem checklist: retirada para entrar em uso,
+  // devolução para encerrar. Checklist bloqueado por item crítico não vale
+  // até o gestor liberar na aba Checklists.
+  function checklistValido(reservaId, tipo) {
+    return checklists.some(
+      (item) =>
+        item.reservaId === reservaId &&
+        item.tipo === tipo &&
+        !/bloqueado/i.test(String(item.status || "")),
+    );
+  }
+
+  function marcarEmUso(reserva) {
+    if (!checklistValido(reserva.id, "retirada")) {
+      setMessage(
+        `Falta o checklist de retirada do veículo ${reserva.placa}: o condutor precisa fazer o checklist no app (sem item crítico bloqueado) antes de pegar o carro.`,
+      );
+      return undefined;
+    }
+    return runAction(
+      reserva.id,
+      () =>
+        updateDoc(doc(db, "reservas", reserva.id), {
+          status: "Em uso",
+          atualizadoEm: serverTimestamp(),
+        }),
+      `Veículo ${reserva.placa} em uso, com checklist de retirada registrado.`,
+    );
+  }
+
   // Cancelar/devolver libera os slots para novas reservas do veículo.
+  // Devolver exige checklist de devolução; cancelar continua livre.
   function releaseReserva(reserva, status) {
+    if (status === "Devolvida" && !checklistValido(reserva.id, "devolucao")) {
+      setMessage(
+        `Falta o checklist de devolução do veículo ${reserva.placa}: o condutor precisa fazer o checklist de devolução no app (sem item crítico bloqueado) antes de encerrar a reserva.`,
+      );
+      return undefined;
+    }
     return runAction(
       reserva.id,
       async () => {
@@ -491,6 +597,30 @@ export default function ReservasGestao({ canEdit, user }) {
                 {reserva.aprovadoPor && (
                   <small>Aprovada por {reserva.aprovadoPor}</small>
                 )}
+                {reserva.status === "Solicitada" && reserva.driverId in pendenciasPorCondutor && (
+                  pendenciasPorCondutor[reserva.driverId]?.length ? (
+                    <div style={{ margin: "8px 0", border: "1px solid #b42318", borderRadius: 8, padding: "8px 10px" }}>
+                      <strong style={{ color: "#b42318" }}>
+                        Cadastro incompleto — não pode pegar carro:
+                      </strong>
+                      <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                        {pendenciasPorCondutor[reserva.driverId].map((pendencia) => (
+                          <li key={pendencia}>{pendencia}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : pendenciasPorCondutor[reserva.driverId] ? (
+                    <p style={{ margin: "6px 0", color: "#15803d", fontWeight: 700 }}>
+                      Cadastro completo — liberado para pegar carro.
+                    </p>
+                  ) : null
+                )}
+                {(reserva.status === "Aprovada" || reserva.status === "Em uso") && (
+                  <p style={{ margin: "6px 0" }}>
+                    Checklist de retirada: {checklistValido(reserva.id, "retirada") ? "registrado" : "pendente"} ·
+                    Checklist de devolução: {checklistValido(reserva.id, "devolucao") ? "registrado" : "pendente"}
+                  </p>
+                )}
               </div>
               <div style={actionsStyle}>
                 {reserva.status === "Solicitada" && (
@@ -515,6 +645,16 @@ export default function ReservasGestao({ canEdit, user }) {
                 )}
                 {(reserva.status === "Aprovada" || reserva.status === "Em uso") && (
                   <>
+                    {reserva.status === "Aprovada" && (
+                      <button
+                        type="button"
+                        className="solid-btn"
+                        disabled={Boolean(busyId)}
+                        onClick={() => marcarEmUso(reserva)}
+                      >
+                        Marcar em uso
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="solid-btn"
@@ -541,6 +681,27 @@ export default function ReservasGestao({ canEdit, user }) {
 
       {tab === "abastecimentos" && (
         <div className="panel" style={{ padding: 18, display: "grid", gap: 12 }}>
+          <div style={{ border: "1px solid #d5dee9", borderRadius: 10, padding: 14 }}>
+            <strong>Média de consumo por veículo</strong>
+            <p style={{ margin: "6px 0" }}>
+              Hodômetro × litros entre abastecimentos consecutivos do app: km rodados ÷ litros
+              do abastecimento seguinte.
+            </p>
+            {medias.length === 0 ? (
+              <p style={{ margin: 0 }}>Sem abastecimentos registrados pelo aplicativo.</p>
+            ) : (
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {medias.map((media) => (
+                  <li key={media.placa}>
+                    <strong>{media.placa}</strong>
+                    {media.mediaKmL !== null
+                      ? ` · média ${fmtNumber(media.mediaKmL, 2)} km/l · ${fmtNumber(media.kmRodados)} km rodados · ${fmtNumber(media.litros, 2)} L · último hodômetro ${fmtNumber(media.ultimoKm)} km`
+                      : ` · sem dados suficientes para a média (precisa de ao menos 2 abastecimentos com hodômetro crescente) · último hodômetro ${fmtNumber(media.ultimoKm)} km`}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {!loading && abastecimentos.length === 0 && (
             <p>Nenhum abastecimento registrado pelo aplicativo até o momento.</p>
           )}
@@ -563,6 +724,11 @@ export default function ReservasGestao({ canEdit, user }) {
                     {item.precoLitro ? ` · ${fmtMoney(item.precoLitro)}/L` : ""}
                     {item.valorTotal ? ` · total ${fmtMoney(item.valorTotal)}` : ""}
                     {item.posto ? ` · ${item.posto}` : ""}
+                  </p>
+                  <p style={{ margin: "6px 0" }}>
+                    {trechoPorAbastecimento[item.id] !== undefined
+                      ? `Média do trecho desde o abastecimento anterior: ${fmtNumber(trechoPorAbastecimento[item.id], 2)} km/l`
+                      : "Média do trecho: sem abastecimento anterior deste veículo para comparar"}
                   </p>
                   {hasLocation && (
                     <p style={{ margin: "6px 0" }}>

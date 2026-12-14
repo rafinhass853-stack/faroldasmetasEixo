@@ -33,3 +33,9 @@ npx eas-cli@latest build --platform android --profile preview
 ```
 
 Configure as variáveis públicas também no ambiente EAS. Não coloque credenciais administrativas no app.
+
+## Travas de cadastro e checklist (2026-12-13)
+
+- **Cadastro completo obrigatório para pegar carro:** celular, gestor imediato, CPF, RG, número/categoria/validade da CNH e iButton no cadastro, mais CNH, extrato de pontuação e termos assinados (iButton de telemetria e uso/guarda do veículo) anexados e conferidos como Regular. Pontuação ativa da CNH >= 40, CNH suspensa ou com impedimento bloqueia. A trava vale no app (não solicita), nas regras do Firestore (campos do cadastro) e na aprovação web (tudo, incluindo anexos e pontuação). Celular e gestor imediato o próprio condutor informa no app; ao conferir o extrato, o gestor informa a pontuação e o sistema passa a verificar automaticamente.
+- **Checklist obrigatório:** reserva só entra em uso com checklist de retirada concluído e só é marcada devolvida com checklist de devolução concluído (item crítico bloqueia).
+- **Média do veículo na web:** aba de abastecimentos do app calcula km/l entre abastecimentos consecutivos por placa (hodômetro + litros) e mostra a média por veículo.
