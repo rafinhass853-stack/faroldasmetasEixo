@@ -93,6 +93,70 @@ describe("gerador de PDF dos termos", () => {
     assert.ok(textos.includes("MOTORISTA") || true);
   });
 
+  test("modelo em branco: sem dados pessoais, campos em linhas, logo presente", () => {
+    const dadosPessoais = {
+      nome: "José Conceição Araújo",
+      rg: "12.345.678-9",
+      cpf: "123.456.789-00",
+      ibuttonCodigo: "TKUA",
+      matricula: "7964",
+      cidade: "São Paulo",
+      funcao: "Motorista",
+      endereco: "Rua Exemplo, 1",
+      categoriaVeiculo: "uso_dedicado",
+      marca: "Fiat",
+      modelo: "Strada",
+      placa: "ABC1D23",
+      centroCusto: "1234",
+      data: new Date(2026, 11, 14),
+      geradoEm: new Date(2026, 11, 14, 19, 50),
+    };
+    for (const gerar of [gerarPdfTermoBoton, gerarPdfTermoVeiculo]) {
+      const texto = textoPdf(gerar({ ...dadosPessoais, modeloManual: true }));
+      assert.ok(texto.startsWith("%PDF-1.4"));
+      assert.ok(texto.includes("/Subtype /Image")); // logo EIXO
+      assert.ok(texto.includes("Modelo em branco gerado pelo aplicativo"));
+      assert.ok(texto.includes("preencha todos os campos"));
+      // nenhum dado pessoal vaza para o modelo em branco
+      for (const vazamento of ["Concei", "12.345.678-9", "123.456.789-00", "TKUA", "7964", "ABC1D23", "Strada", "14 de dezembro"]) {
+        assert.ok(!texto.includes(vazamento), `vazou: ${vazamento}`);
+      }
+      assert.ok(texto.includes("______________________________")); // linhas p/ escrever à mão
+    }
+    const blocosVeiculo = blocosTermoVeiculo({ ...dadosPessoais, modeloManual: true });
+    const textos = blocosVeiculo.map((b) => b.texto || "").join("\n");
+    assert.ok(!textos.includes("( X )")); // categoria sem marcação
+    const dados = blocosVeiculo.find((b) => b.tipo === "dados");
+    assert.ok(dados.linhas.every(([, valor]) => /^_+$/.test(valor)));
+  });
+
+  test("sem veículo físico: dispensa placa e sai Não se aplica", () => {
+    const blocos = blocosTermoVeiculo({
+      nome: "Maria Silva",
+      categoriaVeiculo: "uso_eventual_pool",
+      placa: "ABC1D23",
+      marca: "Fiat",
+      modelo: "Strada",
+      centroCusto: "1234",
+      semVeiculoFisico: true,
+    });
+    const dados = blocos.find((b) => b.tipo === "dados");
+    assert.deepEqual(dados.linhas, [
+      ["Situação", "Não se aplica — sem veículo físico designado no momento"],
+    ]);
+    const texto = textoPdf(
+      gerarPdfTermoVeiculo({
+        nome: "Maria Silva",
+        categoriaVeiculo: "uso_eventual_pool",
+        placa: "ABC1D23",
+        semVeiculoFisico: true,
+      })
+    );
+    assert.ok(texto.includes("N\xe3o se aplica"));
+    assert.ok(!texto.includes("ABC1D23"));
+    assert.ok(texto.includes("/Subtype /Image"));
+  });
+
   test("código do iButton: normaliza e valida", () => {
     assert.equal(normalizarCodigoIbutton(" tkua "), "TKUA");
     assert.equal(validarCodigoIbutton("TKUA"), "");

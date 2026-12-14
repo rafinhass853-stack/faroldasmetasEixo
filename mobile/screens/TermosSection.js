@@ -47,11 +47,13 @@ function rotuloStatus(documento) {
   return "Aguardando conferência";
 }
 
-// Termos automáticos: o app gera o PDF já preenchido com os dados do
-// cadastro, o condutor BAIXA, assina a caneta (imprime, assina e
-// fotografa/escaneia) ou com assinatura gov.br/digital no PDF baixado,
-// e SOBE o arquivo assinado declarando o tipo de assinatura. Nada de
-// assinar com o dedo na tela (sem validade jurídica).
+// Termos: o condutor escolhe o modelo PREENCHIDO automaticamente com
+// os dados do cadastro ou o modelo EM BRANCO para preencher à mão.
+// Nos dois casos BAIXA o PDF (com logo EIXO), assina a caneta (imprime,
+// assina e fotografa/escaneia) ou com assinatura gov.br/digital no PDF
+// baixado, e SOBE o arquivo assinado declarando o tipo de assinatura.
+// Nada de assinar com o dedo na tela (sem validade jurídica). No termo
+// de veículo, quem não tem veículo físico designado dispensa a placa.
 export default function TermosSection({
   db,
   driverId,
@@ -74,8 +76,11 @@ export default function TermosSection({
   const [categoria, setCategoria] = useState("");
   const [assinaturaBoton, setAssinaturaBoton] = useState("");
   const [assinaturaVeiculo, setAssinaturaVeiculo] = useState("");
-  const [gerouBoton, setGerouBoton] = useState(false);
-  const [gerouVeiculo, setGerouVeiculo] = useState(false);
+  const [modoBoton, setModoBoton] = useState("automatico");
+  const [modoVeiculo, setModoVeiculo] = useState("automatico");
+  const [semVeiculoFisico, setSemVeiculoFisico] = useState(false);
+  const [gerouBoton, setGerouBoton] = useState("");
+  const [gerouVeiculo, setGerouVeiculo] = useState("");
   const [ocupado, setOcupado] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
@@ -184,7 +189,7 @@ export default function TermosSection({
     }
   }
 
-  async function baixarPdf(nomeArquivo, bytes, titulo) {
+  async function baixarPdf(nomeArquivo, bytes, titulo, manual = false) {
     const destino = FileSystem.cacheDirectory + nomeArquivo;
     await FileSystem.writeAsStringAsync(destino, bytesParaBase64(bytes), {
       encoding: FileSystem.EncodingType.Base64,
@@ -193,14 +198,36 @@ export default function TermosSection({
       await Sharing.shareAsync(destino, { mimeType: "application/pdf", dialogTitle: titulo });
     }
     setMensagem(
-      "Termo preenchido baixado. Assine a caneta (imprima, assine e fotografe/escaneie) " +
-        "ou assine com gov.br/assinatura digital no PDF, depois envie o arquivo assinado abaixo."
+      manual
+        ? "Modelo em branco baixado. Preencha todos os campos à mão, assine a caneta " +
+            "(fotografe/escaneie) ou assine com gov.br/assinatura digital, depois envie o " +
+            "arquivo assinado abaixo."
+        : "Termo preenchido baixado. Assine a caneta (imprima, assine e fotografe/escaneie) " +
+            "ou assine com gov.br/assinatura digital no PDF, depois envie o arquivo assinado abaixo."
     );
   }
 
   async function baixarTermoBoton() {
     setMensagem("");
     setErro("");
+    if (modoBoton === "manual") {
+      setOcupado("pdf-boton");
+      try {
+        const bytes = gerarPdfTermoBoton({ modeloManual: true, geradoEm: new Date() });
+        setGerouBoton("manual");
+        await baixarPdf(
+          "termo-boton-modelo-em-branco.pdf",
+          bytes,
+          "Termo de responsabilidade do iButton (Boton) — modelo em branco",
+          true
+        );
+      } catch (e) {
+        setErro("Não foi possível gerar o termo. Tente novamente.");
+      } finally {
+        setOcupado("");
+      }
+      return;
+    }
     const problema = validarCodigoIbutton(codigo);
     if (problema) {
       setErro(problema);
@@ -213,7 +240,7 @@ export default function TermosSection({
     setOcupado("pdf-boton");
     try {
       const bytes = gerarPdfTermoBoton({ ...dadosBase, ibuttonCodigo: codigoAtual });
-      setGerouBoton(true);
+      setGerouBoton("automatico");
       await baixarPdf(
         "termo-boton-" + codigoAtual + ".pdf",
         bytes,
@@ -239,12 +266,47 @@ export default function TermosSection({
   async function baixarTermoVeiculo() {
     setMensagem("");
     setErro("");
+    if (modoVeiculo === "manual") {
+      setOcupado("pdf-veiculo");
+      try {
+        const bytes = gerarPdfTermoVeiculo({ modeloManual: true, geradoEm: new Date() });
+        setGerouVeiculo("manual");
+        await baixarPdf(
+          "termo-veiculo-modelo-em-branco.pdf",
+          bytes,
+          "Termo de responsabilidade de uso e guarda de veículo — modelo em branco",
+          true
+        );
+      } catch (e) {
+        setErro("Não foi possível gerar o termo. Tente novamente.");
+      } finally {
+        setOcupado("");
+      }
+      return;
+    }
     if (!categoria) {
       setErro("Escolha a categoria do veículo para o termo.");
       return;
     }
     setOcupado("pdf-veiculo");
     try {
+      if (semVeiculoFisico) {
+        // Sem veículo físico designado: dispensa placa/marca/modelo.
+        const bytes = gerarPdfTermoVeiculo({
+          ...dadosBase,
+          funcao: condutor?.Cargo || "",
+          endereco: endereco.trim(),
+          categoriaVeiculo: categoria,
+          semVeiculoFisico: true,
+        });
+        setGerouVeiculo("sem-veiculo");
+        await baixarPdf(
+          "termo-veiculo-sem-veiculo-fisico.pdf",
+          bytes,
+          "Termo de responsabilidade de uso e guarda de veículo"
+        );
+        return;
+      }
       // Só carros cadastrados: reconfere a placa na base antes de gerar.
       const cadastrado = await verificarVeiculoCadastrado(db, placaBusca);
       const bytes = gerarPdfTermoVeiculo({
@@ -257,7 +319,7 @@ export default function TermosSection({
         placa: cadastrado.placa || cadastrado.id,
         centroCusto: centroCusto.trim(),
       });
-      setGerouVeiculo(true);
+      setGerouVeiculo("automatico");
       await baixarPdf(
         "termo-veiculo-" + plateId(cadastrado.placa || cadastrado.id) + ".pdf",
         bytes,
@@ -362,10 +424,31 @@ export default function TermosSection({
     );
   }
 
+  function seletorModo(modo, setModo) {
+    return (
+      <View style={{ gap: 8 }}>
+        <Texto>Como você quer o termo?</Texto>
+        <View style={s.chips}>
+          <Chip ativo={modo === "automatico"} onPress={() => setModo("automatico")}>
+            Preenchido automaticamente
+          </Chip>
+          <Chip ativo={modo === "manual"} onPress={() => setModo("manual")}>
+            Modelo em branco (preencher à mão)
+          </Chip>
+        </View>
+        <Texto>
+          {modo === "manual"
+            ? "Você baixa o modelo em branco, preenche todos os campos à mão, assina e envia o arquivo assinado."
+            : "O sistema preenche o termo com os dados do seu cadastro. Você só baixa, assina e envia o arquivo assinado."}
+        </Texto>
+      </View>
+    );
+  }
+
   return (
     <View style={{ gap: 14 }}>
       <Card>
-        <Titulo>Termo do iButton (Boton) — automático</Titulo>
+        <Titulo>Termo do iButton (Boton)</Titulo>
         <View style={s.linha}>
           <Selo>{rotuloStatus(docBoton)}</Selo>
           {docBoton?.ibuttonCodigo ? <Texto>Código do termo: {docBoton.ibuttonCodigo}</Texto> : null}
@@ -380,10 +463,11 @@ export default function TermosSection({
           </Texto>
         ) : null}
         <Texto>
-          Confira o código do seu iButton, baixe o termo já preenchido com seus dados, assine a
-          caneta ou pelo gov.br/assinatura digital e envie o arquivo assinado. Se trocar o
-          iButton, o sistema cobra um novo termo assinado.
+          Confira o código do seu iButton, baixe o termo, assine a caneta ou pelo
+          gov.br/assinatura digital e envie o arquivo assinado. Se trocar o iButton, o
+          sistema cobra um novo termo assinado.
         </Texto>
+        {seletorModo(modoBoton, setModoBoton)}
         <Campo
           label="Código do iButton"
           placeholder="Ex.: TKUA"
@@ -394,9 +478,15 @@ export default function TermosSection({
         <Botao secundario disabled={ocupado !== ""} onPress={salvarCodigo}>
           {ocupado === "codigo" ? "Salvando…" : "Salvar código do iButton"}
         </Botao>
-        <Campo label="Cidade (para a data do termo)" placeholder="Ex.: São Paulo" value={cidade} onChangeText={setCidade} />
+        {modoBoton === "automatico" ? (
+          <Campo label="Cidade (para a data do termo)" placeholder="Ex.: São Paulo" value={cidade} onChangeText={setCidade} />
+        ) : null}
         <Botao disabled={ocupado !== ""} onPress={baixarTermoBoton}>
-          {ocupado === "pdf-boton" ? "Gerando…" : "Baixar termo preenchido (PDF)"}
+          {ocupado === "pdf-boton"
+            ? "Gerando…"
+            : modoBoton === "manual"
+              ? "Baixar modelo em branco (PDF)"
+              : "Baixar termo preenchido (PDF)"}
         </Botao>
         {blocoEnvio({
           tipo: "termo_boton",
@@ -404,7 +494,8 @@ export default function TermosSection({
           setTipoAssinatura: setAssinaturaBoton,
           metadados: {
             ibuttonCodigo: codigoAtual,
-            geradoPeloApp: gerouBoton,
+            geradoPeloApp: gerouBoton === modoBoton,
+            modeloManual: modoBoton === "manual",
             tipoAssinatura: assinaturaBoton,
           },
           validarExtra: () => {
@@ -418,16 +509,34 @@ export default function TermosSection({
       </Card>
 
       <Card>
-        <Titulo>Termo de uso e guarda do veículo — automático</Titulo>
+        <Titulo>Termo de uso e guarda do veículo</Titulo>
         <View style={s.linha}>
           <Selo>{rotuloStatus(docVeiculo)}</Selo>
           {docVeiculo?.placa ? <Texto>Placa do termo: {docVeiculo.placa}</Texto> : null}
+          {docVeiculo?.semVeiculoFisico ? <Texto>Sem veículo físico designado</Texto> : null}
+          {docVeiculo?.modeloManual ? <Texto>Modelo em branco preenchido à mão</Texto> : null}
         </View>
         <Texto>
-          Informe a placa de um veículo cadastrado, escolha a categoria, baixe o termo já
-          preenchido, assine a caneta ou pelo gov.br/assinatura digital e envie o arquivo
-          assinado.
+          Baixe o termo, assine a caneta ou pelo gov.br/assinatura digital e envie o arquivo
+          assinado. Nem todos têm veículo físico: se esse é o seu caso, marque a opção abaixo
+          e não precisa informar placa.
         </Texto>
+        {seletorModo(modoVeiculo, setModoVeiculo)}
+        {modoVeiculo === "automatico" ? (
+          <View style={s.chips}>
+            <Chip ativo={semVeiculoFisico} onPress={() => setSemVeiculoFisico(!semVeiculoFisico)}>
+              {semVeiculoFisico ? "✓ " : ""}Não tenho veículo físico designado
+            </Chip>
+          </View>
+        ) : null}
+        {modoVeiculo === "automatico" && semVeiculoFisico ? (
+          <Texto>
+            Sem veículo físico, o termo sai com “Não se aplica — sem veículo físico designado
+            no momento” nos dados do veículo. Escolha só a categoria de uso abaixo.
+          </Texto>
+        ) : null}
+        {modoVeiculo === "automatico" && !semVeiculoFisico ? (
+          <>
         <Campo
           label="Placa do veículo cadastrado"
           placeholder="Ex.: ABC1234"
@@ -451,13 +560,17 @@ export default function TermosSection({
         <Campo label="Marca" placeholder="Marca do veículo" value={marca} onChangeText={setMarca} />
         <Campo label="Modelo" placeholder="Modelo do veículo" value={modelo} onChangeText={setModelo} />
         <Campo label="Centro de custo" placeholder="Centro de custo" value={centroCusto} onChangeText={setCentroCusto} />
+          </>
+        ) : null}
+        {modoVeiculo === "automatico" ? (
+          <>
         <Campo
           label="Endereço residencial (para o termo)"
           placeholder="Rua, número, bairro, cidade/UF"
           value={endereco}
           onChangeText={setEndereco}
         />
-        <Texto>Categoria do veículo:</Texto>
+        <Texto>Categoria de uso:</Texto>
         <View style={s.chips}>
           {CATEGORIAS_VEICULO_TERMO.map(([chave, rotulo]) => (
             <Chip key={chave} ativo={categoria === chave} onPress={() => setCategoria(chave)}>
@@ -465,26 +578,43 @@ export default function TermosSection({
             </Chip>
           ))}
         </View>
+          </>
+        ) : null}
         <Botao disabled={ocupado !== ""} onPress={baixarTermoVeiculo}>
-          {ocupado === "pdf-veiculo" ? "Gerando…" : "Baixar termo preenchido (PDF)"}
+          {ocupado === "pdf-veiculo"
+            ? "Gerando…"
+            : modoVeiculo === "manual"
+              ? "Baixar modelo em branco (PDF)"
+              : "Baixar termo preenchido (PDF)"}
         </Botao>
         {blocoEnvio({
           tipo: "termo_veiculo",
           tipoAssinatura: assinaturaVeiculo,
           setTipoAssinatura: setAssinaturaVeiculo,
           metadados: {
-            placa: plateId(placaBusca),
-            categoriaVeiculo: categoria,
-            geradoPeloApp: gerouVeiculo,
+            placa:
+              modoVeiculo === "manual" || semVeiculoFisico ? "" : plateId(placaBusca),
+            ...(modoVeiculo === "automatico" && categoria
+              ? { categoriaVeiculo: categoria }
+              : {}),
+            geradoPeloApp:
+              modoVeiculo === "manual"
+                ? gerouVeiculo === "manual"
+                : semVeiculoFisico
+                  ? gerouVeiculo === "sem-veiculo"
+                  : gerouVeiculo === "automatico",
+            modeloManual: modoVeiculo === "manual",
+            semVeiculoFisico: modoVeiculo === "automatico" && semVeiculoFisico,
             tipoAssinatura: assinaturaVeiculo,
           },
           validarExtra: () => {
-            if (plateId(placaBusca).length < 5) {
+            if (modoVeiculo === "manual") return true;
+            if (!semVeiculoFisico && plateId(placaBusca).length < 5) {
               setErro("Informe a placa do veículo do termo antes de enviar o assinado.");
               return false;
             }
             if (!categoria) {
-              setErro("Escolha a categoria do veículo antes de enviar o termo assinado.");
+              setErro("Escolha a categoria de uso antes de enviar o termo assinado.");
               return false;
             }
             return true;

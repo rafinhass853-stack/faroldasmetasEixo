@@ -45,15 +45,22 @@ service cloud.firestore {
     // sempre entrando como "Aguardando conferência".
     allow read: if isEditor() || isOwnDriver(recordId);
     allow create: if isEditor() || (isOwnDriver(recordId)
-     && request.resource.data.keys().hasOnly(['tipo','nome','path','status','origem','criadoEm','criadoEmLocal','ibuttonCodigo','placa','categoriaVeiculo','geradoPeloApp','tipoAssinatura'])
+     && request.resource.data.keys().hasOnly(['tipo','nome','path','status','origem','criadoEm','criadoEmLocal','ibuttonCodigo','placa','categoriaVeiculo','geradoPeloApp','tipoAssinatura','modeloManual','semVeiculoFisico'])
      && (!('ibuttonCodigo' in request.resource.data)
          || (request.resource.data.ibuttonCodigo is string
              && request.resource.data.ibuttonCodigo.size() >= 1
              && request.resource.data.ibuttonCodigo.size() <= 20))
      && (!('placa' in request.resource.data)
          || (request.resource.data.placa is string
-             && request.resource.data.placa.size() >= 5
-             && request.resource.data.placa.size() <= 10))
+             && request.resource.data.placa.size() <= 10
+             // Placa vazia só no modelo em branco ou sem veículo físico
+             && (request.resource.data.placa.size() >= 5
+                 || request.resource.data.get('modeloManual', false) == true
+                 || request.resource.data.get('semVeiculoFisico', false) == true)))
+     && (!('modeloManual' in request.resource.data)
+         || request.resource.data.modeloManual is bool)
+     && (!('semVeiculoFisico' in request.resource.data)
+         || request.resource.data.semVeiculoFisico is bool)
      && (!('categoriaVeiculo' in request.resource.data)
          || request.resource.data.categoriaVeiculo in ['beneficios','uso_eventual_pool','uso_dedicado','operacionais'])
      && (!('geradoPeloApp' in request.resource.data)

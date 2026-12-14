@@ -66,8 +66,24 @@ function dataHoraBR(data) {
 
 // ---------- Blocos dos termos (texto integral dos DOCX oficiais) ----------
 
-export function blocosTermoBoton(dados = {}) {
+// Modelo em branco (preencher à mão): mesmo texto integral e logo,
+// mas nenhum dado pessoal — todos os campos viram linhas em branco,
+// inclusive cidade/data e nome sob a assinatura.
+function dadosEfetivos(dados) {
+  if (!dados.modeloManual) return dados;
+  return { modeloManual: true, geradoEm: dados.geradoEm };
+}
+
+function linhaCidadeData(dados) {
+  if (dados.modeloManual) {
+    return `${campo("", 22)}, ${campo("", 4)} de ${campo("", 18)} de ${campo("", 6)}.`;
+  }
   const { dia, mes, ano } = dataExtenso(dados.data);
+  return `${campo(dados.cidade, 22)}, ${dia} de ${mes} de ${ano}.`;
+}
+
+export function blocosTermoBoton(dadosBrutos = {}) {
+  const dados = dadosEfetivos(dadosBrutos);
   return [
     { tipo: "titulo", texto: "TERMO DE RESPONSABILIDADE DE USO E GUARDA DE IDENTIFICADOR (BOTON) TELEMETRIA" },
     {
@@ -100,10 +116,7 @@ export function blocosTermoBoton(dados = {}) {
       texto: "Por fim, me comprometo a devolver o dispositivo ao meu gestor imediato no caso de saída da empresa.",
     },
     { tipo: "espaco" },
-    {
-      tipo: "paragrafo",
-      texto: `${campo(dados.cidade, 22)}, ${dia} de ${mes} de ${ano}.`,
-    },
+    { tipo: "paragrafo", texto: linhaCidadeData(dados) },
     { tipo: "espaco" },
     {
       tipo: "assinatura",
@@ -147,9 +160,10 @@ const ITENS_VEICULO_CATEGORIA = [
   ["operacionais", "Para veículos da categoria Veículos Operacionais: O uso é integral em campo para as atividades operacionais. O pernoite do veículo deve ocorrer em estabelecimentos da empresa ou locais previamente autorizados pela gestão. É obrigatória a realização de checklist diário ou a cada troca de turno. Qualquer desvio ou ocorrência deve ser reportado imediatamente ao Centro de Controle Operacional (CCO)."],
 ];
 
-export function blocosTermoVeiculo(dados = {}) {
-  const { dia, mes, ano } = dataExtenso(dados.data);
+export function blocosTermoVeiculo(dadosBrutos = {}) {
+  const dados = dadosEfetivos(dadosBrutos);
   const categoria = dados.categoriaVeiculo || "";
+  const semVeiculoFisico = !dados.modeloManual && !!dadosBrutos.semVeiculoFisico;
   return [
     { tipo: "titulo", texto: "TERMO DE RESPONSABILIDADE" },
     { tipo: "subtitulo", texto: "USO E GUARDA DE VEÍCULOS" },
@@ -174,16 +188,24 @@ export function blocosTermoVeiculo(dados = {}) {
       tipo: "item",
       texto: `(${categoria === chave ? " X " : "____"}) ${texto}`,
     })),
-    {
-      tipo: "dados",
-      titulo: "Dados do Veículo:",
-      linhas: [
-        ["Marca", campo(dados.marca, 18)],
-        ["Modelo", campo(dados.modelo, 24)],
-        ["Placa", campo(dados.placa, 18)],
-        ["Centro de Custo", campo(dados.centroCusto, 18)],
-      ],
-    },
+    semVeiculoFisico
+      ? {
+          // Nem todos têm veículo físico designado: dispensa placa,
+          // marca, modelo e centro de custo no termo.
+          tipo: "dados",
+          titulo: "Dados do Veículo:",
+          linhas: [["Situação", "Não se aplica — sem veículo físico designado no momento"]],
+        }
+      : {
+          tipo: "dados",
+          titulo: "Dados do Veículo:",
+          linhas: [
+            ["Marca", campo(dados.marca, 18)],
+            ["Modelo", campo(dados.modelo, 24)],
+            ["Placa", campo(dados.placa, 18)],
+            ["Centro de Custo", campo(dados.centroCusto, 18)],
+          ],
+        },
     {
       tipo: "paragrafo",
       texto:
@@ -202,10 +224,7 @@ export function blocosTermoVeiculo(dados = {}) {
         "responsabilidade por uso indevido. Este termo integra o contrato de trabalho.",
     },
     { tipo: "espaco" },
-    {
-      tipo: "paragrafo",
-      texto: `${campo(dados.cidade, 22)}, ${dia} de ${mes} de ${ano}.`,
-    },
+    { tipo: "paragrafo", texto: linhaCidadeData(dados) },
     { tipo: "espaco" },
     {
       tipo: "assinatura",
@@ -575,7 +594,9 @@ function montarPdf(paginas) {
 
 function gerarPdf(blocos, dados) {
   const geradoEm = dados.geradoEm instanceof Date ? dados.geradoEm : new Date();
-  const rodape = `Termo gerado pelo aplicativo em ${dataHoraBR(geradoEm)}${dados.matricula ? `, matrícula ${dados.matricula}` : ""} — assine a caneta ou com assinatura gov.br/digital e envie o arquivo assinado pelo app.`;
+  const rodape = dados.modeloManual
+    ? `Modelo em branco gerado pelo aplicativo em ${dataHoraBR(geradoEm)} — preencha todos os campos à mão, assine a caneta ou com assinatura gov.br/digital e envie o arquivo assinado pelo app.`
+    : `Termo gerado pelo aplicativo em ${dataHoraBR(geradoEm)}${dados.matricula ? `, matrícula ${dados.matricula}` : ""} — assine a caneta ou com assinatura gov.br/digital e envie o arquivo assinado pelo app.`;
   return montarPdf(paginar(blocos, rodape));
 }
 
