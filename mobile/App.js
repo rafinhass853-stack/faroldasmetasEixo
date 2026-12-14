@@ -9,6 +9,7 @@ import ViagemScreen from "./screens/ViagemScreen";
 import PneusScreen from "./screens/PneusScreen";
 import DocumentosVeiculoScreen from "./screens/DocumentosVeiculoScreen";
 import InfracoesScreen from "./screens/InfracoesScreen";
+import InicioScreen from "./screens/InicioScreen";
 import VeiculosOnlineScreen from "./screens/VeiculosOnlineScreen";
 import { iniciarPresenca } from "./services/presenca";
 import React, { useState, useEffect } from "react";
@@ -38,6 +39,7 @@ let db;
 let storage;
 const DRAFTS_KEY = "eixo-sp-drafts-v1";
 const TABS = [
+  ["inicio", "Início"],
   ["consulta", "Veículo"],
   ["reservas", "Pool · Reserva"],
   ["checklist", "Checklist"],
@@ -69,7 +71,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState(null);
-  const [tab, setTab] = useState("consulta");
+  const [tab, setTab] = useState("inicio");
   // Consulta por placa (leitura pública de documentacao_veiculos)
   const [plate, setPlate] = useState("");
   const [plateResult, setPlateResult] = useState(null);
@@ -223,6 +225,7 @@ export default function App() {
               ))}
             </View>
 
+            {tab === "inicio" && driverId && <InicioScreen db={db} driverId={driverId} profile={profile} irPara={setTab} />}
             {tab === "bases" && <BasesConsulta db={db}/>}
             {tab === "consulta" && (
               <View style={s.card}>
