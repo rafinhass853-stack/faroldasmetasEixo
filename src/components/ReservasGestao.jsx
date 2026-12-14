@@ -313,6 +313,25 @@ export default function ReservasGestao({ canEdit, user }) {
         }
         const placa = plateId(reserva.placa);
         if (!placa) throw new Error("Reserva sem placa válida.");
+        // Regra de veículo: diesel exige teste de fumaça preta anexado,
+        // conferido (Regular) e dentro da validade para liberar o carro.
+        const veiculoSnap = await getDoc(doc(db, "veiculos", placa));
+        const veiculo = veiculoSnap.exists() ? veiculoSnap.data() : {};
+        const combustivel = String(veiculo.combustivel || veiculo.dadosCrlv?.combustivel || "").toLowerCase();
+        if (combustivel.includes("diesel")) {
+          const fumacaSnap = await getDocs(collection(db, "veiculos", placa, "documentos"));
+          const laudos = fumacaSnap.docs
+            .map((item) => ({ id: item.id, ...item.data() }))
+            .filter((item) => item.tipo === "fumaca_preta" && !item.config)
+            .sort((a, b) => Number(b.criadoEmLocal || 0) - Number(a.criadoEmLocal || 0));
+          const laudo = laudos[0];
+          const vencido = laudo?.validade && new Date(laudo.validade + "T23:59:59") < new Date();
+          if (!laudo || laudo.status !== "Regular" || vencido) {
+            throw new Error(
+              `Veículo ${reserva.placa} é a diesel e está sem teste de fumaça preta ${!laudo ? "anexado" : vencido ? "dentro da validade" : "conferido como Regular"}. Anexe e confira o laudo nos documentos do veículo antes de aprovar.`,
+            );
+          }
+        }
         const reservaRef = doc(db, "reservas", reserva.id);
         const slotRefs = starts.map((start) =>
           doc(db, "reservas_slots", `${placa}_${Math.floor(start / 60000)}`),
