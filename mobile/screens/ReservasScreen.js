@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -8,6 +8,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -79,8 +80,67 @@ function escaparIcs(texto) {
     .replace(/\n/g, "\\n");
 }
 
+
+// Busca direcionada por placa (escala: nunca baixa a frota inteira).
+// Prefixo no campo placa com limit(8); fallback por id normalizado
+// (placa sem hífen) quando o prefixo não encontra — cobre placas
+// gravadas com hífen/caixa variada.
+async function buscarVeiculosPorPlaca(db, termoBruto) {
+  const termo = plateId(termoBruto);
+  if (termo.length < 3) return [];
+  const snap = await getDocs(
+    query(
+      collection(db, "documentacao_veiculos"),
+      where("placa", ">=", termo),
+      where("placa", "<=", termo + "\uf8ff"),
+      limit(8)
+    )
+  );
+  let lista = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((v) => v.placa && plateId(v.placa).startsWith(termo));
+  if (!lista.length || termo.length >= 7) {
+    const direto = await getDoc(doc(db, "documentacao_veiculos", termo));
+    if (direto.exists() && direto.data().placa && !lista.some((v) => v.id === direto.id)) {
+      lista = [{ id: direto.id, ...direto.data() }, ...lista].slice(0, 8);
+    }
+  }
+  return lista.sort((a, b) => String(a.placa).localeCompare(String(b.placa)));
+}
+
+function useBuscaPlaca(db, busca, setErro) {
+  const [resultados, setResultados] = useState([]);
+  const [buscando, setBuscando] = useState(false);
+  useEffect(() => {
+    const termo = plateId(busca);
+    if (termo.length < 3) {
+      setResultados([]);
+      setBuscando(false);
+      return undefined;
+    }
+    let ativo = true;
+    setBuscando(true);
+    const timer = setTimeout(() => {
+      buscarVeiculosPorPlaca(db, termo)
+        .then((lista) => {
+          if (ativo) setResultados(lista);
+        })
+        .catch(() => {
+          if (ativo) setErro("Não foi possível buscar a placa. Verifique a conexão.");
+        })
+        .finally(() => {
+          if (ativo) setBuscando(false);
+        });
+    }, 400);
+    return () => {
+      ativo = false;
+      clearTimeout(timer);
+    };
+  }, [db, busca, setErro]);
+  return { resultados, buscando };
+}
+
 export default function ReservasScreen({ db, storage, driverId, profile }) {
-  const [veiculos, setVeiculos] = useState([]);
   const [busca, setBusca] = useState("");
   const [selecionado, setSelecionado] = useState(null);
   const [dataInicio, setDataInicio] = useState("");
@@ -120,21 +180,9 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
     return () => { ativo = false; };
   }, [db, driverId]);
 
+  const { resultados: filtrados, buscando } = useBuscaPlaca(db, busca, setErro);
+
   useEffect(() => {
-    let ativo = true;
-    getDocs(collection(db, "documentacao_veiculos"))
-      .then((snap) => {
-        if (!ativo) return;
-        setVeiculos(
-          snap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((v) => v.placa)
-            .sort((a, b) => String(a.placa).localeCompare(String(b.placa)))
-        );
-      })
-      .catch(() => {
-        if (ativo) setErro("Não foi possível carregar a lista de veículos. Verifique a conexão.");
-      });
     const cancelar = onSnapshot(
       query(collection(db, "reservas"), where("driverId", "==", driverId)),
       (snap) => {
@@ -149,16 +197,9 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
       () => setErro("Não foi possível consultar suas reservas. Verifique a conexão.")
     );
     return () => {
-      ativo = false;
       cancelar();
     };
   }, [db, driverId]);
-
-  const filtrados = useMemo(() => {
-    const termo = plateId(busca);
-    const lista = termo ? veiculos.filter((v) => plateId(v.placa).includes(termo)) : veiculos;
-    return lista.slice(0, 8);
-  }, [veiculos, busca]);
 
   async function solicitar() {
     setMensagem("");
@@ -348,6 +389,15 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
           value={busca}
           onChangeText={setBusca}
         />
+        <Texto>
+          {plateId(busca).length < 3
+            ? "Digite ao menos 3 caracteres da placa para buscar."
+            : buscando
+              ? "Buscando placa…"
+              : filtrados.length
+                ? "Toque na placa para selecionar o veículo."
+                : "Nenhum veículo encontrado para essa placa."}
+        </Texto>
         <View style={s.chips}>
           {filtrados.map((veiculo) => (
             <Chip
