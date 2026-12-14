@@ -56,7 +56,7 @@ const TABS = [
   ["docsVeiculo", "Docs do veículo", "escudo", "CRLV e documentos do carro"],
   ["infracoes", "Minhas infrações", "infracao", "Multas da minha matrícula"],
   ["online", "Veículos online", "localizacao", "Posição dos veículos"],
-  ["bases", "Bases operacionais", "bases", "Cercas e bases da operação"],
+  ["bases", "Mapa / Cercas", "localizacao", "Sua localização e cercas das bases"],
   ["manutencao", "Manutenção", "manutencao", "Corretiva e preventiva"],
   ["pendencias", "Pendências", "pendencias", "Rascunhos neste aparelho"],
 ];

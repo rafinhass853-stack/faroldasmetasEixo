@@ -1,5 +1,115 @@
-import L from "leaflet";import "leaflet/dist/leaflet.css";import {googleHybrid} from "./services/googleHybrid";
-const map=L.map("map").setView([-22.1,-48.1],7);const group=L.layerGroup().addTo(map);
-googleHybrid(L,map).catch(e=>document.getElementById("error").textContent=e.message);
-function receive(e){try{const data=JSON.parse(e.data);if(data.type!=="bases")return;group.clearLayers();const all=[];let chosen;for(const b of data.rows){const p=b.vertices.filter(v=>Number.isFinite(v.lat)&&Number.isFinite(v.lng)).map(v=>[v.lat,v.lng]);if(p.length<3)continue;const poly=L.polygon(p,{color:b.id===data.selected?"#facc15":"#38bdf8",fillOpacity:.18}).addTo(group);const label=document.createElement("span");label.textContent=b.nome;poly.bindTooltip(label);all.push(...p);if(b.id===data.selected)chosen=poly.getBounds();}if(chosen||all.length)map.fitBounds(chosen||L.latLngBounds(all),{padding:[20,20],maxZoom:18});}catch{}}
-window.addEventListener("message",receive);document.addEventListener("message",receive);window.ReactNativeWebView?.postMessage("ready");
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { googleHybrid } from "./services/googleHybrid";
+
+// Mapa da tela "Mapa e cercas" do app do condutor (WebView).
+// Mensagens do app (postMessage, JSON):
+//   { type: "bases", rows: [{ id, nome, vertices: [{lat,lng}] }], selected }
+//   { type: "localizacao", lat, lng, precisao, centralizar }
+// Mesma camada de tiles da web (Google Satellite Hybrid), sem novas
+// APIs/credenciais. A posição do condutor é só exibida aqui — nada é
+// gravado a partir desta página.
+
+const map = L.map("map").setView([-22.1, -48.1], 7);
+const group = L.layerGroup().addTo(map);
+googleHybrid(L, map).catch((e) => {
+  document.getElementById("error").textContent = e.message;
+});
+
+let assinaturaBases = "";
+let marcador = null;
+let circuloPrecisao = null;
+
+function desenharBases(data) {
+  // Só redesenha/reenquadra quando a lista ou a seleção muda — assim a
+  // posição ao vivo não fica brigando com o enquadramento das cercas.
+  const assinatura = JSON.stringify([
+    data.selected || "",
+    (data.rows || []).map((b) => [b.id, b.nome, (b.vertices || []).length]),
+  ]);
+  if (assinatura === assinaturaBases) return;
+  assinaturaBases = assinatura;
+
+  group.clearLayers();
+  const all = [];
+  let chosen;
+  for (const b of data.rows || []) {
+    const p = (b.vertices || [])
+      .filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+      .map((v) => [v.lat, v.lng]);
+    if (p.length < 3) continue;
+    const selecionada = b.id === data.selected;
+    const poly = L.polygon(p, {
+      color: selecionada ? "#facc15" : "#38bdf8",
+      weight: selecionada ? 3 : 2,
+      fillOpacity: selecionada ? 0.28 : 0.18,
+    }).addTo(group);
+    const label = document.createElement("span");
+    label.textContent = b.nome;
+    poly.bindTooltip(label);
+    all.push(...p);
+    if (selecionada) chosen = poly.getBounds();
+  }
+  if (chosen || all.length) {
+    map.fitBounds(chosen || L.latLngBounds(all), { padding: [20, 20], maxZoom: 18 });
+  }
+}
+
+function desenharLocalizacao(data) {
+  const { lat, lng, precisao, centralizar } = data;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const posicao = [lat, lng];
+
+  if (!marcador) {
+    marcador = L.marker(posicao, {
+      icon: L.divIcon({
+        className: "condutor-posicao",
+        html: '<span class="condutor-pulso"></span><span class="condutor-ponto"></span>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      }),
+      zIndexOffset: 1000,
+    }).addTo(map);
+    const label = document.createElement("span");
+    label.textContent = "Você está aqui";
+    marcador.bindTooltip(label);
+  } else {
+    marcador.setLatLng(posicao);
+  }
+
+  if (Number.isFinite(precisao) && precisao > 0) {
+    if (!circuloPrecisao) {
+      circuloPrecisao = L.circle(posicao, {
+        radius: precisao,
+        color: "#2563eb",
+        weight: 1,
+        fillColor: "#2563eb",
+        fillOpacity: 0.15,
+      }).addTo(map);
+    } else {
+      circuloPrecisao.setLatLng(posicao);
+      circuloPrecisao.setRadius(precisao);
+    }
+  } else if (circuloPrecisao) {
+    circuloPrecisao.remove();
+    circuloPrecisao = null;
+  }
+
+  if (centralizar) {
+    map.setView(posicao, Math.max(map.getZoom(), 16));
+  }
+}
+
+function receive(e) {
+  try {
+    const data = JSON.parse(e.data);
+    if (data.type === "bases") desenharBases(data);
+    else if (data.type === "localizacao") desenharLocalizacao(data);
+  } catch {
+    // Mensagem que não é nossa: ignora.
+  }
+}
+
+window.addEventListener("message", receive);
+document.addEventListener("message", receive);
+window.ReactNativeWebView?.postMessage("ready");
