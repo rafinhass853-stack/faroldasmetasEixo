@@ -471,9 +471,18 @@ export default function ReservasGestao({ canEdit, user }) {
                 <p style={{ margin: "6px 0" }}>
                   {fmtDateTime(reserva.inicio)} → {fmtDateTime(reserva.fim)}
                 </p>
+                {(reserva.localRetirada || reserva.categoria || reserva.passageiros) && (
+                  <p style={{ margin: "6px 0" }}>
+                    {[
+                      reserva.localRetirada ? `Local de retirada: ${reserva.localRetirada}` : "",
+                      reserva.categoria ? `Categoria: ${reserva.categoria}` : "",
+                      reserva.passageiros ? `Passageiros: ${reserva.passageiros}` : "",
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                )}
                 {(reserva.destino || reserva.motivo) && (
                   <p style={{ margin: "6px 0" }}>
-                    {[reserva.destino, reserva.motivo].filter(Boolean).join(" · ")}
+                    {[reserva.destino ? `Destino: ${reserva.destino}` : "", reserva.motivo ? `Motivo: ${reserva.motivo}` : ""].filter(Boolean).join(" · ")}
                   </p>
                 )}
                 {reserva.status === "Recusada" && reserva.motivoRecusa && (
@@ -623,7 +632,7 @@ export default function ReservasGestao({ canEdit, user }) {
                 <div style={{ minWidth: 280, flex: "1 1 380px" }}>
                   <strong>
                     <ClipboardCheck size={15} /> {item.placa || "Placa não informada"} ·{" "}
-                    {item.tipo === "devolucao" ? "Devolução" : "Retirada (check-in)"}
+                    {item.motivoChecklist || (item.tipo === "devolucao" ? "Devolução" : "Retirada (check-in)")}
                   </strong>{" "}
                   <StatusPill status={item.status} />
                   <p style={{ margin: "6px 0" }}>
@@ -645,6 +654,13 @@ export default function ReservasGestao({ canEdit, user }) {
                     </ul>
                   )}
                   {item.observacoes && <p style={{ margin: "6px 0" }}>Observações: {item.observacoes}</p>}
+                  {Number.isFinite(Number(item.latitude)) && Number(item.latitude) !== 0 && (
+                    <p style={{ margin: "6px 0" }}>
+                      <a href={`https://www.openstreetmap.org/?mlat=${item.latitude}&mlon=${item.longitude}#map=17/${item.latitude}/${item.longitude}`} target="_blank" rel="noreferrer">
+                        Localização do checklist no mapa
+                      </a>
+                    </p>
+                  )}
                   {fotos.length === 0 && <p style={{ margin: "6px 0" }}>Sem fotos anexadas.</p>}
                 </div>
                 <div style={actionsStyle}>

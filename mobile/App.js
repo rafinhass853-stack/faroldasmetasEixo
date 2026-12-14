@@ -13,7 +13,7 @@ import VeiculosOnlineScreen from "./screens/VeiculosOnlineScreen";
 import { iniciarPresenca } from "./services/presenca";
 import React, { useState, useEffect } from "react";
 import { SafeAreaView, View, Image, Text, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
-import { getFirestore, doc, getDoc } from "firebase/firestore";
+import { getFirestore, doc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { initializeApp } from "firebase/app";
 import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithCustomToken, signOut } from "firebase/auth";
@@ -161,13 +161,26 @@ export default function App() {
 
   async function saveMaintenance() {
     if (!maintPlate.trim() || !maintDesc.trim()) { setDraftMsg("Informe a placa e a descrição da falha."); return; }
-    const draft = {
-      kind: "manutencao", tipo: maintType, placa: plateId(maintPlate), descricao: maintDesc.trim(),
-      km: maintKm, checklist: checklistPreventiva.filter((c) => checks[c]), createdAt: new Date().toISOString(),
-    };
-    await saveDraft(draft);
-    setDraftMsg("Rascunho salvo neste aparelho. Mostre-o a um editor para validar e lançar no sistema — ainda não foi enviado ao Firestore.");
-    setMaintDesc(""); setMaintKm("");
+    if (!driverId) { setDraftMsg("Sessão sem vínculo de condutor. Saia e entre novamente pela matrícula."); return; }
+    try {
+      const itens = checklistPreventiva.filter((c) => checks[c]);
+      await addDoc(collection(db, "solicitacoes_mobile"), {
+        driverId,
+        matricula: String(profile?.matricula || ""),
+        nomeCondutor: String(profile?.nome || ""),
+        placa: plateId(maintPlate),
+        tipo: maintType === "Preventiva" ? "manutencao_preventiva" : "manutencao_corretiva",
+        titulo: "Manutenção " + maintType,
+        descricao: maintDesc.trim() + (maintKm ? " | Hodômetro: " + maintKm + " km" : "") + (itens.length ? " | Checklist preventiva: " + itens.join(", ") : ""),
+        dataPreferida: "",
+        status: "Solicitada",
+        criadoEm: serverTimestamp(),
+      });
+      setDraftMsg("Solicitação de manutenção enviada. A equipe de Frotas recebe na versão web e você acompanha na aba Solicitações.");
+      setMaintDesc(""); setMaintKm(""); setChecks({});
+    } catch (e) {
+      setDraftMsg("Não foi possível enviar. Verifique a conexão e tente novamente.");
+    }
   }
 
 
@@ -255,7 +268,7 @@ export default function App() {
                   </Pressable>
                 ))}
                 <Text style={s.text}>Foto de avaria do veículo da reserva: use a aba Checklist.</Text>
-                <Pressable style={s.button} onPress={saveMaintenance}><Text style={s.buttonText}>Salvar rascunho no aparelho</Text></Pressable>
+                <Pressable style={s.button} onPress={saveMaintenance}><Text style={s.buttonText}>Enviar solicitação</Text></Pressable>
                 {draftMsg ? <Text style={s.text}>{draftMsg}</Text> : null}
               </View>
             )}
