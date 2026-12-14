@@ -6,6 +6,8 @@ import { Activity, ArrowDownToLine, Bell, CheckCircle2, ClipboardList, Database,
 import { db } from "../services/firebase";
 import { ALERT_CATEGORIES, FLEET_MENU, fleetPageLabel } from "../data/fleetMenu";
 import FleetModuleWorkspace from "./FleetModuleWorkspace.jsx";
+import ReservasGestao from "./ReservasGestao.jsx";
+import SolicitacoesGestao from "./SolicitacoesGestao.jsx";
 import KpiCards from "./ui/KpiCards.jsx";
 import SlideOverDrawer from "./ui/SlideOverDrawer.jsx";
 import StatusBadge from "./ui/StatusBadge.jsx";
@@ -251,6 +253,8 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
   const isList = section === "listas";
 
   if (isChecklist && section === "veiculo") return <VehicleImport canEdit={canEdit}/>;
+  // Reservas do app do condutor: aprovação, abastecimentos, checklists e modelos de termos.
+  if (isChecklist && section === "compartilhamento_veiculo_pool") return <><ReservasGestao canEdit={canEdit} user={user}/><SolicitacoesGestao canEdit={canEdit} user={user}/></>;
   if (isChecklist) return <FleetModuleWorkspace moduleId={section} records={operacoes} canEdit={canEdit} user={user} onRefresh={loadData}/>;
 
   if (group === "abastecimento" && section === "paineis") {

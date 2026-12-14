@@ -6,6 +6,19 @@ service cloud.firestore {
     && request.auth.token.get('firebase',{}).get('sign_in_provider','') == 'password'
     && (request.auth.token.get('email','') in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com'] || request.auth.token.get('role','') == 'admin');
   }
+  // Condutor do app mobile: token emitido pela Cloud Function driverLogin a
+  // partir da matrícula cadastrada em condutores, com claims role/driverId.
+  function isCondutor() {
+   return request.auth != null
+    && request.auth.token.get('role','') == 'condutor'
+    && request.auth.token.get('driverId','') != '';
+  }
+  function driverId() {
+   return request.auth.token.get('driverId','');
+  }
+  function isOwnDriver(id) {
+   return isCondutor() && driverId() == id;
+  }
   match /publicConfig/{configId} {
    allow read: if true;
    allow create, update: if isEditor();
@@ -26,7 +39,18 @@ service cloud.firestore {
   }
   match /condutores/{recordId} {
    match /documentos/{documentId} {
-    allow read, create, update: if isEditor();
+    // Gestor confere; condutor lê e envia somente os próprios documentos,
+    // sempre entrando como "Aguardando conferência".
+    allow read: if isEditor() || isOwnDriver(recordId);
+    allow create: if isEditor() || (isOwnDriver(recordId)
+     && request.resource.data.keys().hasOnly(['tipo','nome','path','status','origem','criadoEm','criadoEmLocal'])
+     && request.resource.data.tipo in ['cnh','extrato_pontuacao','termo_veiculo','termo_boton']
+     && request.resource.data.status == 'Aguardando conferência'
+     && request.resource.data.origem == 'mobile'
+     && request.resource.data.nome is string
+     && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 200
+     && request.resource.data.path == 'condutores/' + recordId + '/' + request.resource.data.tipo + '/' + documentId);
+    allow update: if isEditor();
     allow delete: if false;
    }
    allow read, create, update: if isEditor();
@@ -52,7 +76,20 @@ service cloud.firestore {
   }
   match /documentacao_veiculos/{plateId} {
    allow read: if true;
-   allow create, update: if isEditor();
+   allow create: if isEditor();
+   // kmAtual é o hodômetro oficial do veículo. O condutor só o eleva junto
+   // com um abastecimento do app na mesma transação (getAfter nos dois
+   // sentidos): nunca menor que o atual e sempre vinculado ao lançamento.
+   allow update: if isEditor() || (isCondutor()
+    && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['kmAtual','kmAtualizadoEm','kmOrigem','kmUltimoAbastecimentoId'])
+    && request.resource.data.kmAtual is number
+    && request.resource.data.kmAtual >= resource.data.get('kmAtual', 0)
+    && request.resource.data.kmAtual <= 9999999
+    && request.resource.data.kmOrigem == 'abastecimento_mobile'
+    && getAfter(/databases/$(database)/documents/abastecimentos_mobile/$(request.resource.data.kmUltimoAbastecimentoId)).data.hodometro == request.resource.data.kmAtual
+    && getAfter(/databases/$(database)/documents/abastecimentos_mobile/$(request.resource.data.kmUltimoAbastecimentoId)).data.placaId == plateId
+    && getAfter(/databases/$(database)/documents/abastecimentos_mobile/$(request.resource.data.kmUltimoAbastecimentoId)).data.driverId == driverId());
    allow delete: if false;
   }
   match /{base}/{recordId} {
@@ -73,9 +110,156 @@ service cloud.firestore {
    allow list, create, update, delete: if false;
   }
   match /bases_operacionais/{baseId} {
-   allow read: if isEditor() || (request.auth != null && request.auth.token.get('role','') == 'condutor' && request.auth.token.get('driverId','') != '');
+   allow read: if isEditor() || isCondutor();
    allow create, update: if isEditor() && request.resource.data.keys().hasOnly(['nome','cidade','bairro','endereco','vertices','atualizadoEm']) && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 150 && request.resource.data.cidade is string && request.resource.data.cidade.size() > 0 && request.resource.data.vertices is list && request.resource.data.vertices.size() >= 3 && request.resource.data.vertices.size() <= 500;
    allow delete: if isEditor();
+  }
+  // Última localização conhecida do celular, vinculada à matrícula. O app
+  // grava no máximo 1x a cada 15 min e só se o condutor se deslocou.
+  match /presenca_condutores/{presenceId} {
+   allow read: if isEditor() || isOwnDriver(presenceId);
+   allow create, update: if isOwnDriver(presenceId)
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nome','latitude','longitude','precisao','atualizadoEm','origem'])
+    && request.resource.data.driverId == presenceId
+    && request.resource.data.matricula is string && request.resource.data.matricula.size() <= 20
+    && request.resource.data.nome is string && request.resource.data.nome.size() <= 150
+    && request.resource.data.latitude is number
+    && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
+    && request.resource.data.longitude is number
+    && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180
+    && request.resource.data.origem == 'mobile';
+   allow delete: if isEditor();
+  }
+  // Modelos dos termos publicados pelo gestor na web para download no app.
+  match /modelos_documentos/{tipo} {
+   allow read: if isEditor() || isCondutor();
+   allow create, update: if isEditor() && tipo in ['termo_veiculo','termo_boton'];
+   allow delete: if isEditor();
+  }
+  // Reserva de carro solicitada pelo condutor; aprovação é do gestor.
+  match /reservas/{reservaId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','modelo','inicio','fim','localRetirada','categoria','passageiros','destino','motivo','status','criadoEm','atualizadoEm'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.status == 'Solicitada'
+    && request.resource.data.placa is string
+    && request.resource.data.placa.size() >= 5 && request.resource.data.placa.size() <= 10
+    && request.resource.data.inicio is timestamp
+    && request.resource.data.fim is timestamp
+    && request.resource.data.fim > request.resource.data.inicio
+    && request.resource.data.fim - request.resource.data.inicio <= duration.value(72, 'h')
+    && request.resource.data.inicio >= request.time - duration.value(1, 'h')
+    && request.resource.data.localRetirada is string && request.resource.data.localRetirada.size() <= 200
+    && request.resource.data.destino is string && request.resource.data.destino.size() <= 300
+    && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 300;
+   // Condutor só cancela a própria solicitação ainda não aprovada; aprovar,
+   // recusar, cancelar aprovada e concluir são ações do gestor.
+   allow update: if isEditor() || (isCondutor()
+    && resource.data.driverId == driverId()
+    && resource.data.status == 'Solicitada'
+    && request.resource.data.status == 'Cancelada'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm']));
+   allow delete: if false;
+  }
+  // Slots de 30 min das reservas aprovadas: a aprovação cria os slots em
+  // transação e o id determinístico impede duas reservas no mesmo horário.
+  // Sem dados pessoais, o condutor pode consultar a disponibilidade.
+  match /reservas_slots/{slotId} {
+   allow read: if isEditor() || isCondutor();
+   allow create, update, delete: if isEditor();
+  }
+  // Checklist de retirada/devolução vinculado a uma reserva aprovada do
+  // próprio condutor, liberado 2h antes do início até 12h após o fim.
+  match /checklists_reserva/{checklistId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['reservaId','driverId','matricula','placa','tipo','motivoChecklist','respostas','fotos','hodometro','combustivelPct','observacoes','critico','status','latitude','longitude','precisao','criadoEm'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.tipo in ['retirada','devolucao']
+    && request.resource.data.critico is bool
+    && request.resource.data.status in ['Concluído','Bloqueado — item crítico']
+    && request.resource.data.respostas is map
+    && request.resource.data.fotos is map
+    && request.resource.data.hodometro is number && request.resource.data.hodometro >= 0
+    && get(/databases/$(database)/documents/reservas/$(request.resource.data.reservaId)).data.driverId == driverId()
+    && get(/databases/$(database)/documents/reservas/$(request.resource.data.reservaId)).data.placa == request.resource.data.placa
+    && get(/databases/$(database)/documents/reservas/$(request.resource.data.reservaId)).data.status in ['Aprovada','Em uso']
+    && request.time >= get(/databases/$(database)/documents/reservas/$(request.resource.data.reservaId)).data.inicio - duration.value(2, 'h')
+    && request.time <= get(/databases/$(database)/documents/reservas/$(request.resource.data.reservaId)).data.fim + duration.value(12, 'h');
+   allow update: if isEditor();
+   allow delete: if false;
+  }
+  // Abastecimento registrado no app com foto do hodômetro e localização do
+  // momento do registro. Só nasce junto com a elevação do kmAtual do veículo
+  // na mesma transação — km menor que o atual é recusado pelas regras.
+  match /abastecimentos_mobile/{recordId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','placaId','hodometro','litros','precoLitro','valorTotal','combustivel','posto','fotoHodometroPath','latitude','longitude','precisao','status','criadoEm'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.status == 'Aguardando conferência'
+    && request.resource.data.hodometro is number && request.resource.data.hodometro > 0
+    && request.resource.data.litros is number
+    && request.resource.data.litros > 0 && request.resource.data.litros <= 1000
+    && request.resource.data.latitude is number
+    && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
+    && request.resource.data.longitude is number
+    && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180
+    && request.resource.data.fotoHodometroPath is string
+    && request.resource.data.fotoHodometroPath.matches('abastecimentos/' + driverId() + '/.+')
+    && getAfter(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId)).data.kmAtual == request.resource.data.hodometro
+    && getAfter(/databases/$(database)/documents/documentacao_veiculos/$(request.resource.data.placaId)).data.kmUltimoAbastecimentoId == recordId;
+   allow update: if isEditor();
+   allow delete: if false;
+  }
+
+  // Solicitações do condutor: sinistro, manutenção corretiva/preventiva,
+  // agendamento de manutenção, crédito combustível, 2ª via de cartão e
+  // atendimentos. O gestor atende na web; saldo de cartão não é inventado.
+  match /solicitacoes_mobile/{recordId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','tipo','titulo','descricao','dataPreferida','status','criadoEm'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.status == 'Solicitada'
+    && request.resource.data.tipo in ['sinistro','manutencao_corretiva','manutencao_preventiva','credito_combustivel','segunda_via_cartao','agendamento_manutencao','atendimento']
+    && request.resource.data.descricao is string && request.resource.data.descricao.size() <= 1000;
+   allow update: if isEditor();
+   allow delete: if false;
+  }
+  // Registro de viagem, check-in de hodômetro e SPOT check-in/out.
+  match /registros_viagem/{recordId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','operacao','hodometro','usoServico','destino','fotoPath','latitude','longitude','precisao','criadoEm'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.operacao in ['Saída','Retorno','Check-in hodômetro','SPOT check-in','SPOT check-out']
+    && request.resource.data.hodometro is number && request.resource.data.hodometro >= 0
+    && request.resource.data.usoServico in ['Sim','Não'];
+   allow update: if isEditor();
+   allow delete: if false;
+  }
+  // Gestão de pneus: troca, sulco, pressão e rodízio.
+  match /pneus_registros/{recordId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','acao','posicao','sulcoMm','pressaoPsi','hodometro','observacoes','status','criadoEm'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.status == 'Registrado';
+   allow update: if isEditor();
+   allow delete: if false;
+  }
+  // Documentos do veículo carregados pelo condutor para conferência.
+  match /documentos_veiculo_mobile/{recordId} {
+   allow read: if isEditor() || (isCondutor() && resource.data.driverId == driverId());
+   allow create: if isCondutor()
+    && request.resource.data.keys().hasOnly(['driverId','matricula','nomeCondutor','placa','tipoDocumento','nome','path','status','criadoEm','criadoEmLocal'])
+    && request.resource.data.driverId == driverId()
+    && request.resource.data.status == 'Aguardando conferência'
+    && request.resource.data.path == 'veiculos-mobile/' + driverId() + '/' + recordId;
+   allow update: if isEditor();
+   allow delete: if false;
   }
   match /{document=**} { allow read, write: if false; }
  }

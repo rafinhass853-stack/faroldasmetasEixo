@@ -1,12 +1,24 @@
 import BasesConsulta from "./BasesConsulta";
 import LoginScreen from "./LoginScreen";
+import AbastecimentoScreen from "./screens/AbastecimentoScreen";
+import ChecklistScreen from "./screens/ChecklistScreen";
+import DocumentosScreen from "./screens/DocumentosScreen";
+import ReservasScreen from "./screens/ReservasScreen";
+import SolicitacoesScreen from "./screens/SolicitacoesScreen";
+import ViagemScreen from "./screens/ViagemScreen";
+import PneusScreen from "./screens/PneusScreen";
+import DocumentosVeiculoScreen from "./screens/DocumentosVeiculoScreen";
+import InfracoesScreen from "./screens/InfracoesScreen";
+import VeiculosOnlineScreen from "./screens/VeiculosOnlineScreen";
+import { iniciarPresenca } from "./services/presenca";
 import React, { useState, useEffect } from "react";
 import { SafeAreaView, View, Image, Text, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
+import { getStorage } from "firebase/storage";
 import { initializeApp } from "firebase/app";
 import { initializeAuth, getReactNativePersistence, onAuthStateChanged, signInWithCustomToken, signOut } from "firebase/auth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { mobileModules, fieldFlows, checklistPreventiva, maintenanceTypes, fuelTotal, fuelAverage, daysUntilMobile, plateId } from "./operationSchema";
+import { mobileModules, fieldFlows, checklistPreventiva, maintenanceTypes, daysUntilMobile, plateId } from "./operationSchema";
 
 function createAuth() {
   const app = initializeApp({
@@ -16,18 +28,29 @@ function createAuth() {
     appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || "1:549584145820:web:5abd21607a2a88b54f0c59",
   });
   db = getFirestore(app);
+  storage = getStorage(app, "gs://faroldasmetaseixo.firebasestorage.app");
   return initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
 }
 
 let auth;
 let startupError;
 let db;
+let storage;
 const DRAFTS_KEY = "eixo-sp-drafts-v1";
 const TABS = [
-  ["consulta", "Consulta"],
+  ["consulta", "Veículo"],
+  ["reservas", "Pool · Reserva"],
+  ["checklist", "Checklist"],
+  ["viagem", "Registro Viagem"],
+  ["abastecimento", "Abastecimento"],
+  ["solicitacoes", "Solicitações"],
+  ["pneus", "Gestão de Pneus"],
+  ["documentos", "Meus documentos"],
+  ["docsVeiculo", "Docs do veículo"],
+  ["infracoes", "Minhas infrações"],
+  ["online", "Veículos online"],
   ["bases", "Bases operacionais"],
   ["manutencao", "Manutenção"],
-  ["abastecimento", "Abastecimento"],
   ["pendencias", "Pendências"],
 ];
 
@@ -60,17 +83,13 @@ export default function App() {
   const [checks, setChecks] = useState({});
   const [drafts, setDrafts] = useState([]);
   const [draftMsg, setDraftMsg] = useState("");
-  // Abastecimento (cálculo local)
-  const [fuelPlate, setFuelPlate] = useState("");
-  const [fuelKm, setFuelKm] = useState("");
-  const [fuelPrevKm, setFuelPrevKm] = useState("");
-  const [fuelLiters, setFuelLiters] = useState("");
-  const [fuelPrice, setFuelPrice] = useState("");
+  const [driverId, setDriverId] = useState("");
+  const [presenca, setPresenca] = useState(null);
 
   useEffect(() => {
     try {
       auth = auth || createAuth();
-      return onAuthStateChanged(auth, async (u) => { try { if (u) { const c=(await u.getIdTokenResult()).claims; if (c.role!=="condutor" || !c.driverId) { await signOut(auth); u=null; } } setUser(u); } catch { setUser(null); } finally { setReady(true); } }, (e) => { setError(e.code || "Falha na autenticação"); setReady(true); });
+      return onAuthStateChanged(auth, async (u) => { try { if (u) { const c=(await u.getIdTokenResult()).claims; if (c.role!=="condutor" || !c.driverId) { await signOut(auth); u=null; setDriverId(""); } else setDriverId(String(c.driverId)); } else setDriverId(""); setUser(u); } catch { setUser(null); setDriverId(""); } finally { setReady(true); } }, (e) => { setError(e.code || "Falha na autenticação"); setReady(true); });
     } catch (e) {
       startupError = e.code || e.message || "Falha na inicialização";
       setError(startupError);
@@ -84,6 +103,18 @@ export default function App() {
     if (user && db) getDoc(doc(db, "mobile_profiles", user.uid)).then((d) => { if (active) setProfile(d.exists() ? d.data() : null); }).catch(() => { if (active) setError("Não foi possível consultar o cadastro."); });
     return () => { active = false; };
   }, [user]);
+
+  // Localização vinculada à matrícula: com o app aberto, envia no máximo
+  // 1x a cada 15 min e somente se o condutor se deslocou >= 100 m.
+  useEffect(() => {
+    if (!user || !driverId || !profile || !db) { setPresenca(null); return undefined; }
+    let parar = null;
+    let cancelado = false;
+    iniciarPresenca({ db, driverId, profile, onStatus: (status) => { if (!cancelado) setPresenca(status); } })
+      .then((fn) => { if (cancelado) fn(); else parar = fn; })
+      .catch(() => { if (!cancelado) setPresenca({ estado: "erro" }); });
+    return () => { cancelado = true; if (parar) parar(); };
+  }, [user, driverId, profile]);
 
   useEffect(() => {
     AsyncStorage.getItem(DRAFTS_KEY).then((raw) => { if (raw) setDrafts(JSON.parse(raw)); }).catch(() => {});
@@ -139,19 +170,7 @@ export default function App() {
     setMaintDesc(""); setMaintKm("");
   }
 
-  async function saveFuel() {
-    if (!fuelPlate.trim() || !fuelLiters) { setDraftMsg("Informe a placa e os litros abastecidos."); return; }
-    const draft = {
-      kind: "abastecimento", placa: plateId(fuelPlate), km: fuelKm, litros: fuelLiters, preco: fuelPrice,
-      total: fuelTotal(fuelLiters, fuelPrice), media: fuelAverage(fuelPrevKm, fuelKm, fuelLiters),
-      createdAt: new Date().toISOString(),
-    };
-    await saveDraft(draft);
-    setDraftMsg(`Rascunho de abastecimento salvo neste aparelho${draft.total ? ` · total R$ ${draft.total.toFixed(2).replace(".", ",")}` : ""}. Valide com um editor para lançar no sistema.`);
-  }
 
-  const fuelTotalValue = fuelTotal(fuelLiters, fuelPrice);
-  const fuelAvgValue = fuelAverage(fuelPrevKm, fuelKm, fuelLiters);
   const activeModules = mobileModules.filter((m) => m.status === "active");
 
   if (ready && !user) return <LoginScreen matricula={email} setMatricula={setEmail} password={password} setPassword={setPassword} login={login} busy={busy} error={error} />;
@@ -168,11 +187,20 @@ export default function App() {
             <Text style={s.text}>Sessão autenticada</Text>
             {profile ? (
               <View style={s.profileCard}>
-                {[["Nome", profile.nome], ["Matrícula", profile.matricula], ["Cargo", profile.cargo], ["Unidade", profile.unidade], ["Centro de custo", profile.centroCusto]].map(([label, value]) => (
+                {[["Condutor", profile.nome], ["Matrícula", profile.matricula], ["Cargo", profile.cargo], ["Unidade", profile.unidade], ["Centro de custo", profile.centroCusto], ["Categoria CNH", profile.categoriaCnh], ["Vencimento CNH", profile.validadeCnh], ["Pontuação ativa CNH", profile.pontuacaoCnh], ["Status CNH", profile.statusCnh], ["Placa do veículo", profile.placaVeiculo]].filter(([, value]) => value).map(([label, value]) => (
                   <Text key={label} style={s.text}>{label}: {value || "Não informado"}</Text>
                 ))}
               </View>
             ) : <Text style={s.text}>Cadastro individual ainda não vinculado à conta.</Text>}
+            {presenca ? (
+              <Text style={s.text}>
+                {presenca.estado === "ativa"
+                  ? `Localização ativa para a matrícula ${profile?.matricula || ""}${presenca.ultimaEnvioEm ? ` · último envio às ${new Date(presenca.ultimaEnvioEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""} (atualiza no máximo a cada 15 min, só se você se deslocar)`
+                  : presenca.estado === "negada"
+                    ? "Localização não autorizada neste aparelho. Ative a permissão para a operação acompanhar sua posição pela matrícula."
+                    : "Localização indisponível no momento."}
+              </Text>
+            ) : null}
 
             <View style={s.tabs}>
               {TABS.map(([id, label]) => (
@@ -187,7 +215,7 @@ export default function App() {
               <View style={s.card}>
                 <Text style={s.cardTitle}>{fieldFlows.consulta.title}</Text>
                 <Text style={s.text}>{fieldFlows.consulta.hint}</Text>
-                <TextInput style={s.input} placeholder="Placa (ex.: ABC1234)" placeholderTextColor="#b8c5d9" autoCapitalize="characters" value={plate} onChangeText={setPlate} />
+                <TextInput style={s.input} placeholder="Placa (ex.: ABC1234)" placeholderTextColor="#94a3b8" autoCapitalize="characters" value={plate} onChangeText={setPlate} />
                 <Pressable disabled={plateBusy} style={s.button} onPress={lookupPlate}><Text style={s.buttonText}>{plateBusy ? "Consultando…" : "Consultar placa"}</Text></Pressable>
                 {plateError ? <Text style={s.error}>{plateError}</Text> : null}
                 {plateResult && (
@@ -199,6 +227,7 @@ export default function App() {
                       return <Text key={label} style={[s.text, { color: st.tone }]}>{label}: {st.text}{date ? ` · ${String(date).slice(0, 10)}` : ""}</Text>;
                     })}
                     <Text style={s.text}>Disponibilidade: {plateResult.veiculo?.statusVeiculo || plateResult.veiculo?.status || "Não informada"}</Text>
+                    <Text style={s.text}>Km atual registrado: {plateResult.kmAtual ? `${Number(plateResult.kmAtual).toLocaleString("pt-BR")} km` : "ainda não registrado pelo app"}</Text>
                   </View>
                 )}
               </View>
@@ -208,7 +237,7 @@ export default function App() {
               <View style={s.card}>
                 <Text style={s.cardTitle}>{fieldFlows.manutencao.title}</Text>
                 <Text style={s.text}>{fieldFlows.manutencao.hint}</Text>
-                <TextInput style={s.input} placeholder="Placa" placeholderTextColor="#b8c5d9" autoCapitalize="characters" value={maintPlate} onChangeText={setMaintPlate} />
+                <TextInput style={s.input} placeholder="Placa" placeholderTextColor="#94a3b8" autoCapitalize="characters" value={maintPlate} onChangeText={setMaintPlate} />
                 <View style={s.chips}>
                   {maintenanceTypes.map((t) => (
                     <Pressable key={t} style={[s.chip, maintType === t && s.chipActive]} onPress={() => setMaintType(t)}>
@@ -216,8 +245,8 @@ export default function App() {
                     </Pressable>
                   ))}
                 </View>
-                <TextInput style={[s.input, { minHeight: 90, textAlignVertical: "top" }]} placeholder="Descrição da falha / serviço" placeholderTextColor="#b8c5d9" multiline value={maintDesc} onChangeText={setMaintDesc} />
-                <TextInput style={s.input} placeholder="Hodômetro (km)" placeholderTextColor="#b8c5d9" keyboardType="numeric" value={maintKm} onChangeText={setMaintKm} />
+                <TextInput style={[s.input, { minHeight: 90, textAlignVertical: "top" }]} placeholder="Descrição da falha / serviço" placeholderTextColor="#94a3b8" multiline value={maintDesc} onChangeText={setMaintDesc} />
+                <TextInput style={s.input} placeholder="Hodômetro (km)" placeholderTextColor="#94a3b8" keyboardType="numeric" value={maintKm} onChangeText={setMaintKm} />
                 <Text style={s.cardTitle}>Checklist de preventiva</Text>
                 {checklistPreventiva.map((item) => (
                   <Pressable key={item} style={s.checkRow} onPress={() => setChecks((o) => ({ ...o, [item]: !o[item] }))}>
@@ -225,27 +254,22 @@ export default function App() {
                     <Text style={s.text}>{item}</Text>
                   </Pressable>
                 ))}
-                <Text style={s.text}>Foto da avaria: anexe pelo checklist web — o app ainda não tem captura de foto.</Text>
+                <Text style={s.text}>Foto de avaria do veículo da reserva: use a aba Checklist.</Text>
                 <Pressable style={s.button} onPress={saveMaintenance}><Text style={s.buttonText}>Salvar rascunho no aparelho</Text></Pressable>
                 {draftMsg ? <Text style={s.text}>{draftMsg}</Text> : null}
               </View>
             )}
 
-            {tab === "abastecimento" && (
-              <View style={s.card}>
-                <Text style={s.cardTitle}>{fieldFlows.abastecimento.title}</Text>
-                <Text style={s.text}>{fieldFlows.abastecimento.hint}</Text>
-                <TextInput style={s.input} placeholder="Placa" placeholderTextColor="#b8c5d9" autoCapitalize="characters" value={fuelPlate} onChangeText={setFuelPlate} />
-                <TextInput style={s.input} placeholder="Hodômetro atual (km)" placeholderTextColor="#b8c5d9" keyboardType="numeric" value={fuelKm} onChangeText={setFuelKm} />
-                <TextInput style={s.input} placeholder="Hodômetro anterior (km) — opcional" placeholderTextColor="#b8c5d9" keyboardType="numeric" value={fuelPrevKm} onChangeText={setFuelPrevKm} />
-                <TextInput style={s.input} placeholder="Litros" placeholderTextColor="#b8c5d9" keyboardType="decimal-pad" value={fuelLiters} onChangeText={setFuelLiters} />
-                <TextInput style={s.input} placeholder="Preço por litro (R$) — opcional" placeholderTextColor="#b8c5d9" keyboardType="decimal-pad" value={fuelPrice} onChangeText={setFuelPrice} />
-                {fuelTotalValue !== null && <Text style={s.text}>Total estimado: R$ {fuelTotalValue.toFixed(2).replace(".", ",")}</Text>}
-                {fuelAvgValue !== null && <Text style={s.text}>Consumo médio: {fuelAvgValue.toFixed(2).replace(".", ",")} km/l</Text>}
-                <Pressable style={s.button} onPress={saveFuel}><Text style={s.buttonText}>Salvar rascunho no aparelho</Text></Pressable>
-                {draftMsg ? <Text style={s.text}>{draftMsg}</Text> : null}
-              </View>
-            )}
+            {tab === "reservas" && driverId && <ReservasScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "checklist" && driverId && <ChecklistScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "abastecimento" && driverId && <AbastecimentoScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "documentos" && driverId && <DocumentosScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "solicitacoes" && driverId && <SolicitacoesScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "viagem" && driverId && <ViagemScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "pneus" && driverId && <PneusScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "docsVeiculo" && driverId && <DocumentosVeiculoScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "infracoes" && driverId && <InfracoesScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
+            {tab === "online" && driverId && <VeiculosOnlineScreen db={db} storage={storage} driverId={driverId} profile={profile} />}
 
             {tab === "pendencias" && (
               <View style={s.card}>
@@ -271,29 +295,29 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#14294c" },
+  root: { flex: 1, backgroundColor: "#eaf4ff" },
   content: { padding: 20, flexGrow: 1, justifyContent: "center", gap: 14 },
   brandCard: { backgroundColor: "white", borderRadius: 12, padding: 16, alignItems: "center" },
-  title: { color: "white", fontSize: 24, fontWeight: "600" },
-  text: { color: "#e2e8f0", fontSize: 16 },
-  error: { color: "#fca5a5", fontSize: 15 },
-  input: { backgroundColor: "#243b60", color: "white", padding: 16, borderRadius: 10, fontSize: 16 },
-  button: { backgroundColor: "#facc15", padding: 16, borderRadius: 10 },
-  buttonText: { color: "#14294c", fontWeight: "bold", textAlign: "center", fontSize: 16 },
-  profileCard: { backgroundColor: "#243b60", padding: 16, borderRadius: 12, gap: 6 },
-  card: { backgroundColor: "#1e3a5f", padding: 16, borderRadius: 12, gap: 12 },
-  cardTitle: { color: "#facc15", fontSize: 18, fontWeight: "700" },
+  title: { color: "#0077e6", fontSize: 24, fontWeight: "800", textAlign: "center" },
+  text: { color: "#334155", fontSize: 16 },
+  error: { color: "#b42318", fontSize: 15 },
+  input: { backgroundColor: "white", color: "#172b4d", padding: 16, borderRadius: 14, fontSize: 16, borderWidth: 1, borderColor: "#dbe7f5" },
+  button: { backgroundColor: "#cfe7ff", padding: 16, borderRadius: 12 },
+  buttonText: { color: "#0077e6", fontWeight: "800", textAlign: "center", fontSize: 16, textTransform: "uppercase" },
+  profileCard: { backgroundColor: "white", padding: 16, borderRadius: 16, gap: 6, elevation: 2 },
+  card: { backgroundColor: "white", padding: 16, borderRadius: 16, gap: 12, elevation: 2 },
+  cardTitle: { color: "#0077e6", fontSize: 20, fontWeight: "800", textAlign: "center" },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tab: { backgroundColor: "#243b60", paddingVertical: 12, paddingHorizontal: 14, borderRadius: 999 },
-  tabActive: { backgroundColor: "#facc15" },
-  tabText: { color: "#e2e8f0", fontWeight: "700" },
-  tabTextActive: { color: "#14294c" },
+  tab: { backgroundColor: "white", paddingVertical: 12, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: "#bcd9f7" },
+  tabActive: { backgroundColor: "#0077e6" },
+  tabText: { color: "#334155", fontWeight: "700" },
+  tabTextActive: { color: "white" },
   chips: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  chip: { backgroundColor: "#243b60", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999 },
-  chipActive: { backgroundColor: "#facc15" },
-  chipText: { color: "#e2e8f0", fontWeight: "700" },
-  chipTextActive: { color: "#14294c" },
+  chip: { backgroundColor: "#eaf4ff", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: "#bcd9f7" },
+  chipActive: { backgroundColor: "#0077e6" },
+  chipText: { color: "#334155", fontWeight: "700" },
+  chipTextActive: { color: "white" },
   checkRow: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 6 },
-  checkBox: { color: "#facc15", fontSize: 20 },
-  draftRow: { backgroundColor: "#243b60", padding: 12, borderRadius: 10, gap: 4 },
+  checkBox: { color: "#0077e6", fontSize: 20 },
+  draftRow: { backgroundColor: "#eaf4ff", padding: 12, borderRadius: 12, gap: 4 },
 });

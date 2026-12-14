@@ -1,0 +1,352 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Image, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import {
+  collection,
+  doc,
+  getDocs,
+  onSnapshot,
+  query,
+  runTransaction,
+  serverTimestamp,
+  where,
+} from "firebase/firestore";
+import { ref, uploadBytes } from "firebase/storage";
+import MapPreview from "../components/MapPreview";
+import { Botao, Campo, Card, Chip, Mensagem, Texto, Titulo, s } from "../components/ui";
+import { capturarLocalizacaoExata } from "../services/presenca";
+import { plateId } from "../operationSchema";
+
+const COMBUSTIVEIS = ["Diesel", "Gasolina", "Etanol", "GNV"];
+
+function numero(texto) {
+  const valor = Number(String(texto || "").replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(valor) ? valor : NaN;
+}
+
+export default function AbastecimentoScreen({ db, storage, driverId, profile }) {
+  const [veiculos, setVeiculos] = useState([]);
+  const [busca, setBusca] = useState("");
+  const [selecionado, setSelecionado] = useState(null);
+  const [fotoUri, setFotoUri] = useState("");
+  const [hodometro, setHodometro] = useState("");
+  const [litros, setLitros] = useState("");
+  const [precoLitro, setPrecoLitro] = useState("");
+  const [combustivel, setCombustivel] = useState("Diesel");
+  const [posto, setPosto] = useState("");
+  const [localizacao, setLocalizacao] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [mensagem, setMensagem] = useState("");
+  const [erro, setErro] = useState("");
+  const [meus, setMeus] = useState([]);
+
+  useEffect(() => {
+    let ativo = true;
+    getDocs(collection(db, "documentacao_veiculos"))
+      .then((snap) => {
+        if (!ativo) return;
+        const lista = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((v) => v.placa)
+          .sort((a, b) => String(a.placa).localeCompare(String(b.placa)));
+        setVeiculos(lista);
+      })
+      .catch(() => {
+        if (ativo) setErro("Não foi possível carregar a lista de veículos. Verifique a conexão.");
+      });
+    const cancelar = onSnapshot(
+      query(collection(db, "abastecimentos_mobile"), where("driverId", "==", driverId)),
+      (snap) => {
+        const lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        lista.sort((a, b) => (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0));
+        setMeus(lista.slice(0, 20));
+      },
+      () => {}
+    );
+    return () => {
+      ativo = false;
+      cancelar();
+    };
+  }, [db, driverId]);
+
+  const filtrados = useMemo(() => {
+    const termo = plateId(busca);
+    const lista = termo ? veiculos.filter((v) => plateId(v.placa).includes(termo)) : veiculos;
+    return lista.slice(0, 8);
+  }, [veiculos, busca]);
+
+  const kmAtual = selecionado ? Number(selecionado.kmAtual || 0) : 0;
+  const hodometroValor = numero(hodometro);
+  const kmValido =
+    Number.isInteger(hodometroValor) && hodometroValor > 0 && hodometroValor >= kmAtual;
+
+  async function fotografarHodometro() {
+    setErro("");
+    const permissao = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permissao.granted) {
+      setErro("Permissão de câmera negada. Ative a câmera do aplicativo nas configurações do celular.");
+      return;
+    }
+    const resultado = await ImagePicker.launchCameraAsync({ quality: 0.6 });
+    if (resultado.canceled || !resultado.assets || !resultado.assets[0]) return;
+    setFotoUri(resultado.assets[0].uri);
+  }
+
+  function validarFormulario() {
+    if (!selecionado) return "Selecione o veículo pela placa.";
+    if (!fotoUri) return "Fotografe o hodômetro: a foto é obrigatória.";
+    if (!Number.isInteger(hodometroValor) || hodometroValor <= 0) {
+      return "Informe o hodômetro em km, somente números inteiros.";
+    }
+    if (hodometroValor < kmAtual) {
+      return (
+        "Hodômetro menor que o km atual do carro (" +
+        kmAtual.toLocaleString("pt-BR") +
+        " km). Confira a foto e o valor digitado."
+      );
+    }
+    const litrosValor = numero(litros);
+    if (!Number.isFinite(litrosValor) || litrosValor <= 0) return "Informe os litros abastecidos.";
+    const precoValor = numero(precoLitro);
+    if (precoLitro && (!Number.isFinite(precoValor) || precoValor < 0)) {
+      return "Confira o preço por litro.";
+    }
+    return "";
+  }
+
+  // Clique em "Registrar abastecimento": captura a localização exata
+  // naquele momento e mostra o mapa para conferência antes do envio.
+  async function registrar() {
+    const problema = validarFormulario();
+    setMensagem("");
+    if (problema) {
+      setErro(problema);
+      return;
+    }
+    setErro("");
+    setBusy(true);
+    try {
+      const local = await capturarLocalizacaoExata();
+      setLocalizacao(local);
+    } catch (e) {
+      setErro(e.message || "Não foi possível obter a localização exata.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmarEnvio() {
+    if (!localizacao) return;
+    const problema = validarFormulario();
+    if (problema) {
+      setErro(problema);
+      return;
+    }
+    setBusy(true);
+    setErro("");
+    setMensagem("");
+    try {
+      const placa = String(selecionado.placa).toUpperCase();
+      const idPlaca = plateId(placa);
+      const fotoPath = "abastecimentos/" + driverId + "/" + Date.now() + ".jpg";
+      const blob = await (await fetch(fotoUri)).blob();
+      await uploadBytes(ref(storage, fotoPath), blob, { contentType: "image/jpeg" });
+
+      const litrosValor = numero(litros);
+      const precoValor = precoLitro ? numero(precoLitro) : 0;
+      const valorTotal = Math.round(litrosValor * precoValor * 100) / 100;
+      // Referência criada antes da transação para o vínculo atômico com o
+      // km atual do veículo (kmUltimoAbastecimentoId).
+      const abastecimentoRef = doc(collection(db, "abastecimentos_mobile"));
+      const veiculoRef = doc(db, "documentacao_veiculos", idPlaca);
+
+      await runTransaction(db, async (tx) => {
+        const veiculoSnap = await tx.get(veiculoRef);
+        const kmRegistrado = veiculoSnap.exists() ? Number(veiculoSnap.data().kmAtual || 0) : 0;
+        if (hodometroValor < kmRegistrado) {
+          throw new Error(
+            "Hodômetro menor que o km atual do carro (" +
+              kmRegistrado.toLocaleString("pt-BR") +
+              " km). O registro foi bloqueado."
+          );
+        }
+        tx.set(abastecimentoRef, {
+          driverId,
+          matricula: String(profile?.matricula || ""),
+          nomeCondutor: String(profile?.nome || ""),
+          placa,
+          placaId: idPlaca,
+          hodometro: hodometroValor,
+          litros: litrosValor,
+          precoLitro: precoValor,
+          valorTotal,
+          combustivel,
+          posto: posto.trim(),
+          fotoHodometroPath: fotoPath,
+          latitude: localizacao.latitude,
+          longitude: localizacao.longitude,
+          precisao: localizacao.precisao,
+          status: "Aguardando conferência",
+          criadoEm: serverTimestamp(),
+        });
+        tx.update(veiculoRef, {
+          kmAtual: hodometroValor,
+          kmAtualizadoEm: serverTimestamp(),
+          kmOrigem: "abastecimento_mobile",
+          kmUltimoAbastecimentoId: abastecimentoRef.id,
+        });
+      });
+
+      setMensagem(
+        "Abastecimento registrado e aguardando conferência. Km atual do carro atualizado para " +
+          hodometroValor.toLocaleString("pt-BR") +
+          " km."
+      );
+      setFotoUri("");
+      setHodometro("");
+      setLitros("");
+      setPrecoLitro("");
+      setPosto("");
+      setLocalizacao(null);
+      setSelecionado((atual) => (atual ? { ...atual, kmAtual: hodometroValor } : atual));
+    } catch (e) {
+      setErro(
+        e && e.message && e.message.includes("km atual")
+          ? e.message
+          : "Não foi possível enviar o abastecimento. Verifique a conexão e tente novamente."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 14 }}>
+      <Card>
+        <Titulo>Registrar abastecimento</Titulo>
+        <Campo
+          label="Buscar placa"
+          placeholder="Ex.: ABC1234"
+          autoCapitalize="characters"
+          value={busca}
+          onChangeText={setBusca}
+        />
+        <View style={s.chips}>
+          {filtrados.map((veiculo) => (
+            <Chip
+              key={veiculo.id}
+              ativo={selecionado && selecionado.id === veiculo.id}
+              onPress={() => {
+                setSelecionado(veiculo);
+                setLocalizacao(null);
+              }}
+            >
+              {veiculo.placa}
+            </Chip>
+          ))}
+        </View>
+        {selecionado ? (
+          <Texto>
+            {selecionado.placa}
+            {selecionado.veiculo?.modelo ? " · " + selecionado.veiculo.modelo : ""} · km atual:{" "}
+            {kmAtual.toLocaleString("pt-BR")} km
+          </Texto>
+        ) : (
+          <Texto>Selecione o veículo para ver o km atual. Não é permitido lançar km menor.</Texto>
+        )}
+
+        <Botao secundario disabled={busy} onPress={fotografarHodometro}>
+          {fotoUri ? "Refazer foto do hodômetro" : "Fotografar hodômetro (obrigatório)"}
+        </Botao>
+        {fotoUri ? (
+          <Image
+            source={{ uri: fotoUri }}
+            style={{ width: "100%", height: 180, borderRadius: 10 }}
+            resizeMode="cover"
+            accessibilityLabel="Foto do hodômetro"
+          />
+        ) : null}
+
+        <Campo
+          label="Hodômetro (km)"
+          placeholder="Somente números inteiros"
+          keyboardType="numeric"
+          value={hodometro}
+          onChangeText={setHodometro}
+        />
+        {selecionado && hodometro && !kmValido ? (
+          <Mensagem
+            erro
+            texto={
+              "Trava de km: o valor precisa ser inteiro e maior ou igual ao km atual (" +
+              kmAtual.toLocaleString("pt-BR") +
+              " km)."
+            }
+          />
+        ) : null}
+        <Campo
+          label="Litros"
+          placeholder="Ex.: 40,5"
+          keyboardType="decimal-pad"
+          value={litros}
+          onChangeText={setLitros}
+        />
+        <Campo
+          label="Preço por litro (R$) — opcional"
+          placeholder="Ex.: 5,89"
+          keyboardType="decimal-pad"
+          value={precoLitro}
+          onChangeText={setPrecoLitro}
+        />
+        <Texto>Combustível</Texto>
+        <View style={s.chips}>
+          {COMBUSTIVEIS.map((item) => (
+            <Chip key={item} ativo={combustivel === item} onPress={() => setCombustivel(item)}>
+              {item}
+            </Chip>
+          ))}
+        </View>
+        <Campo
+          label="Posto / fornecedor — opcional"
+          placeholder="Nome do posto"
+          value={posto}
+          onChangeText={setPosto}
+        />
+
+        {!localizacao ? (
+          <Botao disabled={busy} onPress={registrar}>
+            {busy ? "Capturando localização…" : "Registrar abastecimento"}
+          </Botao>
+        ) : (
+          <View style={{ gap: 12 }}>
+            <Texto>
+              Localização exata capturada ao registrar
+              {localizacao.precisao != null ? " (precisão de ±" + localizacao.precisao + " m)" : ""}.
+              Confira o ponto no mapa:
+            </Texto>
+            <MapPreview latitude={localizacao.latitude} longitude={localizacao.longitude} />
+            <Botao disabled={busy} onPress={confirmarEnvio}>
+              {busy ? "Enviando…" : "Confirmar e enviar"}
+            </Botao>
+            <Botao secundario disabled={busy} onPress={registrar}>
+              Refazer localização
+            </Botao>
+          </View>
+        )}
+        <Mensagem texto={mensagem} />
+        <Mensagem texto={erro} erro />
+      </Card>
+      <Card>
+        <Titulo>Meus abastecimentos</Titulo>
+        <Texto>Saldo e crédito do cartão dependem do Ticket Log e do gestor — solicite pela aba Solicitações. Aqui ficam os abastecimentos registrados neste app.</Texto>
+        {meus.length === 0 ? <Texto>Nenhum abastecimento registrado ainda.</Texto> : meus.map((item) => (
+          <View key={item.id} style={{ gap: 2 }}>
+            <View style={s.separador} />
+            <Texto>{item.placa} · {item.criadoEm?.toDate ? item.criadoEm.toDate().toLocaleString("pt-BR") : "—"}</Texto>
+            <Texto>{Number(item.litros || 0).toLocaleString("pt-BR")} L de {item.combustivel || ""} · hodômetro {Number(item.hodometro || 0).toLocaleString("pt-BR")} km · {item.status}</Texto>
+          </View>
+        ))}
+      </Card>
+    </View>
+  );
+}

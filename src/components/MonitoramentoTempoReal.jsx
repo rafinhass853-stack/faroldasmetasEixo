@@ -23,9 +23,14 @@ import { googleHybrid } from "../services/googleHybrid";
 import "./MonitoramentoTempoReal.css";
 
 // Monitoramento somente leitura das cercas já cadastradas em
-// `bases_operacionais` (mesma coleção do módulo Bases Operacionais).
-// A presença operacional depende da integração mobile, ainda não
-// implementada, e por isso é exibida como indisponível.
+// `bases_operacionais` (mesma coleção do módulo Bases Operacionais) e da
+// presença dos condutores em `presenca_condutores`, alimentada pelo
+// aplicativo mobile (última posição por matrícula, no máximo 1 gravação a
+// cada 15 min e somente após deslocamento). Nada é gravado neste módulo.
+
+// Presença considerada atualizada por até 30 minutos (o app grava no
+// máximo a cada 15 min quando o condutor se desloca).
+const PRESENCE_FRESH_MS = 30 * 60 * 1000;
 
 const normalize = (value) =>
   String(value ?? "")
@@ -77,6 +82,24 @@ function formatDateTime(value) {
   }).format(date);
 }
 
+function presenceDate(person) {
+  const value = person?.atualizadoEm;
+  if (!value) return null;
+  const date = value?.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function hasValidPosition(person) {
+  return (
+    Number.isFinite(person?.latitude) &&
+    Number.isFinite(person?.longitude) &&
+    person.latitude >= -90 &&
+    person.latitude <= 90 &&
+    person.longitude >= -180 &&
+    person.longitude <= 180
+  );
+}
+
 function formatTime(date) {
   if (!date) return "—";
   return new Intl.DateTimeFormat("pt-BR", {
@@ -104,6 +127,7 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
   const mapShellRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
+  const presenceLayerRef = useRef(null);
   const tilesLoadedRef = useRef(false);
   const initialFitRef = useRef(false);
 
@@ -120,6 +144,17 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [tileNonce, setTileNonce] = useState(0);
+  const [presence, setPresence] = useState([]);
+  const [presenceLoaded, setPresenceLoaded] = useState(false);
+  const [presenceError, setPresenceError] = useState("");
+  const [mapReady, setMapReady] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Reavalia o selo atualizado/desatualizado sem nova leitura no Firestore.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Atualização em tempo real: mesma coleção do cadastro de bases,
   // sem duplicar cercas e sem gravar nada neste módulo.
@@ -153,6 +188,32 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
     return unsubscribe;
   }, [canEdit, refreshNonce]);
 
+  // Presença dos condutores: somente leitura da última posição por
+  // matrícula gravada pelo aplicativo. Falha aqui não derruba as bases.
+  useEffect(() => {
+    if (!canEdit || !db) return undefined;
+    const unsubscribe = onSnapshot(
+      collection(db, "presenca_condutores"),
+      (snapshot) => {
+        const next = snapshot.docs
+          .map((item) => ({ ...item.data(), id: item.id }))
+          .filter(hasValidPosition)
+          .sort(
+            (a, b) =>
+              (presenceDate(b)?.getTime() || 0) - (presenceDate(a)?.getTime() || 0),
+          );
+        setPresence(next);
+        setPresenceLoaded(true);
+        setPresenceError("");
+      },
+      (error) => {
+        setPresenceLoaded(true);
+        setPresenceError(error.message || "Não foi possível carregar a presença dos condutores.");
+      },
+    );
+    return unsubscribe;
+  }, [canEdit, refreshNonce]);
+
   // Mapa Leaflet (mesma base do módulo de Bases Operacionais).
   useEffect(() => {
     if (!canEdit || !mapHostRef.current) return undefined;
@@ -160,13 +221,19 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
     L.control.zoom({ position: "bottomright" }).addTo(map);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    // Camada própria da presença: limpar/redesenhar condutores nunca
+    // apaga as cercas das bases, e vice-versa.
+    presenceLayerRef.current = L.layerGroup().addTo(map);
+    setMapReady(true);
     const resizeObserver = new ResizeObserver(() => map.invalidateSize());
     resizeObserver.observe(mapHostRef.current);
     return () => {
       resizeObserver.disconnect();
+      setMapReady(false);
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
+      presenceLayerRef.current = null;
       tilesLoadedRef.current = false;
       initialFitRef.current = false;
     };
@@ -209,6 +276,12 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
       return normalize([base.nome, base.cidade, base.bairro, base.endereco].join(" ")).includes(term);
     });
   }, [rows, search, cityFilter, fenceFilter]);
+
+  const isFreshPresence = (person) => {
+    const date = presenceDate(person);
+    return Boolean(date) && now - date.getTime() <= PRESENCE_FRESH_MS;
+  };
+  const freshPresenceCount = presence.filter(isFreshPresence).length;
 
   const selected = rows.find((base) => base.id === selectedId) || null;
   const validFenceCount = useMemo(() => rows.filter(hasValidFence).length, [rows]);
@@ -268,6 +341,42 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
     // selectBase/fitBases usam apenas refs e setState estáveis.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, selectedId, loading]);
+
+  // Marcadores dos condutores na camada própria de presença.
+  useEffect(() => {
+    const layer = presenceLayerRef.current;
+    if (!layer || !mapReady) return;
+    layer.clearLayers();
+    presence.forEach((person) => {
+      const fresh = isFreshPresence(person);
+      const marker = L.circleMarker([person.latitude, person.longitude], {
+        radius: 9,
+        color: fresh ? "#14532d" : "#92400e",
+        weight: 2,
+        dashArray: fresh ? undefined : "4 3",
+        fillColor: fresh ? "#22c55e" : "#f59e0b",
+        fillOpacity: 0.9,
+      }).addTo(layer);
+      marker.bindPopup(
+        `<strong>${escapeHtml(person.nome || "Condutor")}</strong><br/>` +
+          `Matrícula: ${escapeHtml(person.matricula || "não informada")}<br/>` +
+          `Última atualização: ${escapeHtml(formatDateTime(person.atualizadoEm))}` +
+          `${fresh ? "" : " (desatualizado)"}<br/>` +
+          `Precisão: ${Number.isFinite(person.precisao) ? `±${Math.round(person.precisao)} m` : "não informada"}`,
+      );
+      marker.bindTooltip(person.nome || person.matricula || "Condutor", {
+        direction: "top",
+        offset: [0, -10],
+      });
+    });
+    // isFreshPresence depende apenas de `now`, já listado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presence, mapReady, now]);
+
+  function focusPresence(person) {
+    if (!mapRef.current || !hasValidPosition(person)) return;
+    mapRef.current.flyTo([person.latitude, person.longitude], Math.max(mapRef.current.getZoom(), 15));
+  }
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -348,10 +457,17 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
         />
         <KpiCard
           icon={Users}
-          label="Presença operacional nas bases"
-          value="Indisponível"
-          hint="aguardando integração com o aplicativo"
-          unavailable
+          label="Condutores com presença atualizada"
+          value={!presenceLoaded || presence.length === 0 ? "Indisponível" : freshPresenceCount}
+          hint={
+            !presenceLoaded
+              ? "carregando presença do aplicativo…"
+              : presence.length === 0
+                ? "nenhuma presença recebida do aplicativo"
+                : `de ${presence.length} com posição · atualizados há até 30 min`
+          }
+          tone={freshPresenceCount > 0 ? "is-green" : ""}
+          unavailable={!presenceLoaded || presence.length === 0}
         />
         <KpiCard
           icon={Clock3}
@@ -500,10 +616,54 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
             })}
           </div>
 
-          <p className="mrt-presence-note">
-            <Users size={15} />
-            Presença de condutores e veículos nas bases será exibida após a integração autorizada com o aplicativo mobile.
-          </p>
+          <div style={{ marginTop: 16 }}>
+            <h3 style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 4px" }}>
+              <Users size={17} /> Condutores (presença)
+            </h3>
+            <p style={{ margin: "0 0 10px", color: "#64748b", fontSize: 13 }}>
+              Última posição enviada pelo aplicativo, por matrícula. Atualizado = até 30 min.
+            </p>
+            {presenceError && (
+              <p className="mrt-empty" role="alert">
+                Presença indisponível: {presenceError}
+              </p>
+            )}
+            {!presenceError && !presenceLoaded && <p className="mrt-empty">Carregando presença…</p>}
+            {!presenceError && presenceLoaded && presence.length === 0 && (
+              <p className="mrt-empty">
+                Nenhum condutor enviou localização ainda. A presença aparece quando o condutor
+                entra no aplicativo e autoriza a localização.
+              </p>
+            )}
+            <div className="mrt-list" aria-label="Lista de condutores com presença">
+              {presence.map((person) => {
+                const fresh = isFreshPresence(person);
+                return (
+                  <button
+                    key={person.id}
+                    type="button"
+                    className="mrt-item"
+                    onClick={() => focusPresence(person)}
+                    title="Centralizar no mapa"
+                  >
+                    <span className="mrt-item-main">
+                      <strong>{person.nome || "Condutor"}</strong>
+                      <small>
+                        {person.matricula ? `Matrícula ${person.matricula} · ` : ""}
+                        {formatDateTime(person.atualizadoEm)}
+                        {Number.isFinite(person.precisao)
+                          ? ` · ±${Math.round(person.precisao)} m`
+                          : ""}
+                      </small>
+                    </span>
+                    <span className={`mrt-badge${fresh ? " is-valid" : " is-invalid"}`}>
+                      {fresh ? "Atualizado" : "Desatualizado"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </aside>
 
         <div className="mrt-map-shell" ref={mapShellRef}>
@@ -539,7 +699,20 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
             <strong>Legenda</strong>
             <span><i className="mrt-swatch is-fence" /> Cerca operacional</span>
             <span><i className="mrt-swatch is-selected" /> Base selecionada</span>
-            <span><i className="mrt-swatch is-presence" /> Presença: indisponível</span>
+            <span>
+              <i
+                className="mrt-swatch"
+                style={{ border: "2px solid #14532d", background: "#22c55e", borderRadius: "50%" }}
+              />{" "}
+              Condutor atualizado (≤30 min)
+            </span>
+            <span>
+              <i
+                className="mrt-swatch"
+                style={{ border: "2px dashed #92400e", background: "#f59e0b", borderRadius: "50%" }}
+              />{" "}
+              Condutor desatualizado
+            </span>
           </div>
 
           {selected && (
@@ -568,8 +741,12 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
                   <dd>{formatDateTime(selected.atualizadoEm)}</dd>
                 </div>
                 <div>
-                  <dt>Presença operacional</dt>
-                  <dd>Indisponível</dd>
+                  <dt>Condutores atualizados</dt>
+                  <dd>
+                    {presence.length === 0
+                      ? "Sem presença recebida"
+                      : `${freshPresenceCount} de ${presence.length} (até 30 min)`}
+                  </dd>
                 </div>
               </dl>
             </article>

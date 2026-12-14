@@ -1,16 +1,16 @@
-// Contrato compartilhado de módulos. Não concede permissões nem grava dados.
-// Regras de acesso do Firestore continuam valendo: o condutor só lê
-// documentacao_veiculos (leitura pública) e o próprio mobile_profiles.
-// Solicitações de manutenção e abastecimento ficam como rascunho local
-// até a validação de um editor — nunca são apresentadas como enviadas.
+// Contrato compartilhado de módulos. Não concede permissões: quem autoriza é
+// o Firestore/Storage (condutor só acessa os próprios dados, vinculados à
+// matrícula pelo claim driverId). Manutenção continua rascunho local;
+// reserva, checklist, abastecimento e documentos gravam de verdade e entram
+// para conferência/aprovação do gestor na web.
 export const mobileModules = [
   { id: "consulta", title: "Consulta rápida de ativo", description: "CRLV, tacógrafo, fumaça preta e disponibilidade por placa", status: "active" },
   { id: "manutencao", title: "Manutenção & ocorrências", description: "Corretiva com descrição e checklist de preventiva", status: "active" },
   { id: "abastecimento", title: "Abastecimento & KM", description: "Hodômetro, litros e valores", status: "active" },
   { id: "pendencias", title: "Minhas pendências", description: "Documentos, notificações e rascunhos salvos no aparelho", status: "active" },
-  { id: "documentos", title: "Minha documentação", description: "CNH, extrato e termos", status: "planned" },
-  { id: "reservas", title: "Agendar viagem", description: "Disponibilidade e aprovação", status: "planned" },
-  { id: "checklist", title: "Checklist", description: "Inspeção e fotos", status: "planned" },
+  { id: "documentos", title: "Meus documentos", description: "CNH, extrato e termos", status: "active" },
+  { id: "reservas", title: "Reserva de carro", description: "Disponibilidade, aprovação e Outlook", status: "active" },
+  { id: "checklist", title: "Checklist", description: "Retirada e devolução com fotos", status: "active" },
   { id: "veiculo", title: "Meu veículo", description: "Histórico e consumo", status: "planned" },
   { id: "multas", title: "Minhas multas", description: "Infrações e documentos", status: "planned" },
   { id: "viagens", title: "Minhas viagens", description: "Retirada e devolução", status: "planned" },
@@ -21,7 +21,7 @@ export const mobileModules = [
 export const fieldFlows = {
   consulta: { title: "Consulta rápida de ativo", hint: "Digite a placa para ver CRLV, tacógrafo, fumaça preta e disponibilidade." },
   manutencao: { title: "Manutenção & ocorrências", hint: "Descreva a falha. O registro fica salvo como rascunho no aparelho até a validação de um editor." },
-  abastecimento: { title: "Abastecimento & KM", hint: "Registre odômetro e abastecimento. O total é calculado no aparelho." },
+  abastecimento: { title: "Registrar abastecimento", hint: "Foto do hodômetro, trava de km e localização exata no registro." },
   pendencias: { title: "Minhas pendências", hint: "Seus dados, notificações e rascunhos salvos neste aparelho." },
 };
 

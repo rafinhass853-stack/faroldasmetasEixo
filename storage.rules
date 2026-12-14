@@ -6,6 +6,15 @@ service firebase.storage {
     && request.auth.token.get('firebase',{}).get('sign_in_provider','') == 'password'
     && (request.auth.token.get('email','') in ['daniel@eixo.com', 'rafael@eixo.com', 'valter@eixo.com'] || request.auth.token.get('role','') == 'admin');
   }
+  // Condutor do app mobile (login por matrícula): só acessa os próprios arquivos.
+  function isCondutor() {
+   return request.auth != null
+    && request.auth.token.get('role','') == 'condutor'
+    && request.auth.token.get('driverId','') != '';
+  }
+  function isOwnDriver(id) {
+   return isCondutor() && request.auth.token.get('driverId','') == id;
+  }
   match /team-photos/{personId}/{fileName} {
    allow read: if true;
    allow create, update: if isEditor()
@@ -14,17 +23,48 @@ service firebase.storage {
    allow delete: if isEditor();
   }
   match /crlv/{plateId}/{fileName} {
-   allow read: if isEditor();
+   // Condutor baixa o CRLV do veículo pelo app (documento do veículo).
+   allow read: if isEditor() || isCondutor();
    allow create, update: if isEditor()
     && request.resource.size < 15 * 1024 * 1024
     && request.resource.contentType.matches("(application/pdf|image/(jpeg|png|webp))");
    allow delete: if isEditor();
   }
   match /condutores/{driverId}/{tipo}/{fileId} {
-   allow read: if isEditor();
-   allow create: if isEditor() && tipo in ['cnh','extrato_pontuacao','termo_veiculo','termo_boton']
+   // Gestor lê tudo; condutor lê e envia somente os próprios documentos
+   // (CNH, extrato de pontos e termos assinados). Sem sobrescrever/apagar:
+   // cada envio é um arquivo novo e o histórico fica preservado.
+   allow read: if isEditor() || isOwnDriver(driverId);
+   allow create: if (isEditor() || isOwnDriver(driverId))
+    && tipo in ['cnh','extrato_pontuacao','termo_veiculo','termo_boton']
     && request.resource.size < 15 * 1024 * 1024
     && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
+   allow update, delete: if false;
+  }
+  // Modelos dos termos publicados pelo gestor para o condutor baixar no app.
+  match /modelos/{tipo}/{fileName} {
+   allow read: if isEditor() || isCondutor();
+   allow create, update: if isEditor()
+    && tipo in ['termo_veiculo','termo_boton']
+    && request.resource.size < 15 * 1024 * 1024
+    && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
+   allow delete: if isEditor();
+  }
+  // Fotos do checklist de retirada/devolução da reserva.
+  match /checklists/{driverId}/{reservaId}/{tipoFoto}/{fileName} {
+   allow read: if isEditor() || isOwnDriver(driverId);
+   allow create: if isOwnDriver(driverId)
+    && tipoFoto in ['frente','traseira','lateralDireita','lateralEsquerda','hodometro','painel','crlv','avaria']
+    && request.resource.size < 10 * 1024 * 1024
+    && request.resource.contentType.matches('image/(jpeg|png|webp)');
+   allow update, delete: if false;
+  }
+  // Foto do hodômetro no registro de abastecimento.
+  match /abastecimentos/{driverId}/{fileName} {
+   allow read: if isEditor() || isOwnDriver(driverId);
+   allow create: if isOwnDriver(driverId)
+    && request.resource.size < 10 * 1024 * 1024
+    && request.resource.contentType.matches('image/(jpeg|png|webp)');
    allow update, delete: if false;
   }
   match /vehicle-photos/{vehicleId}/profile {
@@ -36,6 +76,23 @@ service firebase.storage {
   match /veiculos/{plate}/{tipo}/{fileId} {
    allow read: if isEditor();
    allow create: if isEditor() && tipo in ['crlv','fumaca_preta','emissao_acustica','tacografo','seguro','inspecao','contrato','antt','csv','outros']
+    && request.resource.size < 15 * 1024 * 1024
+    && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
+   allow update, delete: if false;
+  }
+
+  // Foto opcional do registro de viagem / check-in de hodômetro.
+  match /viagens/{driverId}/{fileName} {
+   allow read: if isEditor() || isOwnDriver(driverId);
+   allow create: if isOwnDriver(driverId)
+    && request.resource.size < 10 * 1024 * 1024
+    && request.resource.contentType.matches('image/(jpeg|png|webp)');
+   allow update, delete: if false;
+  }
+  // Documentos do veículo carregados pelo condutor.
+  match /veiculos-mobile/{driverId}/{fileId} {
+   allow read: if isEditor() || isOwnDriver(driverId);
+   allow create: if isOwnDriver(driverId)
     && request.resource.size < 15 * 1024 * 1024
     && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))');
    allow update, delete: if false;
