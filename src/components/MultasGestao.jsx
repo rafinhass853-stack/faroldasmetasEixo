@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   query,
   runTransaction,
@@ -28,6 +29,7 @@ import {
 import { db, storage } from "../services/firebase";
 import { classifyFine } from "../data/fineCatalog";
 import { aitKey, aitDocId } from "../utils/aitKey.js";
+import { termoDescontoHtml, termoRecusaNicHtml, abrirTermo } from "../utils/termoMulta.js";
 import FineDashboard from "./FineDashboard.jsx";
 import FineBulkImport from "./FineBulkImport.jsx";
 
@@ -58,7 +60,8 @@ const ETAPAS = [
 const DOCUMENTOS = [
   ["notificacao", "Notificação da multa recebida", () => true],
   ["assinatura_locadora", "Assinatura de responsabilidade da locadora", (d) => d.veiculoLocadora === "Sim"],
-  ["autorizacao_desconto", "Autorização de desconto em folha assinada", () => true],
+  ["autorizacao_desconto", "Autorização de desconto em folha assinada (termo de desconto)", (d) => d.escolhaCondutor !== "recusa_nic"],
+  ["termo_recusa_nic", "Termo de recusa de indicação (NIC) assinado — substitui a autorização de desconto separada", (d) => d.escolhaCondutor === "recusa_nic"],
   ["assinatura_multa", "Assinatura da multa (fora do portal)", (d) => d.canal !== "Portal"],
   ["boleto", "Boleto da multa", () => true],
   ["comprovante_pagamento", "Comprovante de pagamento (financeiro)", () => true],
@@ -122,6 +125,7 @@ function etapaDe(row) {
 // Alerta do prazo de apresentação do condutor ao órgão.
 function alertaPrazo(row) {
   const dados = row.dados || {};
+  if (dados.escolhaCondutor === "recusa_nic") return null; // recusa: não apresenta ao órgão
   if (String(dados.apresentado || "").toUpperCase() === "SIM") return null;
   if (["Concluída", "Cancelada"].includes(etapaDe(row))) return null;
   const prazo = toDate(dados.prazo);
@@ -156,8 +160,12 @@ function pendenciasParaEtapa(dados, alvo) {
   if (exige("Assinaturas coletadas")) {
     if (docObrigatorio("assinatura_locadora", dados) && !temDoc(dados, "assinatura_locadora"))
       faltas.push("anexar a assinatura de responsabilidade da locadora");
-    if (!temDoc(dados, "autorizacao_desconto"))
+    if (dados.escolhaCondutor === "recusa_nic") {
+      if (!temDoc(dados, "termo_recusa_nic"))
+        faltas.push("anexar o termo de recusa de indicação (NIC) assinado (substitui a autorização de desconto separada)");
+    } else if (!temDoc(dados, "autorizacao_desconto")) {
       faltas.push("anexar a autorização de desconto em folha assinada");
+    }
     if (docObrigatorio("assinatura_multa", dados) && !temDoc(dados, "assinatura_multa"))
       faltas.push("anexar a assinatura da multa (canal fora do portal)");
   }
@@ -180,12 +188,17 @@ function pendenciasParaEtapa(dados, alvo) {
     if (!dados.competenciaDesconto) faltas.push("informar a competência do desconto");
   }
   if (exige("Concluída")) {
+    // Recusa de indicação com termo assinado é a própria justificativa:
+    // não exige apresentação ao órgão.
+    const recusaAssinada = dados.escolhaCondutor === "recusa_nic" && temDoc(dados, "termo_recusa_nic");
     const apresentado = String(dados.apresentado || "").toUpperCase() === "SIM";
+    if (!recusaAssinada) {
     if (!apresentado && !String(dados.justificativaNaoApresentado || "").trim())
       faltas.push("apresentar o condutor ao órgão (com data/protocolo) ou registrar a justificativa");
     if (apresentado && !dados.dataApresentacao) faltas.push("informar a data de apresentação ao órgão");
     if (apresentado && !String(dados.protocoloOrgao || "").trim())
       faltas.push("informar o protocolo de apresentação ao órgão");
+    }
   }
   return faltas;
 }
@@ -345,7 +358,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
 
   // ---------- Recebimento / edição ----------
   function novaMulta() {
-    setDraft({ veiculoLocadora: "Não", canal: "Portal" });
+    setDraft({ veiculoLocadora: "Não", canal: "Portal", escolhaCondutor: "indicacao" });
     setEditandoId(null);
     setCandidatos(null);
     setErro("");
@@ -417,6 +430,53 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setMensagem(`Infrator definido manualmente: ${dados.condutor} (matrícula ${dados.matricula}). Confira e salve.`);
   }
 
+  // Gera o termo (desconto ou recusa NIC) com os dados do cadastro do
+  // infrator e abre a janela de impressão. Registra dados.termoGerado.
+  async function gerarTermo(tipo, dados, row) {
+    if (!dados.condutorId) {
+      setErro("Identifique o infrator primeiro: o termo é gerado com nome e dados do cadastro dele.");
+      return { ok: false, semCondutor: true };
+    }
+    setBusy("termo");
+    try {
+      const snap = await getDoc(doc(db, "condutores", dados.condutorId));
+      const cadastro = snap.exists() ? snap.data() : null;
+      const html = tipo === "recusa_nic" ? termoRecusaNicHtml(dados, cadastro) : termoDescontoHtml(dados, cadastro);
+      if (!abrirTermo(html)) {
+        setErro("O navegador bloqueou a janela do termo. Libere popups para este site e use o botão de gerar termo no detalhe da multa.");
+        return { ok: false, bloqueado: true };
+      }
+      const novos = {
+        ...dados,
+        termoGerado: { tipo, em: new Date().toISOString(), por: user?.email || "" },
+      };
+      if (row) await salvarMulta(row, novos, etapaDe(row));
+      return { ok: true, dados: novos, semCadastro: !cadastro };
+    } catch (e) {
+      setErro("Não foi possível gerar o termo: " + (e.code || e.message || "erro"));
+      return { ok: false };
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function gerarTermoDetalhe(tipo) {
+    if (!selecionada || !canEdit) return;
+    setErro("");
+    setMensagem("");
+    const dados = { ...(selecionada.dados || {}), ...detalhe };
+    const resultado = await gerarTermo(tipo, dados, selecionada);
+    if (resultado.ok) {
+      setDetalhe(resultado.dados);
+      setMensagem(
+        (tipo === "recusa_nic"
+          ? "Termo de recusa de indicação (NIC) gerado com os dados do infrator. Imprima/salve em PDF, colha a assinatura e anexe a via assinada nos documentos."
+          : "Termo de desconto gerado com os dados do infrator. Imprima/salve em PDF, colha a assinatura e anexe a via assinada nos documentos.") +
+          (resultado.semCadastro ? " Atenção: cadastro do condutor não localizado — confira os dados do termo." : "")
+      );
+    }
+  }
+
   async function salvarRecebimento(event) {
     event.preventDefault();
     if (!canEdit || !db) return;
@@ -444,8 +504,30 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
           throw new Error("AIT já registrado.");
         const id = await salvarMulta(null, dados, "Recebida", { etapa: "Recebida" });
         setSelecionadaId(id);
-        setMensagem("Multa recebida e registrada. Anexe a notificação e identifique o infrator para avançar.");
-        if (!dados.condutorId) await identificarAutomatico(dados);
+        if (dados.condutorId) {
+          // Termo gerado automaticamente ao salvar com o infrator identificado.
+          const tipoTermo = dados.escolhaCondutor === "recusa_nic" ? "recusa_nic" : "desconto";
+          const comHistorico = {
+            ...dados,
+            historico: [{ etapa: "Recebida", em: new Date().toISOString(), por: user?.email || "" }],
+          };
+          const resultado = await gerarTermo(tipoTermo, comHistorico, { id, status: "Recebida", dados: comHistorico });
+          if (resultado.ok) {
+            setMensagem(
+              "Multa recebida e registrada. " +
+                (tipoTermo === "recusa_nic"
+                  ? "Termo de recusa de indicação (NIC) gerado automaticamente com os dados do infrator — imprima, colha a assinatura e anexe a via assinada."
+                  : "Termo de desconto gerado automaticamente com os dados do infrator — imprima, colha a assinatura e anexe a via assinada.")
+            );
+          } else if (resultado.bloqueado) {
+            setMensagem("Multa recebida e registrada. O termo não abriu por bloqueio de popup — gere pelo botão no detalhe da multa.");
+          } else {
+            setMensagem("Multa recebida e registrada. Gere o termo pelo botão no detalhe da multa.");
+          }
+        } else {
+          setMensagem("Multa recebida e registrada. Anexe a notificação e identifique o infrator para avançar.");
+          await identificarAutomatico(dados);
+        }
       } else {
         const row = multas.find((m) => m.id === editandoId);
         if (aitKey(row?.dados?.ait) !== aitKey(dados.ait))
@@ -767,7 +849,23 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                 <option>Portal</option><option>Fora do portal</option>
               </select>
             </label>
+            <label style={campo}><span>Escolha do condutor</span>
+              <select value={draft.escolhaCondutor || "indicacao"} onChange={(e) => setCampo("escolhaCondutor", e.target.value)}>
+                <option value="indicacao">Indicar ao órgão + desconto em folha</option>
+                <option value="recusa_nic">Recusa de indicação — pontos fora da CNH, aceita pagar a NIC</option>
+              </select>
+            </label>
+            {draft.escolhaCondutor === "recusa_nic" && (
+              <label style={campo}><span>Valor estimado da NIC (R$)</span>
+                <input type="number" step="any" value={draft.valorNic || ""} placeholder={draft.valor || "Igual ao valor da multa"}
+                  onChange={(e) => setCampo("valorNic", e.target.value)} />
+              </label>
+            )}
           </div>
+          <small>
+            Ao registrar já com o infrator identificado, o termo é gerado automaticamente com nome e
+            dados do cadastro dele: termo de desconto (indicação) ou termo de recusa com aceite da NIC.
+          </small>
           {blocoIdentificacao(draft, "draft")}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="submit" className="solid-btn" disabled={!canEdit || busy === "salvar"}>
@@ -813,7 +911,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                   <button key={m.id} type="button" className="outline-btn" style={{ textAlign: "left", display: "grid", gap: 2 }}
                     onClick={() => setSelecionadaId(m.id === selecionadaId ? null : m.id)}>
                     <span><b>{d.placa || "—"}</b> · AIT {d.ait || "—"} · {fmtDataHora(dataHoraInfracao(d))} · {moeda(d.valorBoleto || d.valor)}</span>
-                    <span>{etapaDe(m)} · infrator: {d.condutor ? `${d.condutor} (matrícula ${d.matricula || "—"})` : "não identificado"} · prazo apresentação {fmtData(d.prazo)}</span>
+                    <span>{etapaDe(m)} · infrator: {d.condutor ? `${d.condutor} (matrícula ${d.matricula || "—"})` : "não identificado"} · prazo apresentação {fmtData(d.prazo)}{d.escolhaCondutor === "recusa_nic" ? " · Recusa de indicação — NIC" : ""}</span>
                     {alerta && (
                       <span style={{ color: alerta.nivel === "vencido" ? "#b3261e" : "#9a6a00", fontWeight: 600 }}>
                         <AlertTriangle size={13} /> {alerta.texto}
@@ -878,6 +976,64 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               </div>
 
               <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
+                <h4 style={{ margin: 0, display: "flex", gap: 8, alignItems: "center" }}>
+                  <PenLine size={16} /> Termo do condutor
+                  {(detalhe.escolhaCondutor || "indicacao") === "recusa_nic" && (
+                    <span style={{ background: "#fff3e0", color: "#9a6a00", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>
+                      Recusa de indicação — NIC
+                    </span>
+                  )}
+                </h4>
+                <p style={{ margin: 0 }}>
+                  O termo sai preenchido com nome e dados do infrator do cadastro. Na indicação, ele
+                  autoriza o desconto e a apresentação ao órgão (pontos na CNH). Na recusa, os pontos
+                  não vão para a CNH e ele aceita pagar a multa + NIC — o termo de recusa assinado
+                  substitui a autorização de desconto separada e dispensa a apresentação ao órgão.
+                </p>
+                <div style={grade}>
+                  <label style={campo}><span>Escolha do condutor</span>
+                    <select value={detalhe.escolhaCondutor || "indicacao"}
+                      onChange={(e) => setDetalhe((a) => ({ ...a, escolhaCondutor: e.target.value }))}>
+                      <option value="indicacao">Indicar ao órgão + desconto em folha</option>
+                      <option value="recusa_nic">Recusa de indicação — pontos fora da CNH, aceita pagar a NIC</option>
+                    </select>
+                  </label>
+                  {(detalhe.escolhaCondutor || "indicacao") === "recusa_nic" && (
+                    <label style={campo}><span>Valor estimado da NIC (R$)</span>
+                      <input type="number" step="any" value={detalhe.valorNic || ""}
+                        placeholder={detalhe.valor || "Igual ao valor da multa"}
+                        onChange={(e) => setDetalhe((a) => ({ ...a, valorNic: e.target.value }))} />
+                    </label>
+                  )}
+                </div>
+                {detalhe.termoGerado && (
+                  <small>
+                    Último termo gerado: {detalhe.termoGerado.tipo === "recusa_nic" ? "recusa de indicação (NIC)" : "desconto em folha"}
+                    {" "}em {fmtDataHora(detalhe.termoGerado.em)} por {detalhe.termoGerado.por || "—"}.
+                  </small>
+                )}
+                {!detalhe.condutorId && (
+                  <p style={{ margin: 0, color: "#9a6a00" }}>
+                    Identifique o infrator acima para gerar o termo com os dados do cadastro dele.
+                  </p>
+                )}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" className="solid-btn" disabled={!canEdit || !detalhe.condutorId || busy === "termo"}
+                    onClick={() => gerarTermoDetalhe("desconto")}>
+                    {busy === "termo" ? "Gerando…" : "Gerar termo de desconto"}
+                  </button>
+                  <button type="button" className="outline-btn" disabled={!canEdit || !detalhe.condutorId || busy === "termo"}
+                    onClick={() => gerarTermoDetalhe("recusa_nic")}>
+                    Gerar termo de recusa (NIC)
+                  </button>
+                  <button type="button" className="outline-btn" disabled={!canEdit || busy === "detalhe"}
+                    onClick={() => salvarDetalhe("Escolha do condutor salva.")}>
+                    Salvar escolha
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
                 <h4 style={{ margin: 0, display: "flex", gap: 8, alignItems: "center" }}><FileCheck2 size={16} /> Documentos e travas</h4>
                 {DOCUMENTOS.map(([tipo, rotulo]) => {
                   const meta = selecionada.dados?.documentos?.[tipo];
@@ -904,6 +1060,12 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
 
               <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
                 <h4 style={{ margin: 0, display: "flex", gap: 8, alignItems: "center" }}><ShieldCheck size={16} /> Apresentação ao órgão</h4>
+                {(detalhe.escolhaCondutor || "indicacao") === "recusa_nic" && (
+                  <p style={{ margin: 0 }}>
+                    <b>Recusa de indicação — NIC:</b> com o termo de recusa assinado anexado, não é
+                    preciso apresentar o condutor ao órgão nem justificar para concluir.
+                  </p>
+                )}
                 {alertaPrazo(selecionada) && (
                   <p style={{ margin: 0, color: alertaPrazo(selecionada).nivel === "vencido" ? "#b3261e" : "#9a6a00", fontWeight: 600 }}>
                     <AlertTriangle size={14} /> {alertaPrazo(selecionada).texto} (limite {fmtData(selecionada.dados?.prazo)})

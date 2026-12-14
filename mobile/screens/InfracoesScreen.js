@@ -108,6 +108,9 @@ export default function InfracoesScreen({ db, driverId, profile }) {
                   ].filter(Boolean).join(" · ")}
                 </Texto>
                 <Texto>Etapa: {multa.status || "Recebida"}</Texto>
+                {d.escolhaCondutor === "recusa_nic" ? (
+                  <Texto>Recusa de indicação registrada — pontos não vão para a CNH, com aceite da NIC.</Texto>
+                ) : null}
                 {d.descontouRH ? <Texto>Desconto em folha: {d.descontouRH}{d.competenciaDesconto ? " · competência " + d.competenciaDesconto : ""}</Texto> : null}
               </View>
             );
