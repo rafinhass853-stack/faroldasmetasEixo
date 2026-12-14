@@ -1,0 +1,9 @@
+{
+  "indexes": [
+    { "collectionGroup": "reservas", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "driverId", "order": "ASCENDING" }, { "fieldPath": "criadoEm", "order": "DESCENDING" } ] },
+    { "collectionGroup": "abastecimentos_mobile", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "placa", "order": "ASCENDING" }, { "fieldPath": "criadoEm", "order": "DESCENDING" } ] },
+    { "collectionGroup": "checklists_reserva", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "reservaId", "order": "ASCENDING" }, { "fieldPath": "criadoEm", "order": "DESCENDING" } ] },
+    { "collectionGroup": "fleet_operacoes", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "tipo", "order": "ASCENDING" }, { "fieldPath": "dados.condutorId", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}

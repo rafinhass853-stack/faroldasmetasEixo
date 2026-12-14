@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { getBlob, ref } from "firebase/storage";
 import { db, storage } from "../services/firebase";
 
@@ -40,7 +40,7 @@ export default function SolicitacoesGestao({ canEdit, user }) {
     }
     const cancelamentos = Object.entries(COLECOES).map(([chave, colecao]) =>
       onSnapshot(
-        query(collection(db, colecao), orderBy("criadoEm", "desc")),
+        query(collection(db, colecao), orderBy("criadoEm", "desc"), limit(200)),
         (snap) => {
           setDados((atual) => ({ ...atual, [chave]: snap.docs.map((d) => ({ id: d.id, ...d.data() })) }));
           setLoading(false);

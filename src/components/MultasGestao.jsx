@@ -519,9 +519,17 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setBusy("salvar");
     try {
       if (!editandoId) {
-        // Trava de duplicidade no servidor, como no módulo anterior.
-        const fresh = await getDocs(collection(db, "fleet_operacoes"));
-        if (fresh.docs.some((d) => d.data().tipo === "modulo_multas" && aitKey(d.data().dados?.ait) === aitKey(dados.ait)))
+        // Trava de duplicidade sem baixar a coleção: id determinístico +
+        // consulta direcionada pelo AIT (exato e normalizado) + lista local.
+        const chaveAit = aitKey(dados.ait);
+        const porId = await getDoc(doc(db, "fleet_operacoes", aitDocId(dados.ait)));
+        if (porId.exists() && porId.data().tipo === "modulo_multas")
+          throw new Error("AIT já registrado.");
+        const candidatos = [...new Set([String(dados.ait).trim(), chaveAit])];
+        const achados = await getDocs(
+          query(collection(db, "fleet_operacoes"), where("dados.ait", "in", candidatos))
+        );
+        if (achados.docs.some((d) => d.data().tipo === "modulo_multas" && aitKey(d.data().dados?.ait) === chaveAit))
           throw new Error("AIT já registrado.");
         const id = await salvarMulta(null, dados, "Recebida", { etapa: "Recebida" });
         setSelecionadaId(id);

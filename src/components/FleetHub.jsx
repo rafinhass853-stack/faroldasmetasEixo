@@ -1,15 +1,16 @@
-import VehicleImport from "./VehicleImport";
-import { useEffect, useMemo, useState } from "react";
-import * as XLSX from "xlsx";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { addDoc, collection, doc, getDocs, setDoc, writeBatch } from "firebase/firestore";
 import { Activity, ArrowDownToLine, Bell, CheckCircle2, ClipboardList, Database, FileSpreadsheet, Fuel, Gauge, MapPin, Plus, RefreshCw, Save, Search, ShieldCheck, Upload, Users, Wrench } from "lucide-react";
 import { db } from "../services/firebase";
 import { ALERT_CATEGORIES, FLEET_MENU, fleetPageLabel } from "../data/fleetMenu";
-import FleetModuleWorkspace from "./FleetModuleWorkspace.jsx";
-import ReservasGestao from "./ReservasGestao.jsx";
-import SolicitacoesGestao from "./SolicitacoesGestao.jsx";
-import MultasGestao from "./MultasGestao.jsx";
 import { salvarArquivoOriginal } from "../utils/arquivoOriginal.js";
+// Módulos pesados sob demanda (code splitting).
+const MultasGestao = lazy(() => import("./MultasGestao.jsx"));
+const ReservasGestao = lazy(() => import("./ReservasGestao.jsx"));
+const SolicitacoesGestao = lazy(() => import("./SolicitacoesGestao.jsx"));
+const FleetModuleWorkspace = lazy(() => import("./FleetModuleWorkspace.jsx"));
+const VehicleImport = lazy(() => import("./VehicleImport"));
+const CarregandoModulo = () => <p className="feedback">Carregando módulo…</p>;
 import KpiCards from "./ui/KpiCards.jsx";
 import SlideOverDrawer from "./ui/SlideOverDrawer.jsx";
 import StatusBadge from "./ui/StatusBadge.jsx";
@@ -180,6 +181,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
   async function readImport(file) {
     if (!file) return;
     try {
+      const XLSX = await import("xlsx");
       const book = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
       setWorkbook(book); setImportFile(file); setSheetName(book.SheetNames[0] || ""); setImportPreview(null);
       setMessage("Planilha carregada. Selecione a aba e gere a prévia antes de importar.");
@@ -190,6 +192,7 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
 
   async function prepareImport() {
     if (!workbook || !sheetName) return;
+    const XLSX = await import("xlsx");
     const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: "", raw: false });
     if (!rows.length) { setMessage("A aba selecionada não contém registros."); setImportPreview(null); return; }
     setImportPreview(rows.map((raw, index) => ({ raw, index })));
@@ -264,12 +267,12 @@ export default function FleetHub({ page, canEdit, user, onLogin }) {
     item === "abastecimentos" ? "Abastecimentos lançados" : item === "transacoes_bombas" ? "Transações de bombas internas" : "Emissão / frota";
   const isList = section === "listas";
 
-  if (isChecklist && section === "veiculo") return <VehicleImport canEdit={canEdit} user={user}/>;
+  if (isChecklist && section === "veiculo") return <Suspense fallback={<CarregandoModulo/>}><VehicleImport canEdit={canEdit} user={user}/></Suspense>;
   // Reservas do app do condutor: aprovação, abastecimentos, checklists e modelos de termos.
-  if (isChecklist && section === "compartilhamento_veiculo_pool") return <><ReservasGestao canEdit={canEdit} user={user}/><SolicitacoesGestao canEdit={canEdit} user={user}/></>;
+  if (isChecklist && section === "compartilhamento_veiculo_pool") return <Suspense fallback={<CarregandoModulo/>}><ReservasGestao canEdit={canEdit} user={user}/><SolicitacoesGestao canEdit={canEdit} user={user}/></Suspense>;
   // Multas: fluxo completo recebimento -> infrator -> assinaturas -> RH -> boleto -> desconto.
-  if (isChecklist && section === "multas") return <MultasGestao canEdit={canEdit} user={user} records={operacoes} onRefresh={loadData}/>;
-  if (isChecklist) return <FleetModuleWorkspace moduleId={section} records={operacoes} canEdit={canEdit} user={user} onRefresh={loadData}/>;
+  if (isChecklist && section === "multas") return <Suspense fallback={<CarregandoModulo/>}><MultasGestao canEdit={canEdit} user={user} records={operacoes} onRefresh={loadData}/></Suspense>;
+  if (isChecklist) return <Suspense fallback={<CarregandoModulo/>}><FleetModuleWorkspace moduleId={section} records={operacoes} canEdit={canEdit} user={user} onRefresh={loadData}/></Suspense>;
 
   if (group === "abastecimento" && section === "paineis") {
     return <section className="fleet-page">

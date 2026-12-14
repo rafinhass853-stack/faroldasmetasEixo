@@ -9,17 +9,19 @@ import "./farol2.css";
 import "./farol-refactor.css";
 import AppShell from "./app/AppShell.jsx";
 import {useAppRoute} from "./app/AppRoutes.js";
-import MigrationHub from "./components/MigrationHub.jsx";
-import { useEffect, useMemo, useRef, useState } from "react";
-import * as XLSX from "xlsx";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDownToLine, ArrowRight, Bell, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, CloudUpload, Database, Download, Eye, FileSpreadsheet, FileText, Fuel, LayoutDashboard, LogIn, LogOut, Plus, Save, Search, ShieldCheck, Target, Trash2, Upload, Users, X } from "lucide-react";
 import { metas as baseMetas } from "./data/metas";
-import DriversPanel from "./components/DriversPanel.jsx";
-import FleetHub from "./components/FleetHub.jsx";
-import BasesOperacionais from "./components/BasesOperacionais.jsx";
-import MonitoramentoTempoReal from "./components/MonitoramentoTempoReal.jsx";
 import HomeHub from "./components/HomeHub.jsx";
-import FleetOverview from "./components/FleetOverview.jsx";
+// Módulos pesados sob demanda (code splitting): a carga inicial fica leve.
+const FleetHub = lazy(() => import("./components/FleetHub.jsx"));
+const DriversPanel = lazy(() => import("./components/DriversPanel.jsx"));
+const MonitoramentoTempoReal = lazy(() => import("./components/MonitoramentoTempoReal.jsx"));
+const BasesOperacionais = lazy(() => import("./components/BasesOperacionais.jsx"));
+const MigrationHub = lazy(() => import("./components/MigrationHub.jsx"));
+const FleetOverview = lazy(() => import("./components/FleetOverview.jsx"));
+const CarregandoModulo = () => <p className="feedback">Carregando módulo…</p>;
+
 import { FLEET_MENU, fleetPageLabel } from "./data/fleetMenu.js";
 import { auth, db, storage, isFirebaseConfigured } from "./services/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
@@ -286,6 +288,7 @@ export default function App() {
       const extension = file.name.toLowerCase().split(".").pop();
       let rows = [];
       if (["xlsx", "xls"].includes(extension)) {
+        const XLSX = await import("xlsx");
         const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "", raw: false });
@@ -531,12 +534,12 @@ export default function App() {
           onLogin={() => setLoginOpen(true)}
         />}
 
-        {isOverviewPage && <FleetOverview db={db}/>}
-        {page === "migracao" && <MigrationHub db={db} canEdit={canEdit}/>}
-        {(page === "condutores" || isDriverProfilePage) && <DriversPanel canEdit={canEdit} user={user} profileId={driverProfileId} onOpenProfile={id=>setPage("condutor:"+id)} onBackToList={()=>setPage("condutores")}/>}
-        {page === "bases_operacionais" && <BasesOperacionais canEdit={canEdit}/>}
-        {page === "monitoramento_tempo_real" && <MonitoramentoTempoReal canEdit={canEdit} onNavigate={setPage}/>}
-        {isFleetPage && <FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/>}
+        {isOverviewPage && <Suspense fallback={<CarregandoModulo/>}><FleetOverview db={db}/></Suspense>}
+        {page === "migracao" && <Suspense fallback={<CarregandoModulo/>}><MigrationHub db={db} canEdit={canEdit}/></Suspense>}
+        {(page === "condutores" || isDriverProfilePage) && <Suspense fallback={<CarregandoModulo/>}><DriversPanel canEdit={canEdit} user={user} profileId={driverProfileId} onOpenProfile={id=>setPage("condutor:"+id)} onBackToList={()=>setPage("condutores")}/></Suspense>}
+        {page === "bases_operacionais" && <Suspense fallback={<CarregandoModulo/>}><BasesOperacionais canEdit={canEdit}/></Suspense>}
+        {page === "monitoramento_tempo_real" && <Suspense fallback={<CarregandoModulo/>}><MonitoramentoTempoReal canEdit={canEdit} onNavigate={setPage}/></Suspense>}
+        {isFleetPage && <Suspense fallback={<CarregandoModulo/>}><FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/></Suspense>}
 
         {page === "objetivo" && <section className="panel objective-panel"><div className="section-title"><div><h2>Objetivos cadastrados</h2><p>Os campos refletem o que a gestão definiu. Só altere com a definição oficial em mãos.</p></div>{canEdit && <button className="solid-btn" onClick={() => openObjective()}><Plus size={16}/> Novo objetivo</button>}</div><label className="drivers-search"><Search size={16}/><input value={objectiveSearch} onChange={e=>setObjectiveSearch(e.target.value)} placeholder="Buscar objetivo ou descrição"/></label><div className="objective-cards">{objectives.filter(item=>normalize([item.titulo,item.descricao,item.numero].join(" ")).includes(normalize(objectiveSearch))).map(item => <article className="objective-card" key={item.id}><div className="objective-card-top"><span>OBJETIVO {item.numero}</span><b>{fmt(item.peso)} pontos</b></div><h3>{item.titulo}</h3><p>{item.descricao}</p><dl><div><dt>Indicador / evidência</dt><dd>{item.indicador || item.evidencia || "Não detalhado no cadastro original."}</dd></div><div><dt>Meta definida</dt><dd>{item.meta || "Não detalhada no cadastro original."}</dd></div><div><dt>Critério de avaliação</dt><dd>{item.criterio || "Aguardando definição oficial da gestão."}</dd></div></dl>{canEdit && <div className="card-actions"><button onClick={() => openObjective(item)}>Editar</button><button className="delete-btn" onClick={() => deleteObjective(item.id)}><Trash2 size={14}/> Excluir</button></div>}</article>)}</div>{canEdit && <button className="solid-btn save-objectives" onClick={saveObjectives}><Save size={15}/> Salvar alterações</button>}</section>}
 

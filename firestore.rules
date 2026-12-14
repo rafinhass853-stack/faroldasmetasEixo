@@ -25,7 +25,9 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /multas_importadas/{recordId} {
-   allow read: if true;
+   // Dado pessoal (nome/placa/infração): nunca público. Editor na web;
+   // condutor autenticado consulta as próprias no app.
+   allow read: if isEditor() || isCondutor();
    allow create, update: if isEditor();
    allow delete: if false;
   }
@@ -95,7 +97,8 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /documentacao_veiculos/{plateId} {
-   allow read: if true;
+   // Frota/documentação/km: somente editor ou condutor autenticado.
+   allow read: if isEditor() || isCondutor();
    allow create: if isEditor();
    // kmAtual é o hodômetro oficial do veículo. O condutor só o eleva junto
    // com um abastecimento do app na mesma transação (getAfter nos dois

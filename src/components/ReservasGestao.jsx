@@ -5,6 +5,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -169,7 +170,7 @@ export default function ReservasGestao({ canEdit, user }) {
     }
     const subscriptions = [
       onSnapshot(
-        query(collection(db, "reservas"), orderBy("criadoEm", "desc")),
+        query(collection(db, "reservas"), orderBy("criadoEm", "desc"), limit(200)),
         (snap) => {
           setReservas(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
           setLoading(false);
@@ -180,12 +181,12 @@ export default function ReservasGestao({ canEdit, user }) {
         },
       ),
       onSnapshot(
-        query(collection(db, "abastecimentos_mobile"), orderBy("criadoEm", "desc")),
+        query(collection(db, "abastecimentos_mobile"), orderBy("criadoEm", "desc"), limit(200)),
         (snap) => setAbastecimentos(snap.docs.map((item) => ({ id: item.id, ...item.data() }))),
         (error) => setMessage(`Não foi possível carregar os abastecimentos do app: ${error.message}`),
       ),
       onSnapshot(
-        query(collection(db, "checklists_reserva"), orderBy("criadoEm", "desc")),
+        query(collection(db, "checklists_reserva"), orderBy("criadoEm", "desc"), limit(200)),
         (snap) => setChecklists(snap.docs.map((item) => ({ id: item.id, ...item.data() }))),
         (error) => setMessage(`Não foi possível carregar os checklists: ${error.message}`),
       ),

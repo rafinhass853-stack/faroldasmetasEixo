@@ -1,0 +1,77 @@
+// ESLint (flat config) mínimo e seguro: só regras que pegam erro real,
+// sem exigir plugin de React. Avisos não barram; erros barram o CI.
+const globaisNavegador = {
+  window: "readonly",
+  document: "readonly",
+  navigator: "readonly",
+  location: "readonly",
+  history: "readonly",
+  localStorage: "readonly",
+  sessionStorage: "readonly",
+  console: "readonly",
+  fetch: "readonly",
+  setTimeout: "readonly",
+  clearTimeout: "readonly",
+  setInterval: "readonly",
+  clearInterval: "readonly",
+  requestAnimationFrame: "readonly",
+  cancelAnimationFrame: "readonly",
+  alert: "readonly",
+  confirm: "readonly",
+  prompt: "readonly",
+  URL: "readonly",
+  Blob: "readonly",
+  File: "readonly",
+  FormData: "readonly",
+  FileReader: "readonly",
+  Image: "readonly",
+  Audio: "readonly",
+  CustomEvent: "readonly",
+  Event: "readonly",
+  getComputedStyle: "readonly",
+  crypto: "readonly",
+  performance: "readonly",
+  queueMicrotask: "readonly",
+  structuredClone: "readonly",
+  atob: "readonly",
+  ResizeObserver: "readonly",
+  AbortController: "readonly",
+  URLSearchParams: "readonly",
+  btoa: "readonly",
+};
+
+const globaisNode = {
+  process: "readonly",
+  Buffer: "readonly",
+  __dirname: "readonly",
+  __filename: "readonly",
+  module: "readonly",
+  require: "readonly",
+  global: "readonly",
+  setImmediate: "readonly",
+  clearImmediate: "readonly",
+};
+
+export default [
+  {
+    ignores: ["dist/**", "node_modules/**", "mobile/node_modules/**", "mobile/.expo/**"],
+  },
+  {
+    files: ["src/**/*.{js,jsx}", "mobile/**/*.{js,jsx}", "tests/**/*.js", "eslint.config.js"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      parserOptions: { ecmaFeatures: { jsx: true } },
+      globals: { ...globaisNavegador, ...globaisNode },
+    },
+    plugins: {
+      "react-hooks": { rules: { "exhaustive-deps": { create: () => ({}) } } },
+    },
+    rules: {
+      "no-undef": "error",
+      "no-dupe-keys": "error",
+      "no-unreachable": "error",
+      "no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    },
+  },
+];
