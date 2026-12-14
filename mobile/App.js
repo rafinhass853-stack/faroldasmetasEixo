@@ -38,6 +38,7 @@ let startupError;
 let db;
 let storage;
 const DRAFTS_KEY = "eixo-sp-drafts-v1";
+const DRIVER_LOGIN_URL = process.env.EXPO_PUBLIC_DRIVER_LOGIN_URL || "https://us-central1-faroldasmetaseixo.cloudfunctions.net/driverLogin";
 const TABS = [
   ["inicio", "Início"],
   ["consulta", "Veículo"],
@@ -134,14 +135,20 @@ export default function App() {
     try {
       if (!/^\d{1,20}$/.test(email.trim())) { setError("Informe a matrícula (somente números)."); return; }
       let response;
+      let timeout;
       try {
-        response = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/driverLogin", {
+        const controller = new AbortController();
+        timeout = setTimeout(() => controller.abort(), 15000);
+        response = await fetch(DRIVER_LOGIN_URL, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ matricula: email.trim(), senha: password }),
+          signal: controller.signal,
         });
       } catch {
-        setError("Sem conexão. Verifique a internet e tente novamente.");
+        setError("Não foi possível acessar o serviço de login. Verifique a internet e tente novamente.");
         return;
+      } finally {
+        if (timeout) clearTimeout(timeout);
       }
       const result = await response.json().catch(() => null);
       if (!response.ok) {
@@ -150,6 +157,7 @@ export default function App() {
         if (response.status === 404) setError("Serviço de login indisponível no momento. Avise a equipe de Frotas.");
         else if (response.status === 429) setError("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
         else if (response.status === 401) setError("Matrícula ou senha não conferem. Confira e tente novamente.");
+        else if (response.status >= 500) setError("O serviço de login está temporariamente indisponível. Tente novamente em instantes.");
         else setError(result?.error || "Serviço de login indisponível no momento. Tente novamente.");
         return;
       }

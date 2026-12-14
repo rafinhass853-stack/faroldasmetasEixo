@@ -58,5 +58,5 @@ jobs:
       - name: Install Cloud Functions dependencies
         run: npm install --prefix functions
 
-      # A publicação das Functions é independente: o projeto Cloud atualmente retorna HTTP 403.
-      # Não esconder uma falha real de Functions em um deploy de Hosting bem-sucedido.
+      - name: Deploy Cloud Functions
+        run: npx --yes firebase-tools@latest deploy --only functions --project faroldasmetaseixo --non-interactive
