@@ -6,6 +6,9 @@
 // em branco: o condutor baixa o PDF, assina a caneta ou com
 // assinatura gov.br/digital e sobe o arquivo assinado pelo app.
 // Nada de assinatura desenhada na tela (sem validade jurídica).
+// Cabeçalho com o logo EIXO (JPEG embutido em base64, XObject
+// DCTDecode) e faixa amarela: logo grande na 1ª página, menor nas
+// seguintes.
 //
 // Os textos jurídicos abaixo são os dos arquivos oficiais enviados pela
 // empresa (TERMO_DE_RESPONSABILIDADE_BOTON_-_TELEMETRIA.docx e
@@ -14,6 +17,8 @@
 // os dados do cadastro. No DOCX do veículo, os blocos "Dados do
 // Veículo" e "Condições Específicas" vinham duplicados e colados no
 // mesmo parágrafo (artefato da tabela); aqui entram uma vez cada.
+
+import { LOGO_EIXO_JPEG } from "../assets/logoEixoJpeg.js";
 
 const MESES = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -219,7 +224,7 @@ export function blocosTermoVeiculo(dados = {}) {
 
 // ---------- Motor PDF (JS puro) ----------
 
-const PAGINA = { largura: 595.28, altura: 841.89, margem: 56, topo: 64, base: 64 };
+const PAGINA = { largura: 595.28, altura: 841.89, margem: 56, base: 64 };
 const LARGURA_TEXTO = PAGINA.largura - PAGINA.margem * 2;
 
 // Larguras aproximadas da Helvetica (unidades/1000) para quebra de linha.
@@ -304,16 +309,81 @@ const numero = (n) => {
   return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, "");
 };
 
+// Cores da identidade EIXO (amostradas do logo): azul-marinho e amarelo.
+const AZUL_EIXO = [39 / 255, 52 / 255, 152 / 255];
+const AMARELO_EIXO = [253 / 255, 217 / 255, 0];
+const PROPORCAO_LOGO = LOGO_EIXO_JPEG.altura / LOGO_EIXO_JPEG.largura;
+
+// Cabeçalho de cada página: 1ª página com logo grande centralizado e
+// faixa amarela; seguintes com logo menor à esquerda, "EIXO SP ·
+// Gestão de Frotas" à direita e faixa amarela fina. Retorna as
+// operações e o y onde o conteúdo pode começar (sem sobrepor texto).
+function cabecalhoPagina(indice) {
+  const operacoes = [];
+  if (indice === 0) {
+    const larguraLogo = 190;
+    const alturaLogo = larguraLogo * PROPORCAO_LOGO;
+    const yLogo = PAGINA.altura - 38 - alturaLogo;
+    operacoes.push({
+      tipo: "imagem",
+      x: (PAGINA.largura - larguraLogo) / 2,
+      y: yLogo,
+      largura: larguraLogo,
+      altura: alturaLogo,
+    });
+    operacoes.push({
+      tipo: "retangulo",
+      x: PAGINA.margem,
+      y: yLogo - 13,
+      largura: LARGURA_TEXTO,
+      altura: 3,
+      cor: AMARELO_EIXO,
+    });
+    return { operacoes, yInicio: yLogo - 38 };
+  }
+  const larguraLogo = 104;
+  const alturaLogo = larguraLogo * PROPORCAO_LOGO;
+  const yLogo = PAGINA.altura - 34 - alturaLogo;
+  operacoes.push({
+    tipo: "imagem",
+    x: PAGINA.margem,
+    y: yLogo,
+    largura: larguraLogo,
+    altura: alturaLogo,
+  });
+  const rotulo = "EIXO SP · Gestão de Frotas";
+  operacoes.push({
+    tipo: "texto",
+    linha: rotulo,
+    tamanho: 8.5,
+    negrito: true,
+    x: PAGINA.largura - PAGINA.margem - larguraTexto(rotulo, 8.5, true),
+    y: yLogo + 7,
+    cor: AZUL_EIXO,
+  });
+  operacoes.push({
+    tipo: "retangulo",
+    x: PAGINA.margem,
+    y: yLogo - 10,
+    largura: LARGURA_TEXTO,
+    altura: 2,
+    cor: AMARELO_EIXO,
+  });
+  return { operacoes, yInicio: yLogo - 30 };
+}
+
 // Layout: transforma blocos em páginas de operações de desenho.
 function paginar(blocos, rodapeGeracao) {
-  const paginas = [[]];
-  let y = PAGINA.altura - PAGINA.topo;
+  const primeira = cabecalhoPagina(0);
+  const paginas = [primeira.operacoes];
+  let y = primeira.yInicio;
   const limiteInferior = PAGINA.base + 18;
 
   function novaPaginaSePreciso(altura) {
     if (y - altura < limiteInferior) {
-      paginas.push([]);
-      y = PAGINA.altura - PAGINA.topo;
+      const cabecalho = cabecalhoPagina(paginas.length);
+      paginas.push(cabecalho.operacoes);
+      y = cabecalho.yInicio;
     }
   }
   function texto(linha, { tamanho = 11, negrito = false, x = PAGINA.margem, alturaLinha = 15 } = {}) {
@@ -411,9 +481,21 @@ function conteudoPagina(operacoes) {
   const partes = [];
   const empurrar = (bytes) => partes.push(...bytes);
   for (const op of operacoes) {
-    if (op.tipo === "texto") {
-      const cinza = op.cinza ?? 0;
-      empurrar(bytesAscii(`BT /${op.negrito ? "F2" : "F1"} ${numero(op.tamanho)} Tf ${numero(cinza)} g `));
+    if (op.tipo === "imagem") {
+      empurrar(bytesAscii(
+        `q ${numero(op.largura)} 0 0 ${numero(op.altura)} ${numero(op.x)} ${numero(op.y)} cm /Im1 Do Q\n`
+      ));
+    } else if (op.tipo === "retangulo") {
+      const [r, g, b] = op.cor;
+      empurrar(bytesAscii(
+        `${numero(r)} ${numero(g)} ${numero(b)} rg ${numero(op.x)} ${numero(op.y)} ` +
+        `${numero(op.largura)} ${numero(op.altura)} re f\n`
+      ));
+    } else if (op.tipo === "texto") {
+      const cor = op.cor
+        ? `${numero(op.cor[0])} ${numero(op.cor[1])} ${numero(op.cor[2])} rg`
+        : `${numero(op.cinza ?? 0)} g`;
+      empurrar(bytesAscii(`BT /${op.negrito ? "F2" : "F1"} ${numero(op.tamanho)} Tf ${cor} `));
       empurrar(bytesAscii(`1 0 0 1 ${numero(op.x)} ${numero(op.y)} Tm (`));
       empurrar(literalPdf(op.linha));
       empurrar(bytesAscii(") Tj ET\n"));
@@ -428,20 +510,31 @@ function conteudoPagina(operacoes) {
 
 function montarPdf(paginas) {
   // Objetos: 1 catálogo, 2 páginas, 3 fonte normal, 4 fonte negrito,
-  // depois (página, conteúdo) por página.
+  // 5 logo EIXO (JPEG/DCTDecode), depois (página, conteúdo) por página.
   const objetos = [];
-  const idsPaginas = paginas.map((_, i) => 5 + i * 2);
+  const idsPaginas = paginas.map((_, i) => 6 + i * 2);
   objetos.push(bytesAscii("<< /Type /Catalog /Pages 2 0 R >>"));
   objetos.push(bytesAscii(
     `<< /Type /Pages /Kids [${idsPaginas.map((id) => `${id} 0 R`).join(" ")}] /Count ${paginas.length} >>`
   ));
   objetos.push(bytesAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
   objetos.push(bytesAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"));
+  const logo = base64ParaBytes(LOGO_EIXO_JPEG.base64);
+  const cabecalhoLogo = bytesAscii(
+    `<< /Type /XObject /Subtype /Image /Width ${LOGO_EIXO_JPEG.largura} /Height ${LOGO_EIXO_JPEG.altura} ` +
+    `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.length} >>\nstream\n`
+  );
+  const rodapeLogo = bytesAscii("\nendstream");
+  const objetoLogo = new Uint8Array(cabecalhoLogo.length + logo.length + rodapeLogo.length);
+  objetoLogo.set(cabecalhoLogo, 0);
+  objetoLogo.set(logo, cabecalhoLogo.length);
+  objetoLogo.set(rodapeLogo, cabecalhoLogo.length + logo.length);
+  objetos.push(objetoLogo);
   paginas.forEach((operacoes, i) => {
     const conteudo = conteudoPagina(operacoes);
     objetos.push(bytesAscii(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${numero(PAGINA.largura)} ${numero(PAGINA.altura)}] ` +
-      `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`
+      `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 5 0 R >> >> /Contents ${7 + i * 2} 0 R >>`
     ));
     const cabecalho = bytesAscii(`<< /Length ${conteudo.length} >>\nstream\n`);
     const rodape = bytesAscii("\nendstream");
@@ -497,6 +590,24 @@ export function gerarPdfTermoVeiculo(dados = {}) {
 // Base64 sem Buffer/btoa (não existem no React Native): para gravar o
 // PDF no cache com expo-file-system antes de compartilhar/baixar.
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+// Decodifica base64 sem Buffer/atob (não existem no React Native):
+// usado para embutir o JPEG do logo EIXO no PDF.
+export function base64ParaBytes(base64) {
+  const limpo = String(base64).replace(/[^A-Za-z0-9+/=]/g, "");
+  const bytes = [];
+  for (let i = 0; i < limpo.length; i += 4) {
+    const a = BASE64.indexOf(limpo[i]);
+    const b = BASE64.indexOf(limpo[i + 1]);
+    const c = limpo[i + 2] === "=" ? -1 : BASE64.indexOf(limpo[i + 2]);
+    const d = limpo[i + 3] === "=" ? -1 : BASE64.indexOf(limpo[i + 3]);
+    bytes.push((a << 2) | (b >> 4));
+    if (c >= 0) bytes.push(((b & 15) << 4) | (c >> 2));
+    if (d >= 0) bytes.push(((c & 3) << 6) | d);
+  }
+  return new Uint8Array(bytes);
+}
+
 export function bytesParaBase64(bytes) {
   let saida = "";
   for (let i = 0; i < bytes.length; i += 3) {

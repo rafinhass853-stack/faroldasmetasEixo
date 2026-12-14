@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  base64ParaBytes,
   blocosTermoBoton,
   blocosTermoVeiculo,
   bytesParaBase64,
@@ -38,6 +39,12 @@ describe("gerador de PDF dos termos", () => {
     // rodapé só identifica a geração — não finge assinatura
     assert.ok(texto.includes("Termo gerado pelo aplicativo"));
     assert.ok(!texto.includes("Assinado pelo app"));
+    // logo EIXO embutido como imagem JPEG e desenhado no cabeçalho
+    assert.ok(texto.includes("/Subtype /Image"));
+    assert.ok(texto.includes("/Filter /DCTDecode"));
+    assert.ok(texto.includes("/Im1 Do"));
+    // marcador SOI do JPEG dentro do stream da imagem
+    assert.ok(texto.includes("\xff\xd8\xff"));
   });
 
   test("termo veículo: categoria marcada, dados do veículo e cláusulas integrais", () => {
@@ -70,8 +77,11 @@ describe("gerador de PDF dos termos", () => {
     assert.ok(texto.startsWith("%PDF-1.4"));
     assert.ok(texto.includes("ABC1D23"));
     assert.ok(texto.includes("Centro de Custo"));
-    // multipágina
-    assert.ok((texto.match(/\/Type \/Page[^s]/g) || []).length >= 2);
+    // multipágina, com logo desenhado em todas as páginas
+    const totalPaginas = (texto.match(/\/Type \/Page[^s]/g) || []).length;
+    assert.ok(totalPaginas >= 2);
+    assert.equal((texto.match(/\/Im1 Do/g) || []).length, totalPaginas);
+    assert.ok(texto.includes("EIXO SP"));
   });
 
   test("blocos Boton mantêm o texto jurídico e preenchem campos", () => {
@@ -93,6 +103,8 @@ describe("gerador de PDF dos termos", () => {
   test("base64 sem Buffer", () => {
     assert.equal(bytesParaBase64(new Uint8Array([104, 105])), "aGk=");
     assert.equal(bytesParaBase64(new Uint8Array([255, 254, 253])), "//79");
+    assert.deepEqual([...base64ParaBytes("aGk=")], [104, 105]);
+    assert.deepEqual([...base64ParaBytes("//79")], [255, 254, 253]);
   });
 });
 
