@@ -150,6 +150,7 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
     }
     const litrosValor = numero(litros);
     if (!Number.isFinite(litrosValor) || litrosValor <= 0) return "Informe os litros abastecidos.";
+    if (litrosValor > 1000) return "Litros acima do limite de 1.000 L. Confira o valor digitado.";
     const precoValor = numero(precoLitro);
     if (precoLitro && (!Number.isFinite(precoValor) || precoValor < 0)) {
       return "Confira o preço por litro.";

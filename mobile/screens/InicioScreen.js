@@ -36,7 +36,7 @@ export default function InicioScreen({ db, driverId, profile, irPara }) {
           getDoc(doc(db, "condutores", driverId)),
           getDocs(collection(db, "condutores", driverId, "documentos")),
           getDocs(query(collection(db, "reservas"), where("driverId", "==", driverId))),
-          getDocs(query(collection(db, "fleet_operacoes"), where("dados.condutorId", "==", driverId))),
+          getDocs(query(collection(db, "fleet_operacoes"), where("tipo", "==", "modulo_multas"), where("dados.condutorId", "==", driverId))),
         ]);
         if (!ativo) return;
         setPendencias(
@@ -58,7 +58,7 @@ export default function InicioScreen({ db, driverId, profile, irPara }) {
           ).length
         );
       } catch (e) {
-        if (ativo) setPendencias([]);
+        if (ativo) setPendencias(["Não foi possível conferir seu cadastro agora. Verifique a conexão e abra o app de novo."]);
       }
     }
     carregar();

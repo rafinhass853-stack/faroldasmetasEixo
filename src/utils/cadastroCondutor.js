@@ -130,7 +130,7 @@ export function mediaConsumo(abastecimentos) {
   for (const item of Array.isArray(abastecimentos) ? abastecimentos : []) {
     const placa = String(item?.placa || "").trim().toUpperCase();
     const hodometro = Number(item?.hodometro);
-    if (!placa || !Number.isFinite(hodometro)) continue;
+    if (!placa || !Number.isFinite(hodometro) || item?.status === "Reprovado") continue;
     if (!porPlaca.has(placa)) porPlaca.set(placa, []);
     porPlaca.get(placa).push({ ...item, placa, hodometro, litros: Number(item.litros) });
   }

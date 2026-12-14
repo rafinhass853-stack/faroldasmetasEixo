@@ -261,11 +261,11 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
         modelo: String(selecionado.veiculo?.modelo || ""),
         inicio: Timestamp.fromDate(inicio),
         fim: Timestamp.fromDate(fim),
-        localRetirada: localRetirada.trim(),
+        localRetirada: localRetirada.trim().slice(0, 200),
         categoria: categoria.trim(),
         passageiros: Number(passageiros) || 0,
-        destino: destino.trim(),
-        motivo: motivo.trim(),
+        destino: destino.trim().slice(0, 300),
+        motivo: motivo.trim().slice(0, 300),
         status: "Solicitada",
         criadoEm: serverTimestamp(),
         atualizadoEm: serverTimestamp(),
@@ -471,6 +471,9 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
             <Texto>
               Local de retirada: {reserva.localRetirada || "—"} · Destino: {reserva.destino || "—"} · Motivo: {reserva.motivo || "—"}
             </Texto>
+            {reserva.status === "Recusada" && reserva.motivoRecusa ? (
+              <Texto>Motivo da recusa: {reserva.motivoRecusa}</Texto>
+            ) : null}
             {reserva.status === "Solicitada" ? (
               <Botao secundario disabled={busy} onPress={() => cancelar(reserva)}>
                 Cancelar solicitação

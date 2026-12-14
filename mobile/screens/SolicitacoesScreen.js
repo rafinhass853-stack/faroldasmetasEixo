@@ -58,7 +58,7 @@ export default function SolicitacoesScreen({ db, driverId, profile }) {
     const descricaoFinal =
       tipo === "agendamento_manutencao"
         ? tipoAgendamento + (descricao.trim() ? " — " + descricao.trim() : "")
-        : descricao.trim();
+        : descricao.trim().slice(0, 1000);
     if (!descricaoFinal) {
       setErro("Descreva a solicitação para a equipe de Frotas entender o pedido.");
       return;

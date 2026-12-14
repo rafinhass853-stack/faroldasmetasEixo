@@ -20,14 +20,10 @@ export default function InfracoesScreen({ db, driverId, profile }) {
   useEffect(() => {
     let ativo = true;
     const nome = String(profile?.nome || "").trim();
-    if (!nome) {
-      setCarregando(false);
-      return undefined;
-    }
     // Multas do processo de gestão vinculadas à matrícula (driverId):
     // o infrator acompanha etapa, prazo e desconto no app.
     if (driverId) {
-      getDocs(query(collection(db, "fleet_operacoes"), where("dados.condutorId", "==", driverId)))
+      getDocs(query(collection(db, "fleet_operacoes"), where("tipo", "==", "modulo_multas"), where("dados.condutorId", "==", driverId)))
         .then((snap) => {
           if (ativo) {
             const lista = snap.docs
@@ -39,7 +35,7 @@ export default function InfracoesScreen({ db, driverId, profile }) {
         })
         .catch(() => {});
     }
-    getDocs(query(collection(db, "multas_importadas"), where("condutor", "==", nome)))
+    if (nome) getDocs(query(collection(db, "multas_importadas"), where("condutor", "==", nome)))
       .then((snap) => {
         if (ativo) setInfracoes(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       })

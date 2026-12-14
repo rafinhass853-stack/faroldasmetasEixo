@@ -119,7 +119,7 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
       await uploadBytes(ref(storage, path), blob, { contentType: arquivo.mime });
       await setDoc(referencia, {
         tipo,
-        nome: arquivo.nome,
+        nome: String(arquivo.nome || "documento").slice(0, 200),
         path,
         status: "Aguardando conferência",
         origem: "mobile",
@@ -144,7 +144,7 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
     const asset = resultado.assets[0];
     await enviarArquivo(tipo, {
       uri: asset.uri,
-      nome: asset.name || tipo + ".pdf",
+      nome: String(asset.name || tipo + ".pdf").slice(0, 200),
       mime: asset.mimeType || "application/pdf",
       tamanho: asset.size || 0,
     });
@@ -169,8 +169,12 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
   }
 
   async function salvarCadastro() {
-    if (!celular.trim() || !gestor.trim()) {
-      setErro("Celular e gestor imediato são obrigatórios.");
+    if (celular.trim().length < 8 || celular.trim().length > 20) {
+      setErro("Informe o celular com DDD (8 a 20 caracteres).");
+      return;
+    }
+    if (gestor.trim().length < 3 || gestor.trim().length > 120) {
+      setErro("Informe o nome do gestor imediato.");
       return;
     }
     setBusy("cadastro"); setMensagem(""); setErro("");
