@@ -11,11 +11,7 @@ exports.driverLogin=onRequest({region:"us-central1",cors:true,maxInstances:5},as
  const matriculaDigitada=String(req.body?.matricula||"").trim(),senhaDigitada=String(req.body?.senha||"");
  const matricula=normalizeMatricula(matriculaDigitada),senha=normalizeSenha(senhaDigitada);
  if(!/^\d{1,20}$/.test(matriculaDigitada)||!matricula||!senhaDigitada||senhaDigitada.length>128)return res.status(401).json({error:"Credenciais inválidas"});
- const key=createHash("sha256").update(matricula).digest("hex");
  try{
- const limit=db.collection("mobile_login_limits").doc(key);
- const allowed=await db.runTransaction(async tx=>{const snap=await tx.get(limit);const old=snap.data()||{};const now=Date.now();const count=now-(old.start||0)<900000?(old.count||0):0;if(count>=5)return false;tx.set(limit,{start:count?old.start:now,count:count+1});return true;});
- if(!allowed)return res.status(429).json({error:"Tente novamente mais tarde"});
  const found=await db.collection("condutores").where("Matrícula","in",matriculaVariants(matriculaDigitada)).limit(10).get();
  const docs=found.docs.filter(doc=>normalizeMatricula(doc.data()["Matrícula"])===matricula);
  if(docs.length!==1)return res.status(401).json({error:"Credenciais inválidas"});
@@ -40,7 +36,7 @@ exports.manageDriverAccess=onRequest({region:"us-central1",cors:true,maxInstance
  if(actor.firebase?.sign_in_provider!=="password" || (!legacy && actor.role!=="admin")) return res.status(403).json({error:"Sem permissão"});
  const {driverId,role,senha}=req.body||{};
  if(typeof driverId!=="string"||!driverId||driverId.includes("/")||role!=="condutor")return res.status(400).json({error:"Cadastro inválido"});
- if(senha!==undefined&&(typeof senha!=="string"||senha.length<4||senha.length>128||senha==="Mudar@123"))return res.status(400).json({error:"Informe senha individual de 4 a 128 caracteres (pode ser PIN numérico)"});
+ if(senha!==undefined&&(typeof senha!=="string"||!/^\d{6}$/.test(senha)))return res.status(400).json({error:"A senha do app deve ter exatamente 6 dígitos numéricos (pode ser sequencial ou não)"});
  const record=db.collection("condutores").doc(driverId),access=record.collection("acesso_privado").doc("mobile");
  await db.runTransaction(async tx=>{const [d,a]=await Promise.all([tx.get(record),tx.get(access)]);if(!d.exists)throw Error("missing");if(!a.exists&&!senha)throw Error("password");const patch={role,ativo:true};if(senha){patch.salt=randomBytes(32).toString("hex");patch.hash=scryptSync(normalizeSenha(senha),patch.salt,64).toString("hex");}tx.set(access,patch,{merge:true});tx.update(record,{role});});
  const uid="driver_"+createHash("sha256").update(driverId).digest("hex");try{await getAuth().revokeRefreshTokens(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}

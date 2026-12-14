@@ -96,12 +96,14 @@ export default function LoginScreen({ matricula, setMatricula, password, setPass
                 ref={passwordRef}
                 style={s.passwordInput}
                 accessibilityLabel="Senha"
-                placeholder="Digite sua senha"
+                placeholder="Senha de 6 dígitos"
                 placeholderTextColor="#94a3b8"
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="current-password"
+                keyboardType="number-pad"
+                maxLength={6}
                 returnKeyType="done"
                 value={password}
                 onChangeText={setPassword}
