@@ -18,12 +18,14 @@ import { Botao, Campo, Card, Mensagem, Texto, Titulo, s, EstadoVazio, CabecalhoT
 import { plateId } from "../operationSchema";
 import { pendenciasCadastro } from "../services/cadastro";
 import { salvarAlteracoesApp } from "../services/meusDados";
+import TermosSection from "./TermosSection";
 
+// CNH e extrato seguem envio direto; os termos têm fluxo próprio
+// automático (TermosSection): baixar preenchido, assinar a caneta ou
+// gov.br/digital e subir assinado declarando o tipo de assinatura.
 const TIPOS = [
   ["cnh", "CNH"],
   ["extrato_pontuacao", "Extrato de pontos da CNH"],
-  ["termo_veiculo", "Termo de uso e guarda do veículo (assinado)"],
-  ["termo_boton", "Termo de uso do iButton de telemetria (assinado)"],
 ];
 const MAX_BYTES = 15 * 1024 * 1024;
 const MIME_OK = ["application/pdf", "image/jpeg", "image/png"];
@@ -99,7 +101,7 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
     }
   }
 
-  async function enviarArquivo(tipo, arquivo) {
+  async function enviarArquivo(tipo, arquivo, metadados = {}) {
     // arquivo: {uri, nome, mime, tamanho}
     if (!MIME_OK.includes(arquivo.mime)) {
       setErro("Formato não permitido. Envie PDF, JPG ou PNG.");
@@ -123,6 +125,7 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
         path,
         status: "Aguardando conferência",
         origem: "mobile",
+        ...metadados,
         criadoEm: serverTimestamp(),
         criadoEmLocal: Date.now(),
       });
@@ -241,13 +244,27 @@ export default function DocumentosScreen({ db, storage, driverId, profile }) {
         )}
       </Card>
 
+      <TermosSection
+        db={db}
+        driverId={driverId}
+        profile={profile}
+        condutor={condutor}
+        documentos={documentos}
+        busy={busy}
+        enviarArquivo={enviarArquivo}
+        aoAtualizarCondutor={(campos) =>
+          setCondutor((atual) => ({ ...(atual || {}), ...campos }))
+        }
+      />
+
       <Card>
-        <Titulo>Termos para baixar e assinar</Titulo>
+        <Titulo>Modelos em branco (alternativa)</Titulo>
         <Texto>
-          Baixe o termo, assine e depois envie o arquivo assinado no item correspondente abaixo.
+          Se preferir, baixe o modelo em branco publicado pelo gestor, preencha, assine a
+          caneta ou pelo gov.br e envie o arquivo assinado nos termos automáticos acima.
         </Texto>
         {modelos.length === 0 ? (
-          <EstadoVazio icone="documento" texto="Nenhum modelo de termo publicado pelo gestor ainda." />
+          <EstadoVazio icone="documento" texto="Nenhum modelo em branco publicado pelo gestor. Use os termos automáticos acima." />
         ) : (
           modelos.map((modelo) => (
             <View key={modelo.id} style={{ gap: 8 }}>

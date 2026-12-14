@@ -8,6 +8,7 @@ export const CAMPOS_EDITAVEIS_APP = [
   ["Email", "E-mail"],
   ["Responsável Imediato", "Gestor imediato"],
   ["Centro Custo", "Centro de custo"],
+  ["Número Ibutton", "Código do iButton"],
   ["fotoPerfil", "Foto de perfil"],
 ];
 
@@ -16,6 +17,9 @@ const ROTULOS = Object.fromEntries(CAMPOS_EDITAVEIS_APP);
 function textoDoValor(campo, valor) {
   if (campo === "fotoPerfil") {
     return valor?.storagePath ? "Foto de perfil atualizada" : "Sem foto de perfil";
+  }
+  if (campo === "Número Ibutton") {
+    return String(valor ?? "").trim().toUpperCase().replace(/\s+/g, "");
   }
   return String(valor ?? "").trim();
 }
@@ -36,6 +40,13 @@ export function validarMeusDados(valores) {
   const centroCusto = String(valores["Centro Custo"] ?? "").trim();
   if (centroCusto.length > 120) {
     return "Centro de custo muito longo (máx. 120 caracteres).";
+  }
+  if ("Número Ibutton" in valores) {
+    const ibutton = String(valores["Número Ibutton"] ?? "").trim().toUpperCase().replace(/\s+/g, "");
+    if (!ibutton) return "Informe o código do seu iButton (ex.: TKUA).";
+    if (ibutton.length > 20 || !/^[A-Z0-9-]+$/.test(ibutton)) {
+      return "Código do iButton inválido: use letras, números e hífen (ex.: TKUA).";
+    }
   }
   return "";
 }
@@ -60,12 +71,20 @@ export async function salvarAlteracoesApp({ db, driverId, matricula, atual, novo
       continue;
     }
     alteracoes.push({ campo, rotulo: ROTULOS[campo], de: de.slice(0, 200), para: para.slice(0, 200) });
-    payload[campo] = campo === "fotoPerfil" ? novos.fotoPerfil : String(novos[campo] ?? "").trim();
+    payload[campo] =
+      campo === "fotoPerfil"
+        ? novos.fotoPerfil
+        : campo === "Número Ibutton"
+          ? String(novos[campo] ?? "").trim().toUpperCase().replace(/\s+/g, "")
+          : String(novos[campo] ?? "").trim();
   }
   if (!alteracoes.length) return [];
 
   const historicoRef = doc(collection(db, "condutores", driverId, "historico_alteracoes"));
   const batch = writeBatch(db);
+  // Troca do iButton cobra novo termo assinado: o marcador registra
+  // quando o código mudou (a pendência compara com o termo conferido).
+  if ("Número Ibutton" in payload) payload.ibuttonAlteradoEm = serverTimestamp();
   batch.update(doc(db, "condutores", driverId), {
     ...payload,
     atualizadoPeloAppEm: serverTimestamp(),

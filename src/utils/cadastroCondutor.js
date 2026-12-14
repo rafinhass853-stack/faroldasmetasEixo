@@ -63,6 +63,47 @@ export function pontuacaoCnh(condutor) {
 
 const sim = (valor) => String(valor || "").trim().toUpperCase() === "SIM";
 
+
+export function normalizarCodigoIbutton(codigo) {
+  return String(codigo ?? "").trim().toUpperCase().replace(/\s+/g, "");
+}
+
+function millis(valor) {
+  if (!valor) return 0;
+  if (typeof valor === "number") return valor;
+  if (valor.toDate) return valor.toDate().getTime();
+  const t = new Date(valor).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+
+// Termo do iButton desatualizado: o código atual difere do código do
+// termo conferido Regular (termoBotonIbuttonCodigo gravado na
+// conferência web, ou ibuttonCodigo do documento). Termo antigo sem
+// código registrado só vira pendência se o iButton foi alterado depois
+// da conferência (marcador ibuttonAlteradoEm) — quem já estava regular
+// não é travado retroativamente.
+export function termoBotonDesatualizado(condutor, documentos) {
+  const codigoAtual = normalizarCodigoIbutton(condutor?.["Número Ibutton"]);
+  const doTipo = (documentos || [])
+    .filter((d) => d.tipo === "termo_boton")
+    .sort((a, b) => Number(b.criadoEmLocal || 0) - Number(a.criadoEmLocal || 0));
+  const regular = doTipo.find((d) => d.status === "Regular");
+  if (!codigoAtual || !regular) return { desatualizado: false, codigoAtual, codigoTermo: "" };
+  const codigoTermo = normalizarCodigoIbutton(
+    condutor?.termoBotonIbuttonCodigo || regular.ibuttonCodigo
+  );
+  if (codigoTermo) {
+    return { desatualizado: codigoTermo !== codigoAtual, codigoAtual, codigoTermo };
+  }
+  const alteradoEm = millis(condutor?.ibuttonAlteradoEm);
+  const conferidoEm = millis(regular.conferidoEm) || Number(regular.criadoEmLocal || 0);
+  return {
+    desatualizado: alteradoEm > 0 && alteradoEm > conferidoEm,
+    codigoAtual,
+    codigoTermo: "",
+  };
+}
+
 // Lista de pendências do cadastro (vazia = completo e liberado).
 // documentos: array de condutores/{id}/documentos ({tipo, status, criadoEmLocal}).
 export function pendenciasCadastro(condutor, documentos) {
@@ -99,6 +140,14 @@ export function pendenciasCadastro(condutor, documentos) {
       pendencias.push(`${rotulo}: aguardando conferência do gestor`);
     else if (atual.status !== "Regular")
       pendencias.push(`${rotulo}: ${String(atual.status || "pendente").toLowerCase()}, enviar novamente`);
+    else if (tipo === "termo_boton") {
+      const termo = termoBotonDesatualizado(condutor, lista);
+      if (termo.desatualizado) {
+        pendencias.push(
+          `Termo do iButton desatualizado — assine o novo termo com o código ${termo.codigoAtual}`,
+        );
+      }
+    }
   }
 
   const pontos = pontuacaoCnh(condutor);

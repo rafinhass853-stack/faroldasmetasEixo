@@ -48,6 +48,47 @@ function validadeVencida(valor) {
   return data < hoje;
 }
 
+
+export function normalizarCodigoIbutton(codigo) {
+  return String(codigo ?? "").trim().toUpperCase().replace(/\s+/g, "");
+}
+
+function millis(valor) {
+  if (!valor) return 0;
+  if (typeof valor === "number") return valor;
+  if (valor.toDate) return valor.toDate().getTime();
+  const t = new Date(valor).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+
+// Termo do iButton desatualizado: o código atual difere do código do
+// termo conferido Regular (termoBotonIbuttonCodigo gravado na
+// conferência web, ou ibuttonCodigo do documento). Termo antigo sem
+// código registrado só vira pendência se o iButton foi alterado depois
+// da conferência (marcador ibuttonAlteradoEm) — quem já estava regular
+// não é travado retroativamente.
+export function termoBotonDesatualizado(condutor, documentos) {
+  const codigoAtual = normalizarCodigoIbutton(condutor?.["Número Ibutton"]);
+  const doTipo = (documentos || [])
+    .filter((d) => d.tipo === "termo_boton")
+    .sort((a, b) => Number(b.criadoEmLocal || 0) - Number(a.criadoEmLocal || 0));
+  const regular = doTipo.find((d) => d.status === "Regular");
+  if (!codigoAtual || !regular) return { desatualizado: false, codigoAtual, codigoTermo: "" };
+  const codigoTermo = normalizarCodigoIbutton(
+    condutor?.termoBotonIbuttonCodigo || regular.ibuttonCodigo
+  );
+  if (codigoTermo) {
+    return { desatualizado: codigoTermo !== codigoAtual, codigoAtual, codigoTermo };
+  }
+  const alteradoEm = millis(condutor?.ibuttonAlteradoEm);
+  const conferidoEm = millis(regular.conferidoEm) || Number(regular.criadoEmLocal || 0);
+  return {
+    desatualizado: alteradoEm > 0 && alteradoEm > conferidoEm,
+    codigoAtual,
+    codigoTermo: "",
+  };
+}
+
 export function pendenciasCadastro(condutor, documentos) {
   const pendencias = [];
   if (!condutor) return ["Cadastro do condutor não localizado"];
@@ -62,6 +103,14 @@ export function pendenciasCadastro(condutor, documentos) {
       .filter((d) => d.tipo === tipo)
       .sort((a, b) => Number(b.criadoEmLocal || 0) - Number(a.criadoEmLocal || 0));
     if (!doTipo[0] || doTipo[0].status !== "Regular") pendencias.push(rotulo);
+    else if (tipo === "termo_boton") {
+      const termo = termoBotonDesatualizado(condutor, documentos);
+      if (termo.desatualizado) {
+        pendencias.push(
+          "Termo do iButton desatualizado — assine o novo termo com o código " + termo.codigoAtual
+        );
+      }
+    }
   }
   const pontos = pontuacaoCnh(condutor);
   if (pontos !== null && pontos >= LIMITE_PONTOS_CNH) {

@@ -45,7 +45,21 @@ service cloud.firestore {
     // sempre entrando como "Aguardando conferência".
     allow read: if isEditor() || isOwnDriver(recordId);
     allow create: if isEditor() || (isOwnDriver(recordId)
-     && request.resource.data.keys().hasOnly(['tipo','nome','path','status','origem','criadoEm','criadoEmLocal'])
+     && request.resource.data.keys().hasOnly(['tipo','nome','path','status','origem','criadoEm','criadoEmLocal','ibuttonCodigo','placa','categoriaVeiculo','geradoPeloApp','tipoAssinatura'])
+     && (!('ibuttonCodigo' in request.resource.data)
+         || (request.resource.data.ibuttonCodigo is string
+             && request.resource.data.ibuttonCodigo.size() >= 1
+             && request.resource.data.ibuttonCodigo.size() <= 20))
+     && (!('placa' in request.resource.data)
+         || (request.resource.data.placa is string
+             && request.resource.data.placa.size() >= 5
+             && request.resource.data.placa.size() <= 10))
+     && (!('categoriaVeiculo' in request.resource.data)
+         || request.resource.data.categoriaVeiculo in ['beneficios','uso_eventual_pool','uso_dedicado','operacionais'])
+     && (!('geradoPeloApp' in request.resource.data)
+         || request.resource.data.geradoPeloApp is bool)
+     && (!('tipoAssinatura' in request.resource.data)
+         || request.resource.data.tipoAssinatura in ['caneta','govbr','certificado_digital'])
      && request.resource.data.tipo in ['cnh','extrato_pontuacao','termo_veiculo','termo_boton']
      && request.resource.data.status == 'Aguardando conferência'
      && request.resource.data.origem == 'mobile'
@@ -66,7 +80,7 @@ service cloud.firestore {
      && request.resource.data.origem == 'app'
      && request.resource.data.matricula is string && request.resource.data.matricula.size() <= 20
      && request.resource.data.campos is list
-     && request.resource.data.campos.size() >= 1 && request.resource.data.campos.size() <= 5
+     && request.resource.data.campos.size() >= 1 && request.resource.data.campos.size() <= 6
      && request.resource.data.criadoEm == request.time;
     allow update, delete: if false;
    }
@@ -77,11 +91,11 @@ service cloud.firestore {
    allow read: if isEditor() || isOwnDriver(recordId);
    allow create: if isEditor();
    allow update: if isEditor() || (isOwnDriver(recordId)
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Telefone','Email','Responsável Imediato','Centro Custo','fotoPerfil','atualizadoPeloAppEm','atualizadoPeloAppCampos','atualizadoPeloAppHistoricoId'])
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['Telefone','Email','Responsável Imediato','Centro Custo','Número Ibutton','ibuttonAlteradoEm','fotoPerfil','atualizadoPeloAppEm','atualizadoPeloAppCampos','atualizadoPeloAppHistoricoId'])
     && request.resource.data.atualizadoPeloAppEm == request.time
     && request.resource.data.atualizadoPeloAppCampos is list
     && request.resource.data.atualizadoPeloAppCampos.size() >= 1
-    && request.resource.data.atualizadoPeloAppCampos.size() <= 5
+    && request.resource.data.atualizadoPeloAppCampos.size() <= 6
     && getAfter(/databases/$(database)/documents/condutores/$(recordId)/historico_alteracoes/$(request.resource.data.atualizadoPeloAppHistoricoId)).data.origem == 'app'
     && getAfter(/databases/$(database)/documents/condutores/$(recordId)/historico_alteracoes/$(request.resource.data.atualizadoPeloAppHistoricoId)).data.driverId == recordId
     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['Telefone'])
@@ -98,6 +112,12 @@ service cloud.firestore {
     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['Centro Custo'])
         || (request.resource.data['Centro Custo'] is string
             && request.resource.data['Centro Custo'].size() <= 120))
+    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['Número Ibutton'])
+        || (request.resource.data['Número Ibutton'] is string
+            && request.resource.data['Número Ibutton'].size() >= 1
+            && request.resource.data['Número Ibutton'].size() <= 20
+            && request.resource.data['Número Ibutton'].matches('^[A-Z0-9-]+$')
+            && request.resource.data.ibuttonAlteradoEm == request.time))
     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['fotoPerfil'])
         || (request.resource.data.fotoPerfil is map
             && request.resource.data.fotoPerfil.keys().hasOnly(['storagePath','origem','atualizadoEm'])
