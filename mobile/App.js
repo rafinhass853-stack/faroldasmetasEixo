@@ -132,16 +132,29 @@ export default function App() {
     if (!auth) { setError(startupError || "Firebase indisponível"); return; }
     setBusy(true); setError("");
     try {
-      if (!/^\d{1,20}$/.test(email.trim())) throw new Error("Informe a matrícula");
-      {
-        const response = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/driverLogin", {
+      if (!/^\d{1,20}$/.test(email.trim())) { setError("Informe a matrícula (somente números)."); return; }
+      let response;
+      try {
+        response = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/driverLogin", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ matricula: email.trim(), senha: password }),
         });
-        if (!response.ok) throw new Error("Login indisponível");
-        const result = await response.json();
-        await signInWithCustomToken(auth, result.token);
+      } catch {
+        setError("Sem conexão. Verifique a internet e tente novamente.");
+        return;
       }
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        // 404 = função driverLogin ainda não publicada no Firebase;
+        // 401 = matrícula/senha não conferem; 429 = muitas tentativas.
+        if (response.status === 404) setError("Serviço de login indisponível no momento. Avise a equipe de Frotas.");
+        else if (response.status === 429) setError("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
+        else if (response.status === 401) setError("Matrícula ou senha não conferem. Confira e tente novamente.");
+        else setError(result?.error || "Serviço de login indisponível no momento. Tente novamente.");
+        return;
+      }
+      if (!result?.token) { setError("Serviço de login indisponível no momento. Tente novamente."); return; }
+      await signInWithCustomToken(auth, result.token);
       setPassword("");
     } catch (e) {
       setError("Não foi possível entrar. Confira suas credenciais.");
