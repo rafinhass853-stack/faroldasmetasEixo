@@ -27,7 +27,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { db, storage } from "../services/firebase";
-import { classifyFine } from "../data/fineCatalog";
+import { classifyFine, fineCatalog } from "../data/fineCatalog";
 import { aitKey, aitDocId } from "../utils/aitKey.js";
 import { termoDescontoHtml, termoRecusaNicHtml, abrirTermo } from "../utils/termoMulta.js";
 import { registrarAuditoria } from "../utils/auditoria.js";
@@ -58,8 +58,13 @@ const ETAPAS = [
   "Concluída",
 ];
 
+// [tipo, rótulo, obrigatório?, opcional?] — os opcionais aparecem para
+// anexar quando existirem, sem travar nenhuma etapa.
 const DOCUMENTOS = [
   ["notificacao", "Notificação da multa recebida", () => true],
+  ["foto_infracao", "Foto da infração", () => false, true],
+  ["resumo_infracao", "Resumo da infração", () => false, true],
+  ["cnh_condutor", "CNH do condutor", () => false, true],
   ["assinatura_locadora", "Assinatura de responsabilidade da locadora", (d) => d.veiculoLocadora === "Sim"],
   ["autorizacao_desconto", "Autorização de desconto em folha assinada (termo de desconto)", (d) => d.escolhaCondutor !== "recusa_nic"],
   ["termo_recusa_nic", "Termo de recusa de indicação (NIC) assinado — substitui a autorização de desconto separada", (d) => d.escolhaCondutor === "recusa_nic"],
@@ -67,7 +72,43 @@ const DOCUMENTOS = [
   ["termo_gerado_desconto", "Termo de desconto gerado pelo sistema (cópia no Storage)", () => false],
   ["termo_gerado_recusa", "Termo de recusa (NIC) gerado pelo sistema (cópia no Storage)", () => false],
   ["boleto", "Boleto da multa", () => true],
+  ["documento_pagamento", "Documento para pagamento", () => false, true],
   ["comprovante_pagamento", "Comprovante de pagamento (financeiro)", () => true],
+  ["recurso_defesa", "Recurso / defesa", () => false, true],
+];
+
+// Órgãos autuadores para autocomplete (código | nome). Código só onde
+// conhecido; os demais entram pelo nome e o ADM completa se precisar.
+const ORGAOS_AUTUADORES = [
+  "126200 | DER-SP",
+  "DER-RJ", "DER-MG", "DER-PR", "DER-SC", "DER-RS", "DER-BA", "DER-GO", "DER-ES",
+  "DETRAN-SP", "DETRAN-RJ", "DETRAN-MG", "DETRAN-PR", "DETRAN-SC", "DETRAN-RS",
+  "DETRAN-BA", "DETRAN-GO", "DETRAN-ES", "DETRAN-DF",
+  "PRF - Polícia Rodoviária Federal",
+  "ANTT - Agência Nacional de Transportes Terrestres",
+  "DNIT - Departamento Nacional de Infraestrutura de Transportes",
+  "Prefeitura Municipal",
+  "CET - Companhia de Engenharia de Tráfego",
+];
+
+// Status administrativo (parecer) — acompanha o processo sem substituir
+// as 10 etapas do fluxo.
+const STATUS_ADMINISTRATIVOS = [
+  "ABERTO | ADMINISTRATIVO FROTA",
+  "IDENTIFICAÇÃO DO CONDUTOR",
+  "REGISTRO DA AUTUAÇÃO JUNTO AO ÓRGÃO",
+  "AGUARDANDO ASSINATURA DO CONDUTOR",
+  "ENVIADO AO RH",
+  "AGUARDANDO BOLETO",
+  "PAGAMENTO AO ÓRGÃO",
+  "DESCONTO EM FOLHA",
+  "RECURSO EM ANÁLISE",
+  "CONCLUÍDO",
+  "CANCELADO",
+];
+
+const TIPOS_ENVIO_CONDUTOR = [
+  "NÃO INFORMADO", "PRESENCIAL", "VIA CORREIOS", "E-MAIL MANUAL", "VIA API SISTEMA ÓRGÃO",
 ];
 
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -86,6 +127,47 @@ const numero = (v) => {
 };
 const moeda = (v) =>
   numero(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const arredonda = (v) => Math.round(numero(v) * 100) / 100;
+
+// Valores calculados do recebimento: com desconto = 80% do valor (editável),
+// total = com desconto + taxa administrativa + juros, total do funcionário
+// acompanha o total (editável) e parcela = total do funcionário / parcelas.
+function calcularValores(dados) {
+  const valor = numero(dados.valor);
+  const valorComDesconto =
+    dados.valorComDesconto !== "" && dados.valorComDesconto != null
+      ? arredonda(dados.valorComDesconto)
+      : arredonda(valor * 0.8);
+  const taxaAdministrativa = arredonda(dados.taxaAdministrativa);
+  const juros = arredonda(dados.juros);
+  const valorTotal = arredonda(valorComDesconto + taxaAdministrativa + juros);
+  const valorTotalFuncionario =
+    dados.valorTotalFuncionario !== "" && dados.valorTotalFuncionario != null
+      ? arredonda(dados.valorTotalFuncionario)
+      : valorTotal;
+  const parcelas = Math.min(12, Math.max(1, Math.round(numero(dados.parcelas)) || 1));
+  const valorParcela = arredonda(valorTotalFuncionario / parcelas);
+  return { valorComDesconto, taxaAdministrativa, juros, valorTotal, valorTotalFuncionario, parcelas, valorParcela };
+}
+
+// Protocolo de abertura: AAAAMMDD + sequencial derivado do timestamp.
+function gerarProtocolo(agora = new Date()) {
+  const data = `${agora.getFullYear()}${String(agora.getMonth() + 1).padStart(2, "0")}${String(agora.getDate()).padStart(2, "0")}`;
+  return `${data}${String(agora.getTime()).slice(-6)}`;
+}
+
+// Origem da identificação em texto curto a partir das evidências já
+// registradas (reserva/checklist/abastecimento/viagem ou manual).
+function origemIdentificacaoTexto(dados) {
+  if (!dados?.condutor) return "Condutor ainda não identificado";
+  const evidencias = String(dados.evidenciasIdentificacao || "");
+  const fonte = ["Reserva de veículo", "Checklist", "Abastecimento", "Registro de viagem"]
+    .find((f) => evidencias.includes(f));
+  if (dados.origemIdentificacao === "Automática" && fonte)
+    return `Identificado pelo sistema a partir de: ${fonte.toLowerCase()}`;
+  if (dados.origemIdentificacao === "Manual") return "Identificação manual pelo ADM";
+  return dados.origemIdentificacao || "Origem não registrada";
+}
 
 function toDate(value) {
   if (!value) return null;
@@ -297,6 +379,9 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
   const [buscaCondutor, setBuscaCondutor] = useState("");
   const [detalhe, setDetalhe] = useState({});
   const [locais, setLocais] = useState({}); // atualizações locais pós-salvar
+  const [novoRecurso, setNovoRecurso] = useState({ data: "", tipo: "", status: "Em análise", observacao: "" });
+  const [novoParecer, setNovoParecer] = useState("");
+  const [veiculoDoc, setVeiculoDoc] = useState(null); // documentacao_veiculos da placa selecionada
 
   const multas = useMemo(() => {
     const base = records.filter((r) => r.tipo === "modulo_multas");
@@ -327,6 +412,19 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     if (selecionada) setDetalhe({ ...(selecionada.dados || {}) });
     setCandidatos(null);
     setBuscaCondutor("");
+    setNovoRecurso({ data: "", tipo: "", status: "Em análise", observacao: "" });
+    setNovoParecer("");
+    // Perfil do veículo: hodômetro (kmAtual) e dados da base documental
+    // vêm de documentacao_veiculos/{placa} — uma leitura direcionada.
+    setVeiculoDoc(null);
+    const placa = placaNorm(selecionada?.dados?.placa);
+    if (placa && db) {
+      let vivo = true;
+      getDoc(doc(db, "documentacao_veiculos", placa))
+        .then((snap) => { if (vivo && snap.exists()) setVeiculoDoc(snap.data()); })
+        .catch(() => {});
+      return () => { vivo = false; };
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selecionadaId]);
 
@@ -368,7 +466,16 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
 
   // ---------- Recebimento / edição ----------
   function novaMulta() {
-    setDraft({ veiculoLocadora: "Não", canal: "Portal", escolhaCondutor: "indicacao" });
+    setDraft({
+      veiculoLocadora: "Não",
+      canal: "Portal",
+      escolhaCondutor: "indicacao",
+      unidade: "1 - EIXO",
+      tipoInfracao: "NOTIFICAÇÃO",
+      parcelas: 1,
+      tipoDesconto: "FOLHA DE PAGAMENTO",
+      tipoEnvioCondutor: "NÃO INFORMADO",
+    });
     setEditandoId(null);
     setCandidatos(null);
     setErro("");
@@ -381,15 +488,52 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setCandidatos(null);
     setAba("nova");
   }
+  // Mantém os calculados em sincronia enquanto o ADM não os edita à mão:
+  // valor -> com desconto (80%); total -> total do funcionário.
+  function sincronizarValores(atual, proximo, chave) {
+    if (chave === "valor") {
+      const descontoAnterior = arredonda(numero(atual.valor) * 0.8);
+      if (!numero(atual.valorComDesconto) || arredonda(atual.valorComDesconto) === descontoAnterior)
+        proximo.valorComDesconto = arredonda(numero(proximo.valor) * 0.8);
+    }
+    if (["valor", "valorComDesconto", "taxaAdministrativa", "juros"].includes(chave)) {
+      const totalAnterior = calcularValores(atual).valorTotal;
+      const totalNovo = calcularValores(proximo).valorTotal;
+      if (!numero(atual.valorTotalFuncionario) || arredonda(atual.valorTotalFuncionario) === totalAnterior)
+        proximo.valorTotalFuncionario = totalNovo;
+    }
+    return proximo;
+  }
+
   function setCampo(chave, valor) {
     setDraft((atual) => {
       const proximo = { ...atual, [chave]: valor };
       if (chave === "codigo") {
         const classe = classifyFine(valor);
-        if (classe) Object.assign(proximo, classe);
+        if (classe) {
+          proximo.pontos = classe.pontos;
+          proximo.gravidade = classe.gravidade;
+          proximo.descricao = classe.descricao;
+          if (!String(atual.anotacaoInicial || "").trim())
+            proximo.anotacaoInicial = `${String(valor).replace(/\D/g, "")} - ${classe.descricao}`;
+        }
       }
-      return proximo;
+      if (chave === "placa") {
+        const veiculo = veiculos.find((v) => placaDe(v) === placaNorm(valor));
+        if (veiculo) {
+          proximo.modeloVeiculo = veiculo.modelo || "";
+          if (!String(atual.centroCusto || "").trim() && veiculo.centroCusto)
+            proximo.centroCusto = veiculo.centroCusto;
+          if (!String(atual.locadora || "").trim() && veiculo.locadora)
+            proximo.locadora = veiculo.locadora;
+        }
+      }
+      return sincronizarValores(atual, proximo, chave);
     });
+  }
+
+  function setDetalheCampo(chave, valor) {
+    setDetalhe((atual) => sincronizarValores(atual, { ...atual, [chave]: valor }, chave));
   }
 
   async function identificarAutomatico(dadosBase) {
@@ -451,7 +595,13 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     try {
       const snap = await getDoc(doc(db, "condutores", dados.condutorId));
       const cadastro = snap.exists() ? snap.data() : null;
-      const html = tipo === "recusa_nic" ? termoRecusaNicHtml(dados, cadastro) : termoDescontoHtml(dados, cadastro);
+      const veiculo = veiculos.find((v) => placaDe(v) === placaNorm(dados.placa));
+      const dadosTermo = {
+        ...dados,
+        ...calcularValores(dados),
+        modeloVeiculo: dados.modeloVeiculo || veiculo?.modelo || "",
+      };
+      const html = tipo === "recusa_nic" ? termoRecusaNicHtml(dadosTermo, cadastro) : termoDescontoHtml(dadosTermo, cadastro);
       // Cópia do termo gerado fica salva no Storage e vinculada à multa:
       // nada se perde, mesmo se a janela de impressão for bloqueada.
       const tipoDoc = tipo === "recusa_nic" ? "termo_gerado_recusa" : "termo_gerado_desconto";
@@ -462,7 +612,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       });
       const anterior = dados.documentos?.[tipoDoc];
       const novos = {
-        ...dados,
+        ...dadosTermo,
         termoGerado: { tipo, em: new Date().toISOString(), por: user?.email || "" },
         documentos: {
           ...(dados.documentos || {}),
@@ -514,7 +664,14 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     if (!canEdit || !db) return;
     setErro("");
     setMensagem("");
-    const dados = { ...draft, placa: placaNorm(draft.placa) };
+    const dados = { ...draft, placa: placaNorm(draft.placa), ...calcularValores(draft) };
+    if (!dados.prazoLocadora) dados.prazoLocadora = dados.prazo || "";
+    if (!editandoId && !dados.protocolo) {
+      dados.protocolo = gerarProtocolo();
+      dados.dataAbertura = new Date().toISOString();
+      dados.abertoPor = user?.email || "";
+      if (!dados.statusAdministrativo) dados.statusAdministrativo = STATUS_ADMINISTRATIVOS[0];
+    }
     if (!aitKey(dados.ait)) return setErro("Informe o AIT (auto de infração).");
     if (!dados.placa) return setErro("Selecione a placa do veículo.");
     if (masterReady && !veiculos.some((v) => placaDe(v) === dados.placa))
@@ -704,6 +861,13 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setErro("");
     try {
       const dados = { ...(selecionada.dados || {}), ...detalhe };
+      Object.assign(dados, calcularValores(dados));
+      if (!dados.protocolo) {
+        // Multa antiga/importada: protocolo nasce no primeiro salvamento.
+        dados.protocolo = gerarProtocolo();
+        dados.dataAbertura = dados.dataAbertura || selecionada.criadoEm || new Date().toISOString();
+        dados.abertoPor = dados.abertoPor || user?.email || "";
+      }
       await salvarMulta(selecionada, dados, etapaDe(selecionada), null, {
         acao: dados.condutorId && dados.condutorId !== selecionada.dados?.condutorId
           ? "Identificar/alterar infrator"
@@ -714,6 +878,62 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       setMensagem(mensagemOk || "Alterações salvas.");
     } catch (e) {
       setErro(e.message || "Não foi possível salvar.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function adicionarRecurso() {
+    if (!selecionada || !canEdit) return;
+    if (!novoRecurso.data || !String(novoRecurso.tipo || "").trim())
+      return setErro("Informe a data e o tipo/motivo do recurso.");
+    setBusy("recurso");
+    setErro("");
+    try {
+      const dados = { ...(selecionada.dados || {}), ...detalhe };
+      dados.recursos = [
+        ...(dados.recursos || []),
+        { ...novoRecurso, registradoEm: new Date().toISOString(), registradoPor: user?.email || "" },
+      ];
+      await salvarMulta(selecionada, dados, etapaDe(selecionada), null, {
+        acao: "Registrar recurso da multa",
+        detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · recurso ${novoRecurso.tipo} (${novoRecurso.status})`,
+      });
+      setDetalhe(dados);
+      setNovoRecurso({ data: "", tipo: "", status: "Em análise", observacao: "" });
+      setMensagem("Recurso registrado. Anexe a peça em Documentos > Recurso / defesa, se houver.");
+    } catch (e) {
+      setErro(e.message || "Não foi possível registrar o recurso.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function adicionarParecer() {
+    if (!selecionada || !canEdit) return;
+    if (!String(novoParecer || "").trim()) return setErro("Escreva o parecer antes de registrar.");
+    setBusy("parecer");
+    setErro("");
+    try {
+      const dados = { ...(selecionada.dados || {}), ...detalhe };
+      dados.pareceres = [
+        ...(dados.pareceres || []),
+        {
+          em: new Date().toISOString(),
+          autor: user?.email || "",
+          texto: novoParecer.trim(),
+          status: dados.statusAdministrativo || STATUS_ADMINISTRATIVOS[0],
+        },
+      ];
+      await salvarMulta(selecionada, dados, etapaDe(selecionada), null, {
+        acao: "Registrar parecer da multa",
+        detalhe: `AIT ${dados.ait || ""} · placa ${dados.placa || ""} · status administrativo ${dados.statusAdministrativo || STATUS_ADMINISTRATIVOS[0]}`,
+      });
+      setDetalhe(dados);
+      setNovoParecer("");
+      setMensagem("Parecer registrado no histórico da multa.");
+    } catch (e) {
+      setErro(e.message || "Não foi possível registrar o parecer.");
     } finally {
       setBusy("");
     }
@@ -744,7 +964,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     if (filtroEtapa && etapaDe(m) !== filtroEtapa) return false;
     if (!busca) return true;
     const termo = norm(busca);
-    return [d.ait, d.placa, d.condutor, d.matricula].some((v) => norm(v).includes(termo));
+    return [d.ait, d.placa, d.condutor, d.matricula, d.protocolo].some((v) => norm(v).includes(termo));
   });
   const emAberto = multas.filter((m) => !["Concluída", "Cancelada"].includes(etapaDe(m)));
   const kpis = [
@@ -827,6 +1047,47 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     ? pendenciasParaEtapa({ ...(selecionada.dados || {}), ...detalhe }, proximaEtapa)
     : [];
 
+  const centrosCustoConhecidos = [...new Set([
+    ...multas.map((m) => m.dados?.centroCusto),
+    ...veiculos.map((v) => v.centroCusto),
+  ].map((v) => String(v || "").trim()).filter(Boolean))].sort();
+  const rotuloVeiculo = (v) =>
+    [placaDe(v), v.modelo, v.status, v.prefixo ? "Frota " + v.prefixo : "", v.centroCusto]
+      .filter(Boolean).join(" | ");
+  const veiculoDraft = veiculos.find((v) => placaDe(v) === placaNorm(draft.placa));
+  const valoresDraft = calcularValores(draft);
+  const valoresDetalhe = calcularValores(detalhe);
+
+  // Perfis do detalhe, calculados sobre os registros carregados.
+  const dadosSel = selecionada?.dados || {};
+  const condutorCadastro = condutores.find(
+    (c) => (dadosSel.condutorId && c.id === dadosSel.condutorId) ||
+      (dadosSel.matricula && matriculaCondutor(c) === String(dadosSel.matricula))
+  );
+  const multasDoCondutor = dadosSel.condutorId || dadosSel.matricula
+    ? multas.filter((m) =>
+        (dadosSel.condutorId && m.dados?.condutorId === dadosSel.condutorId) ||
+        (dadosSel.matricula && String(m.dados?.matricula || "") === String(dadosSel.matricula)))
+    : [];
+  const pontosDoCondutor = multasDoCondutor
+    .filter((m) => etapaDe(m) !== "Cancelada")
+    .reduce((s, m) => s + numero(m.dados?.pontos), 0);
+  const veiculoCadastro = veiculos.find((v) => placaDe(v) === placaNorm(dadosSel.placa));
+  const multasDaPlaca = dadosSel.placa
+    ? multas.filter((m) => placaNorm(m.dados?.placa) === placaNorm(dadosSel.placa))
+    : [];
+  const recusaGerada =
+    detalhe.termoGerado?.tipo === "recusa_nic" || Boolean(detalhe.documentos?.termo_gerado_recusa?.path);
+  const sinalPrazo = (() => {
+    const alerta = selecionada ? alertaPrazo(selecionada) : null;
+    if (!selecionada) return null;
+    if (alerta?.nivel === "vencido") return { cor: "#b3261e", texto: alerta.texto };
+    if (alerta) return { cor: "#e6a817", texto: alerta.texto };
+    if (dadosSel.escolhaCondutor === "recusa_nic") return { cor: "#2e7d32", texto: "Recusa de indicação — sem apresentação ao órgão" };
+    if (String(dadosSel.apresentado || "").toUpperCase() === "SIM") return { cor: "#2e7d32", texto: "Condutor apresentado ao órgão" };
+    return { cor: "#2e7d32", texto: "Prazo de apresentação em dia" };
+  })();
+
   return (
     <section className="fleet-page">
       <div className="fleet-toolbar">
@@ -859,56 +1120,149 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       {aba === "nova" && (
         <form className="panel" style={{ padding: 18, display: "grid", gap: 14 }} onSubmit={salvarRecebimento}>
           <h3 style={{ margin: 0 }}>{editandoId ? "Editar multa" : "Recebimento da multa"}</h3>
+
+          <h4 style={{ margin: "6px 0 0" }}>Informação</h4>
           <div style={grade}>
-            <label style={campo}><span>Placa*</span>
-              <select disabled={!masterReady} value={draft.placa || ""} onChange={(e) => setCampo("placa", e.target.value)}>
-                <option value="">Selecione veículo cadastrado</option>
+            <label style={campo}><span>Placa* (digite para buscar)</span>
+              <input list="multas-veiculos" disabled={!masterReady} value={draft.placa || ""}
+                placeholder="Digite caracteres da placa"
+                onChange={(e) => setCampo("placa", e.target.value.toUpperCase())} />
+              <datalist id="multas-veiculos">
                 {veiculos.map((v) => (
-                  <option key={v.id} value={placaDe(v)}>{placaDe(v)}{v.modelo ? " · " + v.modelo : ""}</option>
+                  <option key={v.id} value={placaDe(v)} label={rotuloVeiculo(v)} />
                 ))}
+              </datalist>
+              {veiculoDraft
+                ? <small>{rotuloVeiculo(veiculoDraft)}</small>
+                : draft.placa ? <small>Escolha uma placa cadastrada na lista.</small> : null}
+            </label>
+            <label style={campo}><span>Unidade</span>
+              <input value={draft.unidade || ""} onChange={(e) => setCampo("unidade", e.target.value)} />
+            </label>
+            <label style={campo}><span>Centro de custo</span>
+              <input list="multas-centros-custo" value={draft.centroCusto || ""}
+                onChange={(e) => setCampo("centroCusto", e.target.value)} />
+              <datalist id="multas-centros-custo">
+                {centrosCustoConhecidos.map((cc) => <option key={cc} value={cc} />)}
+              </datalist>
+            </label>
+          </div>
+          <label style={campo}><span>Anotação inicial</span>
+            <textarea rows={2} value={draft.anotacaoInicial || ""}
+              placeholder="Ao escolher o código da infração, sugerimos código - descrição"
+              onChange={(e) => setCampo("anotacaoInicial", e.target.value)} />
+          </label>
+
+          <h4 style={{ margin: "6px 0 0" }}>Dados Infração Trânsito</h4>
+          <div style={grade}>
+            <label style={campo}><span>Tipo infração</span>
+              <select value={draft.tipoInfracao || "NOTIFICAÇÃO"} onChange={(e) => setCampo("tipoInfracao", e.target.value)}>
+                <option>NOTIFICAÇÃO</option><option>MULTA</option><option>NIC</option><option>OUTRA</option>
               </select>
             </label>
-            <label style={campo}><span>AIT (auto de infração)*</span>
+            <label style={campo}><span>Número auto infração (AIT)*</span>
               <input value={draft.ait || ""} disabled={Boolean(editandoId)} onChange={(e) => setCampo("ait", e.target.value)} />
             </label>
             <label style={campo}><span>Data da infração*</span>
               <input type="date" value={String(draft.dataInfracao || "").slice(0, 10)} onChange={(e) => setCampo("dataInfracao", e.target.value)} />
             </label>
-            <label style={campo}><span>Horário da infração*</span>
+            <label style={campo}><span>Hora da infração*</span>
               <input type="time" value={draft.horaInfracao || ""} onChange={(e) => setCampo("horaInfracao", e.target.value)} />
             </label>
-            <label style={campo}><span>Data limite p/ apresentar condutor ao órgão*</span>
+            <label style={campo}><span>Data limite apresentar condutor*</span>
               <input type="date" value={String(draft.prazo || "").slice(0, 10)} onChange={(e) => setCampo("prazo", e.target.value)} />
             </label>
-            <label style={campo}><span>Código da infração*</span>
-              <input value={draft.codigo || ""} onChange={(e) => setCampo("codigo", e.target.value)} placeholder="Ex.: 74550" />
+            <label style={campo}><span>Expedido em</span>
+              <input type="date" value={String(draft.expedidoEm || "").slice(0, 10)} onChange={(e) => setCampo("expedidoEm", e.target.value)} />
             </label>
-            <label style={campo}><span>Descrição</span>
+            <label style={campo}><span>Recebido em</span>
+              <input type="date" value={String(draft.recebidoEm || "").slice(0, 10)} onChange={(e) => setCampo("recebidoEm", e.target.value)} />
+            </label>
+            <label style={campo}><span>Data recebimento multa</span>
+              <input type="date" value={String(draft.dataRecebimentoMulta || "").slice(0, 10)} onChange={(e) => setCampo("dataRecebimentoMulta", e.target.value)} />
+            </label>
+            <label style={campo}><span>Data vencimento multa</span>
+              <input type="date" value={String(draft.dataVencimentoMulta || "").slice(0, 10)} onChange={(e) => setCampo("dataVencimentoMulta", e.target.value)} />
+            </label>
+            <label style={campo}><span>Código | Infração*</span>
+              <input list="multas-codigos" value={draft.codigo || ""} placeholder="Ex.: 74550"
+                onChange={(e) => setCampo("codigo", e.target.value)} />
+              <datalist id="multas-codigos">
+                {Object.entries(fineCatalog).map(([codigo, item]) => (
+                  <option key={codigo} value={codigo} label={`${codigo} | ${item.descricao}`} />
+                ))}
+              </datalist>
+            </label>
+            <label style={campo}><span>Descrição da infração</span>
               <input value={draft.descricao || ""} onChange={(e) => setCampo("descricao", e.target.value)} />
             </label>
-            <label style={campo}><span>Pontos / Gravidade</span>
-              <input readOnly value={[draft.pontos ?? "", draft.gravidade || ""].filter((x) => x !== "").join(" · ")} placeholder="Preenchido pelo código" />
+            <label style={campo}><span>Pontuação</span>
+              <input type="number" step="1" min="0" value={draft.pontos ?? ""}
+                placeholder="Automática pelo código"
+                onChange={(e) => setCampo("pontos", e.target.value)} />
             </label>
-            <label style={campo}><span>Órgão autuador</span>
-              <input value={draft.orgao || ""} onChange={(e) => setCampo("orgao", e.target.value)} />
+            <label style={campo}><span>Gravidade</span>
+              <input list="multas-gravidades" value={draft.gravidade || ""}
+                placeholder="Automática pelo código"
+                onChange={(e) => setCampo("gravidade", e.target.value)} />
+              <datalist id="multas-gravidades">
+                {["Leve", "Média", "Grave", "Gravíssima", "Não aplicável"].map((g) => <option key={g} value={g} />)}
+              </datalist>
             </label>
-            <label style={campo}><span>Local da ocorrência</span>
+          </div>
+
+          <h4 style={{ margin: "6px 0 0" }}>Valores</h4>
+          <div style={grade}>
+            <label style={campo}><span>Valor (R$)</span>
+              <input type="number" step="any" value={draft.valor || ""} onChange={(e) => setCampo("valor", e.target.value)} />
+            </label>
+            <label style={campo}><span>Valor c/ desconto (R$) — 80% automático</span>
+              <input type="number" step="any" value={draft.valorComDesconto ?? ""}
+                placeholder={String(valoresDraft.valorComDesconto)}
+                onChange={(e) => setCampo("valorComDesconto", e.target.value)} />
+            </label>
+            <label style={campo}><span>Taxa administrativa (R$)</span>
+              <input type="number" step="any" value={draft.taxaAdministrativa || ""} onChange={(e) => setCampo("taxaAdministrativa", e.target.value)} />
+            </label>
+            <label style={campo}><span>Juros (R$)</span>
+              <input type="number" step="any" value={draft.juros || ""} onChange={(e) => setCampo("juros", e.target.value)} />
+            </label>
+            <label style={campo}><span>Valor total (c/ desconto + taxa + juros)</span>
+              <input readOnly value={moeda(valoresDraft.valorTotal)} />
+            </label>
+            <label style={campo}><span>Valor total funcionário (R$)</span>
+              <input type="number" step="any" value={draft.valorTotalFuncionario ?? ""}
+                placeholder={String(valoresDraft.valorTotal)}
+                onChange={(e) => setCampo("valorTotalFuncionario", e.target.value)} />
+            </label>
+          </div>
+
+          <h4 style={{ margin: "6px 0 0" }}>Órgão autuador e local</h4>
+          <div style={grade}>
+            <label style={campo}><span>Órgão autuador (código | nome)</span>
+              <input list="multas-orgaos" value={draft.orgao || ""} placeholder="Ex.: 126200 | DER-SP"
+                onChange={(e) => setCampo("orgao", e.target.value)} />
+              <datalist id="multas-orgaos">
+                {ORGAOS_AUTUADORES.map((o) => <option key={o} value={o} />)}
+              </datalist>
+            </label>
+            <label style={campo}><span>CNPJ do órgão</span>
+              <input value={draft.cnpjOrgao || ""} onChange={(e) => setCampo("cnpjOrgao", e.target.value)} />
+            </label>
+            <label style={campo}><span>Limite regulamento (km/h)</span>
+              <input type="number" step="any" value={draft.limite || ""} onChange={(e) => setCampo("limite", e.target.value)} />
+            </label>
+            <label style={campo}><span>Medição realizada (km/h)</span>
+              <input type="number" step="any" value={draft.medicao || ""} onChange={(e) => setCampo("medicao", e.target.value)} />
+            </label>
+            <label style={campo}><span>Valor considerado (km/h)</span>
+              <input type="number" step="any" value={draft.considerado || ""} onChange={(e) => setCampo("considerado", e.target.value)} />
+            </label>
+            <label style={campo}><span>Local ocorrência</span>
               <input value={draft.local || ""} onChange={(e) => setCampo("local", e.target.value)} />
             </label>
             <label style={campo}><span>Município / UF</span>
               <input value={draft.municipio || ""} onChange={(e) => setCampo("municipio", e.target.value)} />
-            </label>
-            <label style={campo}><span>Velocidade medida (km/h, se aplicável)</span>
-              <input type="number" step="any" value={draft.medicao || ""} onChange={(e) => setCampo("medicao", e.target.value)} />
-            </label>
-            <label style={campo}><span>Velocidade regulamentada (km/h)</span>
-              <input type="number" step="any" value={draft.limite || ""} onChange={(e) => setCampo("limite", e.target.value)} />
-            </label>
-            <label style={campo}><span>Velocidade considerada (km/h)</span>
-              <input type="number" step="any" value={draft.considerado || ""} onChange={(e) => setCampo("considerado", e.target.value)} />
-            </label>
-            <label style={campo}><span>Valor da multa (R$)</span>
-              <input type="number" step="any" value={draft.valor || ""} onChange={(e) => setCampo("valor", e.target.value)} />
             </label>
             <label style={campo}><span>Veículo da locadora?</span>
               <select value={draft.veiculoLocadora || "Não"} onChange={(e) => setCampo("veiculoLocadora", e.target.value)}>
@@ -939,8 +1293,9 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             )}
           </div>
           <small>
-            Ao registrar já com o infrator identificado, o termo é gerado automaticamente com nome e
-            dados do cadastro dele: termo de desconto (indicação) ou termo de recusa com aceite da NIC.
+            Ao registrar, a multa ganha protocolo automático. Já com o infrator identificado, o termo é
+            gerado automaticamente com nome e dados do cadastro dele: termo de desconto (indicação) ou
+            termo de recusa com aceite da NIC.
           </small>
           {blocoIdentificacao(draft, "draft")}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -986,7 +1341,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                 return (
                   <button key={m.id} type="button" className="outline-btn" style={{ textAlign: "left", display: "grid", gap: 2 }}
                     onClick={() => setSelecionadaId(m.id === selecionadaId ? null : m.id)}>
-                    <span><b>{d.placa || "—"}</b> · AIT {d.ait || "—"} · {fmtDataHora(dataHoraInfracao(d))} · {moeda(d.valorBoleto || d.valor)}</span>
+                    <span><b>{d.placa || "—"}</b> · AIT {d.ait || "—"}{d.protocolo ? ` · protocolo ${d.protocolo}` : ""} · {fmtDataHora(dataHoraInfracao(d))} · {moeda(d.valorBoleto || d.valor)}</span>
                     <span>{etapaDe(m)} · infrator: {d.condutor ? `${d.condutor} (matrícula ${d.matricula || "—"})` : "não identificado"} · prazo apresentação {fmtData(d.prazo)}{d.escolhaCondutor === "recusa_nic" ? " · Recusa de indicação — NIC" : ""}</span>
                     {alerta && (
                       <span style={{ color: alerta.nivel === "vencido" ? "#b3261e" : "#9a6a00", fontWeight: 600 }}>
@@ -1043,12 +1398,180 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                 Valor {moeda(selecionada.dados?.valor)} · veículo {selecionada.dados?.veiculoLocadora === "Sim" ? `da locadora ${selecionada.dados?.locadora || ""}` : "próprio"} · canal {selecionada.dados?.canal || "—"}
               </p>
 
+              <div style={{ display: "grid", gap: 4 }}>
+                <span>
+                  Protocolo <b>{dadosSel.protocolo || "—"}</b> · Id {selecionada.id} · Unidade {dadosSel.unidade || "—"}
+                  {" "}· Centro de custo {dadosSel.centroCusto || "—"} · Abertura {fmtDataHora(dadosSel.dataAbertura || selecionada.criadoEm)}
+                  {dadosSel.abertoPor ? ` por ${dadosSel.abertoPor}` : ""}
+                </span>
+                {sinalPrazo && (
+                  <span style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600 }}>
+                    <span aria-hidden style={{ width: 12, height: 12, borderRadius: 999, background: sinalPrazo.cor, display: "inline-block" }} />
+                    {sinalPrazo.texto} · limite apresentar condutor {fmtData(dadosSel.prazo)}
+                  </span>
+                )}
+                <label style={{ ...campo, maxWidth: 320 }}><span>Data limite apresentar locadora</span>
+                  <input type="date" value={String(detalhe.prazoLocadora || detalhe.prazo || "").slice(0, 10)}
+                    onChange={(e) => setDetalheCampo("prazoLocadora", e.target.value)} />
+                </label>
+                {dadosSel.anotacaoInicial && <small>Anotação inicial: {dadosSel.anotacaoInicial}</small>}
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12 }}>
+                <div className="panel" style={{ padding: 16, display: "grid", gap: 4 }}>
+                  <h4 style={{ margin: 0 }}>Perfil do Condutor</h4>
+                  {dadosSel.condutor ? (
+                    <>
+                      <span><b>{dadosSel.condutor}</b> · matrícula {dadosSel.matricula || "—"}</span>
+                      <span>Cargo: {condutorCadastro?.Cargo || "—"} · Responsável imediato: {condutorCadastro?.["Responsável Imediato"] || "—"}</span>
+                      <span>
+                        CNH: {condutorCadastro?.["Categoria CNH"] || "—"} · validade {fmtData(condutorCadastro?.["Validade CNH"])}
+                        {condutorCadastro?.["CNH Vencimento Status"] ? ` · ${condutorCadastro["CNH Vencimento Status"]}` : ""}
+                        {condutorCadastro?.Status ? ` · cadastro ${condutorCadastro.Status}` : ""}
+                      </span>
+                      <span>Origem da identificação: {origemIdentificacaoTexto(dadosSel)}</span>
+                      <span>
+                        Multas deste condutor nos registros carregados: <b>{multasDoCondutor.length}</b>
+                        {" "}· pontos somados (sem canceladas): <b>{pontosDoCondutor}</b>
+                      </span>
+                    </>
+                  ) : (
+                    <span>Condutor ainda não identificado.</span>
+                  )}
+                </div>
+                <div className="panel" style={{ padding: 16, display: "grid", gap: 4 }}>
+                  <h4 style={{ margin: 0 }}>Perfil do Veículo</h4>
+                  <span><b>{dadosSel.placa || "—"}</b> · {veiculoCadastro?.modelo || veiculoDoc?.veiculo?.modelo || dadosSel.modeloVeiculo || "modelo —"}</span>
+                  <span>
+                    Status: {veiculoCadastro?.status || veiculoDoc?.veiculo?.status || "—"}
+                    {" "}· Ano: {veiculoCadastro?.anoModelo || veiculoCadastro?.anoFabricacao || veiculoCadastro?.dadosCrlv?.anoModelo || "—"}
+                    {" "}· Cor: {veiculoCadastro?.cor || veiculoDoc?.veiculo?.cor || veiculoCadastro?.dadosCrlv?.cor || "—"}
+                  </span>
+                  <span>
+                    Hodômetro (km atual registrado): {veiculoDoc?.kmAtual
+                      ? `${numero(veiculoDoc.kmAtual).toLocaleString("pt-BR")} km`
+                      : "—"}
+                    {veiculoCadastro?.centroCusto ? ` · centro de custo ${veiculoCadastro.centroCusto}` : ""}
+                  </span>
+                  <span>Multas desta placa nos registros carregados: <b>{multasDaPlaca.length}</b></span>
+                </div>
+              </div>
+
               {blocoIdentificacao(detalhe, "detalhe")}
               <div>
                 <button type="button" className="outline-btn" disabled={!canEdit || busy === "detalhe"}
                   onClick={() => salvarDetalhe("Identificação do infrator salva — ele já vê a multa no app pela matrícula.")}>
                   Salvar identificação
                 </button>
+              </div>
+
+              <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
+                <h4 style={{ margin: 0 }}>Condutor — desconto e envio</h4>
+                <p style={{ margin: 0 }}>
+                  {detalhe.condutor
+                    ? <><b>{detalhe.condutor}</b> · matrícula {detalhe.matricula || "—"} · {origemIdentificacaoTexto(detalhe)}</>
+                    : "Condutor ainda não identificado."}
+                </p>
+                <div style={grade}>
+                  <label style={campo}><span>Valor total funcionário (R$)</span>
+                    <input type="number" step="any" value={detalhe.valorTotalFuncionario ?? ""}
+                      placeholder={String(valoresDetalhe.valorTotal)}
+                      onChange={(e) => setDetalheCampo("valorTotalFuncionario", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Nº parcela</span>
+                    <select value={String(valoresDetalhe.parcelas)}
+                      onChange={(e) => setDetalheCampo("parcelas", Number(e.target.value))}>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>{n}x</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label style={campo}><span>Valor parcela</span>
+                    <input readOnly value={moeda(valoresDetalhe.valorParcela)} />
+                  </label>
+                  <label style={campo}><span>Descontar a partir de (mês)</span>
+                    <input type="month" value={String(detalhe.descontarAPartirDe || "").slice(0, 7)}
+                      onChange={(e) => setDetalheCampo("descontarAPartirDe", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Descontado valor condutor?</span>
+                    <select value={detalhe.descontadoValorCondutor || ""}
+                      onChange={(e) => setDetalheCampo("descontadoValorCondutor", e.target.value)}>
+                      <option value="">A conferir</option><option>Sim</option><option>Não</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Tipo desconto</span>
+                    <select value={detalhe.tipoDesconto || "FOLHA DE PAGAMENTO"}
+                      onChange={(e) => setDetalheCampo("tipoDesconto", e.target.value)}>
+                      <option>FOLHA DE PAGAMENTO</option><option>BOLETO</option><option>OUTRO</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Descontado em</span>
+                    <input type="date" value={String(detalhe.descontadoEm || "").slice(0, 10)}
+                      onChange={(e) => setDetalheCampo("descontadoEm", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Nº protocolo desconto folha</span>
+                    <input value={detalhe.protocoloDescontoFolha || ""}
+                      onChange={(e) => setDetalheCampo("protocoloDescontoFolha", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Nº processo interno</span>
+                    <input value={detalhe.processoInterno || ""}
+                      onChange={(e) => setDetalheCampo("processoInterno", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>É o real infrator?</span>
+                    <select value={detalhe.realInfrator || ""}
+                      onChange={(e) => setDetalheCampo("realInfrator", e.target.value)}>
+                      <option value="">Não informado</option><option>Sim</option><option>Não</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Pessoa terceira indicada</span>
+                    <input value={detalhe.pessoaTerceiraIndicada || ""}
+                      onChange={(e) => setDetalheCampo("pessoaTerceiraIndicada", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Apresentado condutor órgão?</span>
+                    <select value={detalhe.apresentado || "Não"}
+                      onChange={(e) => setDetalheCampo("apresentado", e.target.value)}>
+                      <option>Não</option><option>Sim</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Condutor assinou?</span>
+                    <select value={detalhe.condutorAssinou || ""}
+                      onChange={(e) => setDetalheCampo("condutorAssinou", e.target.value)}>
+                      <option value="">Não informado</option><option>Sim</option><option>Não</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Data recebimento multa assinada</span>
+                    <input type="date" value={String(detalhe.dataRecebimentoMultaAssinada || "").slice(0, 10)}
+                      onChange={(e) => setDetalheCampo("dataRecebimentoMultaAssinada", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Data recebimento recusa multa</span>
+                    <input type="date" value={String(detalhe.dataRecebimentoRecusa || "").slice(0, 10)}
+                      onChange={(e) => setDetalheCampo("dataRecebimentoRecusa", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Data identificação condutor</span>
+                    <input type="date" value={String(detalhe.dataIdentificacao || "").slice(0, 10)}
+                      onChange={(e) => setDetalheCampo("dataIdentificacao", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Data envio condutor</span>
+                    <input type="date" value={String(detalhe.dataEnvioCondutor || "").slice(0, 10)}
+                      onChange={(e) => setDetalheCampo("dataEnvioCondutor", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Tipo envio</span>
+                    <select value={detalhe.tipoEnvioCondutor || "NÃO INFORMADO"}
+                      onChange={(e) => setDetalheCampo("tipoEnvioCondutor", e.target.value)}>
+                      {TIPOS_ENVIO_CONDUTOR.map((t) => <option key={t}>{t}</option>)}
+                    </select>
+                  </label>
+                  <label style={campo}><span>Nº AR</span>
+                    <input value={detalhe.numeroAR || ""}
+                      onChange={(e) => setDetalheCampo("numeroAR", e.target.value)} />
+                  </label>
+                </div>
+                <div>
+                  <button type="button" className="outline-btn" disabled={!canEdit || busy === "detalhe"}
+                    onClick={() => salvarDetalhe("Dados do condutor (desconto e envio) salvos.")}>
+                    Salvar dados do condutor
+                  </button>
+                </div>
               </div>
 
               <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
@@ -1088,6 +1611,20 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                     {" "}em {fmtDataHora(detalhe.termoGerado.em)} por {detalhe.termoGerado.por || "—"}.
                   </small>
                 )}
+                {recusaGerada && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", background: "#fff3e0", borderRadius: 8, padding: 10 }}>
+                    <span style={{ flex: "1 1 280px", fontWeight: 600 }}>
+                      <AlertTriangle size={14} /> Termo de recusa já foi gerado — lembre-se de marcar se o
+                      condutor assinou ou não (seção Condutor, campo “Condutor assinou?”).
+                    </span>
+                    {detalhe.documentos?.termo_gerado_recusa?.path && (
+                      <button type="button" className="outline-btn"
+                        onClick={() => baixarDocumento(detalhe.documentos.termo_gerado_recusa)}>
+                        Baixar / visualizar termo gerado
+                      </button>
+                    )}
+                  </div>
+                )}
                 {!detalhe.condutorId && (
                   <p style={{ margin: 0, color: "#9a6a00" }}>
                     Identifique o infrator acima para gerar o termo com os dados do cadastro dele.
@@ -1111,14 +1648,19 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
 
               <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
                 <h4 style={{ margin: 0, display: "flex", gap: 8, alignItems: "center" }}><FileCheck2 size={16} /> Documentos e travas</h4>
-                {DOCUMENTOS.map(([tipo, rotulo]) => {
+                {!temDoc({ ...(selecionada.dados || {}), ...detalhe }, "notificacao") && (
+                  <p style={{ margin: 0, color: "#b3261e", fontWeight: 700 }}>
+                    <AlertTriangle size={14} /> Notificação de infração deve ser carregada
+                  </p>
+                )}
+                {DOCUMENTOS.map(([tipo, rotulo, , opcional]) => {
                   const meta = selecionada.dados?.documentos?.[tipo];
                   const obrigatorio = docObrigatorio(tipo, { ...(selecionada.dados || {}), ...detalhe });
                   return (
                     <div key={tipo} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", borderTop: "1px solid #eef2f7", paddingTop: 8 }}>
                       <span style={{ flex: "1 1 260px" }}>
                         {meta ? "✓ " : obrigatorio ? "⚠ " : "○ "}{rotulo}
-                        {tipo.startsWith("termo_gerado") ? " (gerado pelo sistema)" : obrigatorio ? " (obrigatório)" : " (não se aplica)"}
+                        {tipo.startsWith("termo_gerado") ? " (gerado pelo sistema)" : obrigatorio ? " (obrigatório)" : opcional ? " (opcional)" : " (não se aplica)"}
                         {meta ? <><br /><small>{meta.nome} · {fmtDataHora(meta.enviadoEm)} · {meta.enviadoPor}</small></> : null}
                       </span>
                       {meta && (
@@ -1244,6 +1786,151 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                   <button type="button" className="outline-btn" disabled={!canEdit || busy === "detalhe"}
                     onClick={() => salvarDetalhe("Dados de RH/boleto/pagamento/desconto salvos.")}>
                     Salvar dados
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
+                <h4 style={{ margin: 0, display: "flex", gap: 8, alignItems: "center" }}>
+                  <Landmark size={16} /> Controle Pagamento / Envio Órgão/Locadora/Despachante
+                </h4>
+                <div style={grade}>
+                  <label style={campo}><span>Tipo envio</span>
+                    <select value={detalhe.envioTipo || ""}
+                      onChange={(e) => setDetalheCampo("envioTipo", e.target.value)}>
+                      <option value="">Não informado</option>
+                      <option>ÓRGÃO</option><option>LOCADORA</option><option>DESPACHANTE</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Destinatário (órgão/locadora/despachante)</span>
+                    <input value={detalhe.envioDestinatario || ""}
+                      onChange={(e) => setDetalheCampo("envioDestinatario", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Data envio</span>
+                    <input type="date" value={String(detalhe.dataEnvioOrgao || "").slice(0, 10)}
+                      onChange={(e) => setDetalheCampo("dataEnvioOrgao", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Pago pela empresa?</span>
+                    <select value={detalhe.pagoPelaEmpresa || ""}
+                      onChange={(e) => setDetalheCampo("pagoPelaEmpresa", e.target.value)}>
+                      <option value="">Não informado</option><option>Sim</option><option>Não</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Meio de pagamento</span>
+                    <select value={detalhe.meioPagamento || ""}
+                      onChange={(e) => setDetalheCampo("meioPagamento", e.target.value)}>
+                      <option value="">Não informado</option>
+                      <option>BOLETO</option><option>PIX</option><option>TRANSFERÊNCIA</option>
+                      <option>DÉBITO EM CONTA</option><option>OUTRO</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Data pagamento</span>
+                    <input type="date" value={String(detalhe.dataPagamento || "").slice(0, 10)}
+                      onChange={(e) => setDetalheCampo("dataPagamento", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Nº pedido / lote</span>
+                    <input value={detalhe.numeroPedidoLote || ""}
+                      onChange={(e) => setDetalheCampo("numeroPedidoLote", e.target.value)} />
+                  </label>
+                  <label style={campo}><span>Comprovante pago?</span>
+                    <select value={detalhe.comprovantePago || ""}
+                      onChange={(e) => setDetalheCampo("comprovantePago", e.target.value)}>
+                      <option value="">Não informado</option><option>Sim</option><option>Não</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Motivo não pagamento</span>
+                    <input value={detalhe.motivoNaoPagamento || ""}
+                      onChange={(e) => setDetalheCampo("motivoNaoPagamento", e.target.value)} />
+                  </label>
+                </div>
+                <div>
+                  <button type="button" className="outline-btn" disabled={!canEdit || busy === "detalhe"}
+                    onClick={() => salvarDetalhe("Controle de pagamento/envio salvo.")}>
+                    Salvar controle
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
+                <h4 style={{ margin: 0 }}>Recurso</h4>
+                {(detalhe.recursos || []).length === 0 ? (
+                  <p style={{ margin: 0 }}>Nenhum recurso apresentado</p>
+                ) : (
+                  <div style={{ display: "grid", gap: 6 }}>
+                    {(detalhe.recursos || []).map((r, i) => (
+                      <span key={i}>
+                        <b>{fmtData(r.data)}</b> · {r.tipo || "—"} · <b>{r.status || "Em análise"}</b>
+                        {r.observacao ? ` · ${r.observacao}` : ""}
+                        {r.registradoPor ? <small> (registrado por {r.registradoPor})</small> : null}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div style={grade}>
+                  <label style={campo}><span>Data do recurso</span>
+                    <input type="date" value={novoRecurso.data}
+                      onChange={(e) => setNovoRecurso((a) => ({ ...a, data: e.target.value }))} />
+                  </label>
+                  <label style={campo}><span>Tipo / motivo</span>
+                    <input value={novoRecurso.tipo} placeholder="Ex.: Defesa prévia, JARI, CETRAN"
+                      onChange={(e) => setNovoRecurso((a) => ({ ...a, tipo: e.target.value }))} />
+                  </label>
+                  <label style={campo}><span>Status</span>
+                    <select value={novoRecurso.status}
+                      onChange={(e) => setNovoRecurso((a) => ({ ...a, status: e.target.value }))}>
+                      <option>Em análise</option><option>Deferido</option><option>Indeferido</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Observação</span>
+                    <input value={novoRecurso.observacao}
+                      onChange={(e) => setNovoRecurso((a) => ({ ...a, observacao: e.target.value }))} />
+                  </label>
+                </div>
+                <div>
+                  <button type="button" className="outline-btn" disabled={!canEdit || busy === "recurso"}
+                    onClick={adicionarRecurso}>
+                    {busy === "recurso" ? "Registrando…" : "Adicionar recurso"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
+                <h4 style={{ margin: 0 }}>Parecer</h4>
+                <label style={{ ...campo, maxWidth: 460 }}><span>Status administrativo</span>
+                  <select value={detalhe.statusAdministrativo || STATUS_ADMINISTRATIVOS[0]}
+                    onChange={(e) => setDetalheCampo("statusAdministrativo", e.target.value)}>
+                    {STATUS_ADMINISTRATIVOS.map((st) => <option key={st}>{st}</option>)}
+                  </select>
+                </label>
+                {(detalhe.pareceres || []).length === 0 && (selecionada.dados?.historico || []).length === 0 && (
+                  <p style={{ margin: 0 }}>Nenhum parecer registrado.</p>
+                )}
+                <div style={{ display: "grid", gap: 6 }}>
+                  {(detalhe.pareceres || []).map((parecer, i) => (
+                    <span key={"p" + i}>
+                      <b>{fmtDataHora(parecer.em)}</b> · {parecer.autor || "—"}
+                      {parecer.status ? ` · ${parecer.status}` : ""} — {parecer.texto}
+                    </span>
+                  ))}
+                  {(selecionada.dados?.historico || []).map((h, i) => (
+                    <span key={"h" + i} style={{ color: "#555" }}>
+                      {fmtDataHora(h.em)} · {h.por || "—"} — etapa: {h.etapa}
+                    </span>
+                  ))}
+                </div>
+                <label style={campo}><span>Novo parecer</span>
+                  <textarea rows={3} value={novoParecer}
+                    placeholder="Registre a análise/encaminhamento administrativo"
+                    onChange={(e) => setNovoParecer(e.target.value)} />
+                </label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" className="outline-btn" disabled={!canEdit || busy === "parecer"}
+                    onClick={adicionarParecer}>
+                    {busy === "parecer" ? "Registrando…" : "Registrar parecer"}
+                  </button>
+                  <button type="button" className="outline-btn" disabled={!canEdit || busy === "detalhe"}
+                    onClick={() => salvarDetalhe("Status administrativo salvo.")}>
+                    Salvar status administrativo
                   </button>
                 </div>
               </div>
