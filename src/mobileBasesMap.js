@@ -10,7 +10,13 @@ import { googleHybrid } from "./services/googleHybrid";
 // APIs/credenciais. A posição do condutor é só exibida aqui — nada é
 // gravado a partir desta página.
 
-const map = L.map("map").setView([-22.1, -48.1], 7);
+// Controles grandes e tocáveis no celular: zoom no canto superior
+// direito (o cartão de status do app cobre a parte de baixo do mapa) e
+// atribuição discreta no canto superior esquerdo.
+const map = L.map("map", { zoomControl: false, attributionControl: false })
+  .setView([-22.1, -48.1], 7);
+L.control.zoom({ position: "topright" }).addTo(map);
+L.control.attribution({ position: "topleft", prefix: false }).addTo(map);
 const group = L.layerGroup().addTo(map);
 googleHybrid(L, map).catch((e) => {
   document.getElementById("error").textContent = e.message;
@@ -39,14 +45,30 @@ function desenharBases(data) {
       .map((v) => [v.lat, v.lng]);
     if (p.length < 3) continue;
     const selecionada = b.id === data.selected;
+    // Identidade EIXO: cerca azul-marinho; selecionada em amarelo.
     const poly = L.polygon(p, {
-      color: selecionada ? "#facc15" : "#38bdf8",
-      weight: selecionada ? 3 : 2,
-      fillOpacity: selecionada ? 0.28 : 0.18,
+      color: selecionada ? "#facc15" : "#101d42",
+      weight: selecionada ? 3.5 : 2.5,
+      fillColor: selecionada ? "#facc15" : "#101d42",
+      fillOpacity: selecionada ? 0.3 : 0.2,
     }).addTo(group);
     const label = document.createElement("span");
     label.textContent = b.nome;
-    poly.bindTooltip(label);
+    poly.bindTooltip(label, selecionada
+      ? { permanent: true, direction: "center", className: "cerca-rotulo" }
+      : { className: "cerca-rotulo" });
+    // Ponto central da base para identificar a cerca de longe.
+    const centro = p.reduce(
+      (acc, [lat, lng]) => [acc[0] + lat / p.length, acc[1] + lng / p.length],
+      [0, 0]
+    );
+    L.circleMarker(centro, {
+      radius: selecionada ? 7 : 5,
+      color: "#ffffff",
+      weight: 2,
+      fillColor: selecionada ? "#facc15" : "#101d42",
+      fillOpacity: 1,
+    }).addTo(group);
     all.push(...p);
     if (selecionada) chosen = poly.getBounds();
   }
