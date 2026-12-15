@@ -949,3 +949,31 @@ html,body,#root{min-height:100%;background:var(--erp-bg)}
 .fc-tile:focus-visible,.fc-nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #283593;outline-offset:2px}
 .content-area{background:var(--erp-bg)!important}
 @media(max-width:760px){.new-topbar.compact-topbar{height:56px!important;min-height:56px!important}.compact-topbar .new-brand img{width:105px!important;height:23px!important}.compact-topbar .new-brand span{display:none!important}.app-shell.new-shell:not(.sidebar-is-collapsed) .unified-sidebar{top:56px!important;max-height:calc(100vh - 56px)!important}.fleet-login-brand img{width:135px!important;height:29px!important}.fleet-login-mobile-brand img{width:145px!important;height:31px!important}.fleet-login-brand{gap:18px!important}}
+
+
+/* Premium navigation — scoped to web shell and home modules */
+.new-shell .new-topbar.compact-topbar{background:#101f35!important;border-bottom:2px solid #facc15!important;box-shadow:0 4px 18px #101f3520!important}
+.new-shell .compact-topbar .new-brand span b,.new-shell .compact-topbar-user,.new-shell .compact-topbar .menu-hamburger,.new-shell .compact-user-actions .top-icon-button{color:#f8fafc!important}
+.new-shell .compact-topbar .new-brand img{border-radius:4px;object-fit:contain!important}
+.app-shell.new-shell:not(.sidebar-is-collapsed) .unified-sidebar{background:#101f35!important;border-right:1px solid #293b50!important;padding:16px 12px!important;box-shadow:8px 0 32px #101f3526!important}
+.new-shell .unified-sidebar .sidebar-link{color:#dbe4ef!important;border-radius:8px!important;border-left:3px solid transparent!important;min-height:40px;font-size:12px!important;font-weight:500!important;transition:background .18s,color .18s}
+.new-shell .unified-sidebar .sidebar-link:hover,.new-shell .unified-sidebar .sidebar-link.active{background:#293b50!important;color:#facc15!important;border-left-color:#facc15!important}
+.new-shell .unified-sidebar .sidebar-caption,.new-shell .unified-sidebar .sidebar-bottom-note,.new-shell .unified-sidebar .sidebar-bottom-note small{color:#aebdd0!important}
+.new-shell .unified-sidebar .sidebar-symbol,.new-shell .unified-sidebar .sidebar-collapse,.new-shell .unified-sidebar .sidebar-brand span{color:#e2e8f0!important}
+.home-dashboard{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.home-dashboard .home-workspace-head{gap:20px;padding:24px!important;border-radius:14px!important}
+.home-dashboard .home-workspace-head h2{font-size:clamp(22px,2.2vw,30px)!important;letter-spacing:-.035em;font-weight:700!important}
+.home-dashboard .home-section-kicker{letter-spacing:.12em;font-size:10px!important;font-weight:700!important}
+.home-dashboard .home-search{min-height:44px;border-radius:10px!important;gap:10px}
+.home-dashboard .home-search input{font-size:13px!important;min-width:0}
+.home-dashboard .home-search kbd{font:inherit;font-size:10px;white-space:nowrap;border:1px solid currentColor;opacity:.65;border-radius:5px;padding:3px 6px}
+.home-dashboard .home-quick-panel,.home-dashboard .home-module-section{border-radius:14px!important;box-shadow:0 4px 16px #101f3508!important}
+.home-dashboard .home-module-card,.home-dashboard .home-quick-grid button{border-radius:10px!important;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.home-dashboard .home-module-card:hover,.home-dashboard .home-quick-grid button:hover{transform:translateY(-2px);border-color:#d6aa21!important;box-shadow:0 5px 16px #101f3512!important}
+.home-dashboard .home-module-card b,.home-dashboard .home-quick-grid button b{font-size:13px!important;font-weight:650!important;letter-spacing:-.01em}
+.home-dashboard .home-module-card small,.home-dashboard .home-quick-grid button small{font-size:11px!important;line-height:1.55!important}
+.home-dashboard .home-card-icon,.home-dashboard .home-module-icon{border-radius:10px!important}
+.home-dashboard .home-filters button{border-radius:8px!important;min-height:36px;font-size:12px!important}
+.home-dashboard button:focus-visible,.new-shell .unified-sidebar button:focus-visible{outline:2px solid #d6aa21;outline-offset:3px}
+@media(max-width:760px){.home-dashboard .home-workspace-head{padding:16px!important}.home-dashboard .home-search kbd{display:none}}
+@media(prefers-reduced-motion:reduce){.home-dashboard .home-module-card,.home-dashboard .home-quick-grid button,.new-shell .unified-sidebar .sidebar-link{transition:none!important;transform:none!important}}
