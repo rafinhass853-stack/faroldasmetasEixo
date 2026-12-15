@@ -101,6 +101,10 @@ export default function App() {
   const loginPendenteRef = useRef(false);
   const acessoRegistradoRef = useRef("");
   const aoMudarPendentes = useCallback((n) => setAlertasPendentes(n), []);
+  // Hook sempre no topo: nenhum hook pode ficar depois do return da tela
+  // de login, senão sair da conta muda a contagem de hooks e o React
+  // derruba o app (tela de login não abre).
+  const { width: larguraTela } = useWindowDimensions();
 
   useEffect(() => {
     try {
@@ -255,7 +259,12 @@ export default function App() {
       // Sair da conta não pode travar por falha de registro.
     }
     acessoRegistradoRef.current = "";
-    await signOut(auth);
+    setPassword("");
+    setError("");
+    setTab("inicio");
+    setProfile(null);
+    setDriverId("");
+    try { if (auth) await signOut(auth); } catch (e) { setUser(null); }
   }
   async function lookupPlate() {
     const id = plateId(plate);
@@ -301,7 +310,6 @@ export default function App() {
 
   if (ready && !user) return <LoginScreen matricula={email} setMatricula={setEmail} password={password} setPassword={setPassword} login={login} busy={busy} error={error} />;
 
-  const { width: larguraTela } = useWindowDimensions();
   const primeiroNome = String(profile?.nome || "").trim().split(" ")[0];
   const abaPrincipal = PRINCIPAIS.includes(tab) ? tab : "mais";
   const irPara = (id) => { setTab(id); setDraftMsg(""); };
