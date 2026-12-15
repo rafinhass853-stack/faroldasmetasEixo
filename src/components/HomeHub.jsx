@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarCheck2,
@@ -96,6 +96,17 @@ function corresponde(item, busca) {
 
 export default function HomeHub({ onNavigate }) {
   const [search, setSearch] = useState("");
+  const searchRef = useRef(null);
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
   const [activeGroup, setActiveGroup] = useState("todos");
   const buscando = search.trim().length > 0;
   const filteredGroups = useMemo(
@@ -116,18 +127,20 @@ export default function HomeHub({ onNavigate }) {
       <section className="home-workspace-head">
         <div>
           <span className="home-section-kicker">CENTRAL DE TRABALHO</span>
-          <h2>Por onde você quer começar?</h2>
-          <p>Escolha uma tarefa da rotina do dia ou busque pelo nome que você usa no dia a dia.</p>
+          <h2>Central de operações</h2>
+          <p>Acesse os módulos e as atividades da gestão de frotas em um único lugar.</p>
         </div>
         <label className="home-search">
           <Search size={18} aria-hidden="true" />
           <input
+            ref={searchRef}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Buscar: multa, CNH, reserva, abastecer…"
             aria-label="Buscar módulo ou tarefa"
             type="search"
           />
+          <kbd>Ctrl K</kbd>
         </label>
       </section>
 
@@ -135,7 +148,7 @@ export default function HomeHub({ onNavigate }) {
         <section className="home-quick-panel" aria-label="Rotina do dia">
           <div>
             <span className="home-section-kicker">ROTINA DO DIA</span>
-            <h2>O que você precisa fazer agora?</h2>
+            <h2>Acesso rápido</h2>
           </div>
           <div className="home-quick-grid">
             {rotinaDoDia.map(([name, route, Icon, description]) => (
