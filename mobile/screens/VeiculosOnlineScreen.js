@@ -15,7 +15,7 @@ export default function VeiculosOnlineScreen({ db, profile }) {
       <CabecalhoTela
         icone="veiculo"
         titulo="Veículos online"
-        subtitulo="Sua posição ao vivo e as cercas das bases da operação"
+        subtitulo="Sua posição ao vivo, a malha rodoviária da Eixo e as cercas das bases"
       />
       <MapaCercas
         db={db}

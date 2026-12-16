@@ -1,6 +1,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { googleHybrid } from "./services/googleHybrid";
+import malha from "./data/malhaEixo.json";
 
 // Mapa da tela "Mapa e cercas" do app do condutor (WebView).
 // Mensagens do app (postMessage, JSON):
@@ -18,6 +19,45 @@ const map = L.map("map", { zoomControl: false, attributionControl: false })
 L.control.zoom({ position: "topright" }).addTo(map);
 L.control.attribution({ position: "topleft", prefix: false }).addTo(map);
 const group = L.layerGroup().addTo(map);
+
+// Malha rodoviária da concessão Eixo SP (mesmo traçado oficial ARTESP do
+// Mapa geral da web): SP-225/SP-310 em amarelo, demais trechos em roxo.
+// Fica sob as cercas e sob o marcador do condutor; botão no mapa liga e
+// desliga. A localização atual do aparelho já chega por postMessage
+// ("localizacao") e é desenhada por cima das linhas.
+const malhaGroup = L.layerGroup().addTo(map);
+for (const rodovia of malha.rodovias) {
+  for (const trecho of rodovia.trechos) {
+    const linha = L.polyline(trecho, {
+      color: rodovia.cor,
+      weight: 4,
+      opacity: 0.95,
+    }).addTo(malhaGroup);
+    const rotulo = document.createElement("span");
+    rotulo.textContent = `${rodovia.ref} — ${rodovia.nome}`;
+    linha.bindPopup(rotulo);
+  }
+}
+const controleMalha = L.control({ position: "topleft" });
+controleMalha.onAdd = () => {
+  const caixa = L.DomUtil.create("label");
+  caixa.style.cssText =
+    "display:flex;align-items:center;gap:7px;margin-top:34px;padding:9px 12px;" +
+    "background:rgba(255,255,255,0.96);border-radius:999px;box-shadow:0 2px 10px rgba(16,29,66,0.35);" +
+    "font:700 13px system-ui,sans-serif;color:#101d42;cursor:pointer";
+  const check = document.createElement("input");
+  check.type = "checkbox";
+  check.checked = true;
+  check.style.cssText = "width:18px;height:18px;accent-color:#101d42";
+  check.addEventListener("change", () => {
+    if (check.checked) malhaGroup.addTo(map);
+    else malhaGroup.remove();
+  });
+  caixa.append(check, document.createTextNode("Malha Eixo"));
+  L.DomEvent.disableClickPropagation(caixa);
+  return caixa;
+};
+controleMalha.addTo(map);
 googleHybrid(L, map).catch((e) => {
   document.getElementById("error").textContent = e.message;
 });
