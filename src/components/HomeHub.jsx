@@ -48,6 +48,7 @@ const groups = [
       ["Condutores", "condutores", Users, "Cadastro dos motoristas, CNH, documentos e pendências.", "condutor motorista cnh documento cadastro matricula ibutton pontos"],
       ["Bases Operacionais EIXO", "bases_operacionais", MapPin, "Cadastrar bases e cercas geográficas no mapa.", "base bases cerca geofence mapa localizacao"],
       ["Monitoramento em Tempo Real", "monitoramento_tempo_real", Radar, "Ver no mapa onde estão bases e condutores agora.", "mapa localizacao tempo real monitoramento gps posicao"],
+      ["Mapa geral da malha Eixo", "mapa_geral", Radar, "Trechos das 12 rodovias da concessão, cercas das bases e condutores no satélite.", "mapa geral malha eixo rodovia trecho concessao sp-225 sp-310 cerca satelite"],
       ["Auditoria — quem fez o quê", "auditoria", History, "Consultar quem fez cada alteração, com login, data e hora.", "auditoria historico quem fez login alteracao registro trilha"],
       ["Acessos ao app", "acessos_app", BellRing, "Quem está online no app, histórico de logins e toque personalizado para o condutor.", "app acesso login online condutor toque notificacao chamada alerta celular telefone"],
     ],

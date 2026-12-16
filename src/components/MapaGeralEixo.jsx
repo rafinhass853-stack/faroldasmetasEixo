@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { collection, onSnapshot } from "firebase/firestore";
+import { db } from "../services/firebase";
+import { googleHybrid } from "../services/googleHybrid";
+import malha from "../data/malhaEixo.json";
+
+// Mapa geral da operação Eixo SP: Google Satélite híbrido (satélite com
+// nomes de ruas, cidades e rodovias) com as linhas dos trechos das 12
+// rodovias da concessão Piracicaba–Panorama (1.273 km), as cercas das
+// bases operacionais e a presença dos condutores — cada camada ligável.
+// Traçado oficial ARTESP (KMZ da malha Eixo, simplificado), cores como no mapa
+// institucional: SP-225/SP-310 em amarelo, demais trechos em roxo.
+
+const escapeHtml = (v) =>
+  String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function fencePoints(base) {
+  return (Array.isArray(base?.vertices) ? base.vertices : [])
+    .filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))
+    .map((p) => [p.lat, p.lng]);
+}
+
+export default function MapaGeralEixo({ canEdit }) {
+  const hostRef = useRef(null);
+  const mapRef = useRef(null);
+  const layersRef = useRef({});
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  const [bases, setBases] = useState([]);
+  const [presenca, setPresenca] = useState([]);
+  const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true });
+  const [rodoviaSel, setRodoviaSel] = useState("");
+
+  useEffect(() => {
+    if (!canEdit) return undefined;
+    const un1 = onSnapshot(collection(db, "bases_operacionais"),
+      (s) => setBases(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {});
+    const un2 = onSnapshot(collection(db, "presenca_condutores"),
+      (s) => setPresenca(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {});
+    return () => { un1(); un2(); };
+  }, [canEdit]);
+
+  useEffect(() => {
+    if (!canEdit || !hostRef.current) return undefined;
+    const map = L.map(hostRef.current, { zoomControl: false }).setView([-22.2, -49.2], 7);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    mapRef.current = map;
+    layersRef.current = {
+      trechos: L.layerGroup().addTo(map),
+      cercas: L.layerGroup().addTo(map),
+      presenca: L.layerGroup().addTo(map),
+    };
+    googleHybrid(L, map).catch((e) => setError(e.message || "Não foi possível carregar o mapa híbrido."));
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(hostRef.current);
+    setReady(true);
+    return () => { ro.disconnect(); setReady(false); map.remove(); mapRef.current = null; };
+  }, [canEdit]);
+
+  // Linhas dos trechos da malha.
+  useEffect(() => {
+    if (!ready || !layersRef.current.trechos) return;
+    const layer = layersRef.current.trechos;
+    layer.clearLayers();
+    if (!mostrar.trechos) return;
+    for (const rodovia of malha.rodovias) {
+      const destaque = !rodoviaSel || rodoviaSel === rodovia.ref;
+      for (const trecho of rodovia.trechos) {
+        L.polyline(trecho, {
+          color: rodovia.cor,
+          weight: rodoviaSel === rodovia.ref ? 6 : 4,
+          opacity: destaque ? 0.95 : 0.25,
+        })
+          .bindPopup(`<strong>${escapeHtml(rodovia.ref)}</strong> — ${escapeHtml(rodovia.nome)}<br/>Trecho administrado pela Eixo SP`)
+          .addTo(layer);
+      }
+    }
+  }, [ready, mostrar.trechos, rodoviaSel]);
+
+  // Cercas das bases.
+  useEffect(() => {
+    if (!ready || !layersRef.current.cercas) return;
+    const layer = layersRef.current.cercas;
+    layer.clearLayers();
+    if (!mostrar.cercas) return;
+    for (const base of bases) {
+      const pontos = fencePoints(base);
+      if (pontos.length < 3) continue;
+      L.polygon(pontos, { color: "#2563eb", weight: 2, fillColor: "#3b82f6", fillOpacity: 0.18 })
+        .bindPopup(`<strong>${escapeHtml(base.nome || "Base operacional")}</strong>`)
+        .addTo(layer);
+    }
+  }, [ready, mostrar.cercas, bases]);
+
+  // Presença dos condutores.
+  useEffect(() => {
+    if (!ready || !layersRef.current.presenca) return;
+    const layer = layersRef.current.presenca;
+    layer.clearLayers();
+    if (!mostrar.presenca) return;
+    for (const p of presenca) {
+      if (!Number.isFinite(p.latitude) || !Number.isFinite(p.longitude)) continue;
+      L.circleMarker([p.latitude, p.longitude], {
+        radius: 7, color: "#14532d", weight: 2, fillColor: "#22c55e", fillOpacity: 0.9,
+      })
+        .bindPopup(`<strong>${escapeHtml(p.nome || "Condutor")}</strong><br/>Matrícula ${escapeHtml(p.matricula || "")}`)
+        .addTo(layer);
+    }
+  }, [ready, mostrar.presenca, presenca]);
+
+  const cercasValidas = useMemo(
+    () => bases.filter((b) => fencePoints(b).length >= 3).length,
+    [bases],
+  );
+
+  if (!canEdit) {
+    return (
+      <section className="panel" style={{ padding: 20 }}>
+        <h2>Mapa geral da malha Eixo</h2>
+        <p>Entre com uma conta ADM para ver o mapa.</p>
+      </section>
+    );
+  }
+
+  const toggle = (chave, rotulo) => (
+    <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 600 }}>
+      <input
+        type="checkbox"
+        checked={mostrar[chave]}
+        onChange={(e) => setMostrar((m) => ({ ...m, [chave]: e.target.checked }))}
+      />
+      {rotulo}
+    </label>
+  );
+
+  return (
+    <section className="panel" style={{ padding: 16 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", marginBottom: 12 }}>
+        {toggle("trechos", "Trechos da Eixo")}
+        {toggle("cercas", `Cercas das bases (${cercasValidas})`)}
+        {toggle("presenca", `Condutores (${presenca.length})`)}
+        <select
+          value={rodoviaSel}
+          onChange={(e) => setRodoviaSel(e.target.value)}
+          aria-label="Destacar rodovia"
+          style={{ padding: "6px 10px", borderRadius: 8 }}
+        >
+          <option value="">Todas as rodovias</option>
+          {malha.rodovias.map((r) => (
+            <option key={r.ref} value={r.ref}>{r.ref} — {r.nome}</option>
+          ))}
+        </select>
+        <span style={{ color: "#64748b", fontSize: 13 }}>
+          Malha Piracicaba–Panorama · 1.273 km · 12 rodovias
+        </span>
+      </div>
+      {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
+      <div ref={hostRef} style={{ height: "72vh", minHeight: 480, borderRadius: 14, overflow: "hidden" }} />
+      <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 10 }}>
+        Base Google Satélite híbrido (ruas, cidades e rodovias). Linhas amarelas: SP-225 e SP-310;
+        roxas: demais trechos da concessão. Traçado oficial da ARTESP (dados abertos, KMZ Eixo) — não substitui o
+        cadastro oficial de quilômetros da concessão.
+      </p>
+    </section>
+  );
+}
