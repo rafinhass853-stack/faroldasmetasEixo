@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
 import malha from "../data/malhaEixo.json";
@@ -31,6 +31,8 @@ export default function MapaGeralEixo({ canEdit }) {
   const [bases, setBases] = useState([]);
   const [presenca, setPresenca] = useState([]);
   const [veiculos, setVeiculos] = useState([]);
+  const [cadastroVeiculos, setCadastroVeiculos] = useState({});
+  const [cobliStatus, setCobliStatus] = useState(null);
   const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
 
@@ -45,7 +47,15 @@ export default function MapaGeralEixo({ canEdit }) {
     const un3 = onSnapshot(collection(db, "posicoes_cobli"),
       (s) => setVeiculos(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    return () => { un1(); un2(); un3(); };
+    // Amarra Cobli x nosso cadastro pela placa: documentacao_veiculos tem
+    // o ID = placa sem símbolos, o mesmo ID de posicoes_cobli.
+    const un4 = onSnapshot(collection(db, "documentacao_veiculos"),
+      (s) => setCadastroVeiculos(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))),
+      () => {});
+    const un5 = onSnapshot(doc(db, "integracoes", "cobli"),
+      (s) => setCobliStatus(s.exists() ? s.data() : null),
+      () => {});
+    return () => { un1(); un2(); un3(); un4(); un5(); };
   }, [canEdit]);
 
   useEffect(() => {
@@ -144,17 +154,22 @@ export default function MapaGeralEixo({ canEdit }) {
       const quando = Number.isFinite(posicaoEm)
         ? new Date(posicaoEm).toLocaleString("pt-BR")
         : "não informado";
+      const cadastro = cadastroVeiculos[v.id];
+      const infoCadastro = cadastro
+        ? `Cadastro Farol: ${escapeHtml([cadastro.Marca, cadastro.Modelo, cadastro["Ano Modelo"] || cadastro.Ano].filter(Boolean).join(" ") || "veículo cadastrado")}` +
+          `${cadastro.Unidade || cadastro.Base ? ` · ${escapeHtml(cadastro.Unidade || cadastro.Base)}` : ""}<br/>`
+        : `⚠️ Placa não encontrada no cadastro de veículos do Farol<br/>`;
       L.marker([v.latitude, v.longitude], { icon: icone, zIndexOffset: 500 })
         .bindPopup(
           `<strong>${escapeHtml(v.placa || v.id)}</strong> ${escapeHtml([v.marca, v.modelo].filter(Boolean).join(" "))}<br/>` +
           `${v.ignicaoLigada ? "Ignição ligada" : "Ignição desligada"}` +
           `${Number.isFinite(v.velocidadeKmh) ? ` · ${Math.round(v.velocidadeKmh)} km/h` : ""}<br/>` +
           `${v.ultimoMotorista ? `Último motorista: ${escapeHtml(v.ultimoMotorista)}<br/>` : ""}` +
-          `Posição de ${quando}${desatualizado ? " (desatualizada)" : ""}<br/>Fonte: Cobli`,
+          `Posição de ${quando}${desatualizado ? " (desatualizada)" : ""}<br/>` + infoCadastro + `Fonte: Cobli`,
         )
         .addTo(layer);
     }
-  }, [ready, mostrar.veiculos, veiculos]);
+  }, [ready, mostrar.veiculos, veiculos, cadastroVeiculos]);
 
   const cercasValidas = useMemo(
     () => bases.filter((b) => fencePoints(b).length >= 3).length,
@@ -204,6 +219,21 @@ export default function MapaGeralEixo({ canEdit }) {
         </span>
       </div>
       {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
+      <p style={{ color: "#475569", fontSize: 13, margin: "0 0 10px" }}>
+        {cobliStatus?.ultimaSincronizacaoEm
+          ? <>Cobli sincronizado às {cobliStatus.ultimaSincronizacaoEm.toDate
+              ? cobliStatus.ultimaSincronizacaoEm.toDate().toLocaleTimeString("pt-BR")
+              : ""} · {cobliStatus.posicoesGravadas ?? 0} de {cobliStatus.veiculosNaCobli ?? 0} veículos com posição
+              {cobliStatus.semPosicao ? ` · ${cobliStatus.semPosicao} sem posição` : ""}
+              {cobliStatus.erros ? ` · ${cobliStatus.erros} com erro` : ""} · </>
+          : <>Cobli ainda sem sincronização registrada (a Function roda a cada 2 minutos; se continuar assim, falta o secret COBLI_API_KEY no cofre). </>}
+        {veiculos.length
+          ? <>{veiculos.filter((v) => cadastroVeiculos[v.id]).length} de {veiculos.length} placas amarradas ao cadastro de veículos do Farol
+              {veiculos.some((v) => !cadastroVeiculos[v.id])
+                ? <> · fora do cadastro: {veiculos.filter((v) => !cadastroVeiculos[v.id]).map((v) => v.placa || v.id).slice(0, 12).join(", ")}</>
+                : null}</>
+          : null}
+      </p>
       <div ref={hostRef} style={{ height: "72vh", minHeight: 480, borderRadius: 14, overflow: "hidden" }} />
       <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 10 }}>
         Base Google Satélite híbrido (ruas, cidades e rodovias). Linhas amarelas: SP-225 e SP-310;
