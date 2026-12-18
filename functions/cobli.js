@@ -21,22 +21,38 @@
 // telemetria rodam em lotes pequenos para ficar bem abaixo disso.
 
 const BASE = "https://api.cobli.co";
+const LIMITE_PAGINA = 2000;
 const LOTE_TELEMETRIA = 10;
+const ESPERA_RETRY_MS = 500;
 
 const placaId = (placa) =>
   String(placa || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
+const numero = (valor) => {
+  const n = typeof valor === "number" ? valor : Number(String(valor ?? "").replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
+
 async function cobliGet(apiKey, caminho) {
-  const resposta = await fetch(`${BASE}${caminho}`, {
-    headers: { "cobli-api-key": String(apiKey).trim(), accept: "application/json" },
-  });
-  if (!resposta.ok) {
-    // Corpo do erro (sem a chave) para o diagnóstico mostrar o motivo real:
-    // o manual prevê 401 para chave inválida; 403 não está documentado.
-    const corpo = (await resposta.text().catch(() => "")).slice(0, 180);
-    throw new Error(`Cobli ${caminho}: HTTP ${resposta.status} ${corpo}`.trim());
+  if (!String(apiKey || "").trim()) throw new Error("COBLI_API_KEY não configurada no cofre");
+  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+    const resposta = await fetch(`${BASE}${caminho}`, {
+      headers: { "cobli-api-key": String(apiKey).trim(), accept: "application/json" },
+    });
+    if (resposta.ok) return resposta.json();
+    const corpo = (await resposta.text().catch(() => "")).slice(0, 240);
+    if (![429, 500, 502, 503, 504].includes(resposta.status) || tentativa === 2) {
+      const motivo = resposta.status === 401 || resposta.status === 403
+        ? "chave inválida, revogada, sem acesso à frota ou não publicada no secret correto"
+        : corpo;
+      throw new Error(`Cobli ${caminho}: HTTP ${resposta.status} (${motivo})`.trim());
+    }
+    const retryAfter = Number(resposta.headers.get("retry-after"));
+    await new Promise((resolve) => setTimeout(
+      resolve,
+      Number.isFinite(retryAfter) ? retryAfter * 1000 : ESPERA_RETRY_MS * (tentativa + 1),
+    ));
   }
-  return resposta.json();
 }
 
 // Lista paginada completa (vehicles/devices usam { data, pagination }).
@@ -47,13 +63,13 @@ async function listarTudo(apiKey, caminho) {
     const separador = caminho.includes("?") ? "&" : "?";
     const corpo = await cobliGet(
       apiKey,
-      `${caminho}${separador}limit=100&page=${pagina}`,
+      `${caminho}${separador}limit=${LIMITE_PAGINA}&page=${pagina}`,
     );
-    const dados = Array.isArray(corpo?.data) ? corpo.data : [];
+    const dados = Array.isArray(corpo) ? corpo : (Array.isArray(corpo?.data) ? corpo.data : []);
     itens.push(...dados);
-    const totalPaginas = Number(corpo?.pagination?.total_pages || 0);
+    const totalPaginas = Number(corpo?.pagination?.total_pages ?? corpo?.pagination?.totalPages) || 0;
     if (!dados.length || (totalPaginas && pagina >= totalPaginas)) break;
-    if (!totalPaginas && dados.length < 100) break;
+    if (!totalPaginas && dados.length < LIMITE_PAGINA) break;
     pagina += 1;
     if (pagina > 50) break; // trava de segurança
   }
@@ -61,12 +77,12 @@ async function listarTudo(apiKey, caminho) {
 }
 
 function posicaoValida(t) {
+  const latitude = numero(t?.latitude);
+  const longitude = numero(t?.longitude);
   return (
-    Number.isFinite(t?.latitude) &&
-    Number.isFinite(t?.longitude) &&
-    Math.abs(t.latitude) <= 90 &&
-    Math.abs(t.longitude) <= 180 &&
-    !(t.latitude === 0 && t.longitude === 0)
+    latitude !== null && longitude !== null &&
+    Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 &&
+    !(latitude === 0 && longitude === 0)
   );
 }
 
@@ -174,17 +190,13 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           motoristaMatricula: matriculaPorMotorista[String(veiculo.last_driver?.id || "")] || "",
           porteCobli: String(veiculo.size || ""),
           tipoVeiculo: String(veiculo.vehicle_type || ""),
-          limiteVelocidadeKmh: Number.isFinite(veiculo.speed_limit_in_kmh)
-            ? veiculo.speed_limit_in_kmh
-            : null,
-          latitude: telemetria.latitude,
-          longitude: telemetria.longitude,
-          velocidadeKmh: Number.isFinite(telemetria.speed) ? telemetria.speed : null,
+          limiteVelocidadeKmh: numero(veiculo.speed_limit_in_kmh),
+          latitude: numero(telemetria.latitude),
+          longitude: numero(telemetria.longitude),
+          velocidadeKmh: numero(telemetria.speed),
           ignicaoLigada: telemetria.ignition_on === true,
-          direcaoGraus: Number.isFinite(telemetria.heading) ? telemetria.heading : null,
-          precisaoMetros: Number.isFinite(telemetria.precision_in_meters)
-            ? telemetria.precision_in_meters
-            : null,
+          direcaoGraus: numero(telemetria.heading),
+          precisaoMetros: numero(telemetria.precision_in_meters),
           gpsStatus: String(telemetria.gps_status || ""),
           posicaoEm: telemetria.updated_at || null,
           sincronizadoEm: FieldValue.serverTimestamp(),
@@ -200,7 +212,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           {
             latitude: telemetria.latitude,
             longitude: telemetria.longitude,
-            velocidadeKmh: Number.isFinite(telemetria.speed) ? telemetria.speed : null,
+            velocidadeKmh: numero(telemetria.speed),
             ignicaoLigada: true,
             motorista: String(veiculo.last_driver?.name || veiculo.last_driver || ""),
             posicaoEm: telemetria.updated_at || null,
@@ -262,13 +274,11 @@ async function sincronizarEventosVelocidade(db, apiKey, FieldValue) {
         placaId: placaId(placa),
         motorista: String(e.driver?.name || e.driver || ""),
         eventoEm: e.event_time || null,
-        latitude: Number.isFinite(e.location?.latitude) ? e.location.latitude : null,
-        longitude: Number.isFinite(e.location?.longitude) ? e.location.longitude : null,
-        velocidadeKmh: Number.isFinite(e.speed_in_kmh) ? e.speed_in_kmh : null,
-        limiteKmh: Number.isFinite(e.speed_limit_in_kmh) ? e.speed_limit_in_kmh : null,
-        duracaoSegundos: Number.isFinite(e.duration_above_speed_limit_in_seconds)
-          ? e.duration_above_speed_limit_in_seconds
-          : null,
+        latitude: numero(e.location?.latitude),
+        longitude: numero(e.location?.longitude),
+        velocidadeKmh: numero(e.speed_in_kmh),
+        limiteKmh: numero(e.speed_limit_in_kmh),
+        duracaoSegundos: numero(e.duration_above_speed_limit_in_seconds),
         severidade: String(e.severity || ""),
         sincronizadoEm: FieldValue.serverTimestamp(),
         origem: "cobli",
@@ -319,8 +329,8 @@ async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
   const local = (l) => ({
     endereco: String(l?.address || l?.formatted_address || l?.name || ""),
     cidade: String(l?.city || l?.municipality || ""),
-    latitude: Number.isFinite(l?.latitude) ? l.latitude : null,
-    longitude: Number.isFinite(l?.longitude) ? l.longitude : null,
+    latitude: numero(l?.latitude),
+    longitude: numero(l?.longitude),
   });
   const trajetos = linhas.map((r) => ({
     motorista: String(r.driver?.name || r.driver || ""),
@@ -328,10 +338,10 @@ async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
     fim: r.end_time || null,
     saida: local(r.start_location),
     chegada: local(r.end_location),
-    distanciaKm: Number.isFinite(r.driven_distance_in_kms) ? r.driven_distance_in_kms : null,
-    duracaoMin: Number.isFinite(r.trip_duration_in_minutes) ? r.trip_duration_in_minutes : null,
-    paradaMin: Number.isFinite(r.stop_duration_in_minutes) ? r.stop_duration_in_minutes : null,
-    ociosoMin: Number.isFinite(r.idle_engine_duration_in_minutes) ? r.idle_engine_duration_in_minutes : null,
+    distanciaKm: numero(r.driven_distance_in_kms),
+    duracaoMin: numero(r.trip_duration_in_minutes),
+    paradaMin: numero(r.stop_duration_in_minutes),
+    ociosoMin: numero(r.idle_engine_duration_in_minutes),
     cercaParada: String(r.stop_geofence?.name || r.stop_geofence || ""),
   })).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
 
@@ -346,10 +356,9 @@ async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
     eventosVelocidade: eventos.map((e) => ({
       motorista: String(e.driver?.name || e.driver || ""),
       eventoEm: e.event_time || null,
-      velocidadeKmh: Number.isFinite(e.speed_in_kmh) ? e.speed_in_kmh : null,
-      limiteKmh: Number.isFinite(e.speed_limit_in_kmh) ? e.speed_limit_in_kmh : null,
-      duracaoSegundos: Number.isFinite(e.duration_above_speed_limit_in_seconds)
-        ? e.duration_above_speed_limit_in_seconds : null,
+      velocidadeKmh: numero(e.speed_in_kmh),
+      limiteKmh: numero(e.speed_limit_in_kmh),
+      duracaoSegundos: numero(e.duration_above_speed_limit_in_seconds),
       severidade: String(e.severity || ""),
     })),
   };
