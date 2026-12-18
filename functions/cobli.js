@@ -14,7 +14,8 @@
 //   3. Grava em `posicoes_cobli/{placaId}` (placa sem símbolos, maiúscula),
 //      que o Mapa geral e o Monitoramento leem ao vivo.
 //
-// Limite da API Cobli: 50 requisições/segundo por IP. As chamadas de
+// Limite da API Cobli: 50 requisições/segundo por IP. Trocar a chave no
+// Secret Manager exige republicar as Functions (a versão é fixada no deploy). As chamadas de
 // telemetria rodam em lotes pequenos para ficar bem abaixo disso.
 
 const BASE = "https://api.cobli.co";
@@ -74,6 +75,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   let gravados = 0;
   let semPosicao = 0;
   let erros = 0;
+  let amostraErro = "";
 
   for (let i = 0; i < comDispositivo.length; i += LOTE_TELEMETRIA) {
     const lote = comDispositivo.slice(i, i + LOTE_TELEMETRIA);
@@ -92,6 +94,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
     for (const resultado of resultados) {
       if (resultado.status !== "fulfilled") {
         erros += 1;
+        if (!amostraErro) amostraErro = String(resultado.reason?.message || resultado.reason).slice(0, 200);
         continue;
       }
       const { veiculo, telemetria } = resultado.value;
@@ -143,6 +146,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
       posicoesGravadas: gravados,
       semPosicao,
       erros,
+      amostraErroTelemetria: amostraErro,
     },
     { merge: true },
   );
