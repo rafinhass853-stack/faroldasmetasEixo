@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { collection, doc, onSnapshot } from "firebase/firestore";
+import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
 import malha from "../data/malhaEixo.json";
@@ -71,6 +71,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [veiculos, setVeiculos] = useState([]);
   const [cadastroVeiculos, setCadastroVeiculos] = useState({});
   const [cobliStatus, setCobliStatus] = useState(null);
+  const [eventosVelocidade, setEventosVelocidade] = useState([]);
   const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
   const [veiculoSel, setVeiculoSel] = useState("");
@@ -96,7 +97,11 @@ export default function MapaGeralEixo({ canEdit }) {
     const un5 = onSnapshot(doc(db, "integracoes", "cobli"),
       (s) => setCobliStatus(s.exists() ? s.data() : null),
       () => {});
-    return () => { un1(); un2(); un3(); un4(); un5(); };
+    const un6 = onSnapshot(
+      query(collection(db, "eventos_velocidade_cobli"), orderBy("eventoEm", "desc"), limit(1000)),
+      (s) => setEventosVelocidade(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {});
+    return () => { un1(); un2(); un3(); un4(); un5(); un6(); };
   }, [canEdit]);
 
   useEffect(() => {
@@ -216,6 +221,37 @@ export default function MapaGeralEixo({ canEdit }) {
     }
     return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6);
   }, [veiculos, cadastroVeiculos]);
+  // Rodando sem identificação: em movimento e sem motorista = irregular.
+  const semIdentificacao = useMemo(
+    () => veiculos.filter((v) => statusVeiculo(v) === "movimento" && !v.ultimoMotorista),
+    [veiculos],
+  );
+  // Top 10 infratores de velocidade da semana (eventos Cobli, duração
+  // acima do limite já calculada pela Cobli). Leve = limite 110, pesado =
+  // 90; a classificação manual no cadastro do veículo manda quando existe.
+  const topInfratores = useMemo(() => {
+    const corte = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const grupos = { Leve: {}, Pesado: {} };
+    for (const e of eventosVelocidade) {
+      const quando = e.eventoEm ? new Date(e.eventoEm).getTime() : NaN;
+      if (!Number.isFinite(quando) || quando < corte) continue;
+      if (Number.isFinite(e.duracaoSegundos) && e.duracaoSegundos < 30) continue;
+      const cad = cadastroVeiculos[e.placaId] || {};
+      const classe = cad.ClassificacaoVelocidade === "Pesado" || cad.ClassificacaoVelocidade === "Leve"
+        ? cad.ClassificacaoVelocidade
+        : Number.isFinite(e.limiteKmh) && e.limiteKmh <= 90 ? "Pesado" : "Leve";
+      const chave = e.placaId || e.placa || "sem-placa";
+      const item = grupos[classe][chave] || (grupos[classe][chave] = {
+        placa: e.placa || chave, placaId: e.placaId, eventos: 0, maiorVelocidade: 0, motorista: "",
+      });
+      item.eventos += 1;
+      if (Number.isFinite(e.velocidadeKmh)) item.maiorVelocidade = Math.max(item.maiorVelocidade, e.velocidadeKmh);
+      if (e.motorista) item.motorista = e.motorista;
+    }
+    const top = (g) => Object.values(g).sort((a, b) => b.eventos - a.eventos || b.maiorVelocidade - a.maiorVelocidade).slice(0, 10);
+    return { Leve: top(grupos.Leve), Pesado: top(grupos.Pesado) };
+  }, [eventosVelocidade, cadastroVeiculos]);
+
   const detalhe = veiculos.find((v) => v.id === veiculoSel) || null;
   const detalheCadastro = detalhe ? cadastroVeiculos[detalhe.id] : null;
 
@@ -345,12 +381,73 @@ export default function MapaGeralEixo({ canEdit }) {
                 <dd style={{ margin: 0 }}>{[detalhe.porteCobli, detalhe.tipoVeiculo].filter(Boolean).join(" · ")}</dd>
               </>) : null}
             </dl>
+            {detalheCadastro ? (
+              <div style={{ marginTop: 12, fontSize: 13.5 }}>
+                <span style={{ color: "#64748b" }}>Classificação de velocidade: </span>
+                {["Leve", "Pesado"].map((classe) => (
+                  <button key={classe} type="button"
+                    onClick={() => updateDoc(doc(db, "documentacao_veiculos", detalhe.id),
+                      { ClassificacaoVelocidade: classe }).catch(() => {})}
+                    style={{ marginRight: 6, borderRadius: 999, padding: "3px 12px", fontWeight: 700, cursor: "pointer",
+                      border: "1.5px solid #101d42",
+                      background: detalheCadastro.ClassificacaoVelocidade === classe ? "#101d42" : "#fff",
+                      color: detalheCadastro.ClassificacaoVelocidade === classe ? "#fff" : "#101d42" }}>
+                    {classe} ({classe === "Leve" ? "110" : "90"} km/h)
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 12 }}>
               Histórico de posições, velocidade e motorista identificado entram neste painel
               assim que a API Cobli voltar a responder (chamado em andamento).
             </p>
           </aside>
         ) : null}
+      </div>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
+        <section style={{ flex: "1 1 340px", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 14, padding: 14 }}>
+          <h3 style={{ margin: "0 0 4px", color: "#991b1b", fontSize: 15 }}>
+            Rodando sem identificação de motorista ({semIdentificacao.length})
+          </h3>
+          <p style={{ color: "#7f1d1d", fontSize: 12.5, margin: "0 0 8px" }}>
+            Veículo em movimento tem que ter motorista identificado. Sem nome = irregular, resolver.
+          </p>
+          {semIdentificacao.length ? (
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5 }}>
+              {semIdentificacao.slice(0, 20).map((v) => (
+                <li key={v.id}>
+                  <button type="button" onClick={() => setVeiculoSel(v.id)}
+                    style={{ border: "none", background: "none", padding: 0, fontWeight: 800, color: "#991b1b", cursor: "pointer", fontSize: 13.5 }}>
+                    {v.placa || v.id}
+                  </button>
+                  {" "}{[v.marca, v.modelo].filter(Boolean).join(" ")}
+                  {Number.isFinite(v.velocidadeKmh) ? ` · ${Math.round(v.velocidadeKmh)} km/h` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum veículo em movimento sem identificação agora. ✅</p>}
+        </section>
+        {["Leve", "Pesado"].map((classe) => (
+          <section key={classe} style={{ flex: "1 1 300px", border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 14, padding: 14 }}>
+            <h3 style={{ margin: "0 0 4px", color: "#101d42", fontSize: 15 }}>
+              Top 10 infratores — {classe === "Leve" ? "leves (110 km/h)" : "pesados (90 km/h)"}
+            </h3>
+            <p style={{ color: "#64748b", fontSize: 12.5, margin: "0 0 8px" }}>
+              Eventos Cobli da última semana com 30s+ acima do limite. Relatório de segunda-feira sai daqui.
+            </p>
+            {topInfratores[classe].length ? (
+              <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13.5 }}>
+                {topInfratores[classe].map((i) => (
+                  <li key={i.placaId || i.placa}>
+                    <strong>{i.placa}</strong> · {i.eventos} evento{i.eventos > 1 ? "s" : ""}
+                    {i.maiorVelocidade ? ` · máx ${Math.round(i.maiorVelocidade)} km/h` : ""}
+                    {i.motorista ? ` · ${i.motorista}` : " · sem motorista"}
+                  </li>
+                ))}
+              </ol>
+            ) : <p style={{ fontSize: 13.5, margin: 0 }}>Sem eventos na semana (ou API Cobli ainda sem responder).</p>}
+          </section>
+        ))}
       </div>
       <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 10 }}>
         Base Google Satélite híbrido (ruas, cidades e rodovias). Linhas amarelas: SP-225 e SP-310;

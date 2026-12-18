@@ -220,6 +220,10 @@ service cloud.firestore {
     allow write: if false;
    }
   }
+  match /eventos_velocidade_cobli/{eventoId} {
+   allow read: if isEditor();
+   allow write: if false;
+  }
   match /integracoes/{integracaoId} {
    allow read: if isEditor();
    allow write: if false;

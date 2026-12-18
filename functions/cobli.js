@@ -181,3 +181,58 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
 }
 
 module.exports = { sincronizarPosicoesCobli, placaId };
+
+// Eventos de velocidade da Cobli (GET /public/v1/vehicle-speed-events):
+// cada evento já traz velocidade, limite do veículo, duração acima do
+// limite, severidade, motorista e local. Sincroniza os últimos 8 dias
+// para `eventos_velocidade_cobli` (ID determinístico, sem duplicar) e o
+// Mapa geral monta o top 10 de leves (limite 110 km/h) e pesados (90).
+async function sincronizarEventosVelocidade(db, apiKey, FieldValue) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  const fim = new Date();
+  const inicio = new Date(fim.getTime() - 8 * 24 * 60 * 60 * 1000);
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const eventos = await listarTudo(
+    apiKey,
+    `/public/v1/vehicle-speed-events?start_date=${fmt(inicio)}&end_date=${fmt(fim)}&timezone=America/Sao_Paulo`,
+  );
+  let gravados = 0;
+  for (let i = 0; i < eventos.length; i += 400) {
+    const batch = db.batch();
+    for (const e of eventos.slice(i, i + 400)) {
+      const placa = String(e.vehicle?.license_plate || e.vehicle?.plate || "");
+      const id = [
+        placaId(placa) || String(e.vehicle?.id || "veiculo"),
+        String(e.event_time || "").replace(/[^0-9]/g, ""),
+        String(e.speed_in_kmh || ""),
+      ].join("_");
+      batch.set(db.collection("eventos_velocidade_cobli").doc(id), {
+        placa: placa.toUpperCase(),
+        placaId: placaId(placa),
+        motorista: String(e.driver?.name || e.driver || ""),
+        eventoEm: e.event_time || null,
+        latitude: Number.isFinite(e.location?.latitude) ? e.location.latitude : null,
+        longitude: Number.isFinite(e.location?.longitude) ? e.location.longitude : null,
+        velocidadeKmh: Number.isFinite(e.speed_in_kmh) ? e.speed_in_kmh : null,
+        limiteKmh: Number.isFinite(e.speed_limit_in_kmh) ? e.speed_limit_in_kmh : null,
+        duracaoSegundos: Number.isFinite(e.duration_above_speed_limit_in_seconds)
+          ? e.duration_above_speed_limit_in_seconds
+          : null,
+        severidade: String(e.severity || ""),
+        sincronizadoEm: FieldValue.serverTimestamp(),
+        origem: "cobli",
+      }, { merge: true });
+      gravados += 1;
+    }
+    await batch.commit();
+  }
+  await db.collection("integracoes").doc("cobli_velocidade").set({
+    ultimaSincronizacaoEm: FieldValue.serverTimestamp(),
+    eventosGravados: gravados,
+    periodoInicio: fmt(inicio),
+    periodoFim: fmt(fim),
+  }, { merge: true });
+  return { eventos: gravados };
+}
+
+module.exports.sincronizarEventosVelocidade = sincronizarEventosVelocidade;

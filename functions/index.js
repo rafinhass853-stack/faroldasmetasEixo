@@ -2,7 +2,7 @@ const {onRequest}=require("firebase-functions/v2/https");
 const {onDocumentCreated}=require("firebase-functions/v2/firestore");
 const {onSchedule}=require("firebase-functions/v2/scheduler");
 const {defineSecret}=require("firebase-functions/params");
-const {sincronizarPosicoesCobli}=require("./cobli");
+const {sincronizarPosicoesCobli,sincronizarEventosVelocidade}=require("./cobli");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -140,3 +140,21 @@ exports.statusCobli=onRequest({region:"us-central1",cors:true,maxInstances:2},as
   });
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });
+
+// Eventos de velocidade Cobli: sincroniza todo dia de manhã os últimos
+// 8 dias; o relatório semanal (segunda) sai do Mapa geral, top 10 leves
+// (110 km/h) e pesados (90 km/h).
+exports.sincronizarVelocidadeCobli=onSchedule(
+ {schedule:"every day 06:00",timeZone:"America/Sao_Paulo",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
+ async()=>{
+  try{
+   const resumo=await sincronizarEventosVelocidade(db,cobliApiKey.value(),FieldValue);
+   console.log("Cobli velocidade sincronizado:",JSON.stringify(resumo));
+  }catch(e){
+   console.error("Cobli velocidade falhou:",e);
+   await db.collection("integracoes").doc("cobli_velocidade").set(
+    {ultimoErroEm:FieldValue.serverTimestamp(),ultimoErro:String(e?.message||e).slice(0,300)},
+    {merge:true});
+  }
+ }
+);
