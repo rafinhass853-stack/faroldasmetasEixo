@@ -213,7 +213,13 @@ service cloud.firestore {
   // Posições dos veículos vindas da telemetria Cobli (Cloud Function
   // sincronizarCobli grava; ninguém escreve pelo cliente). Leitura só ADM.
   match /posicoes_cobli/{placaId} {
-   allow read: if isEditor();
+   // ADM vê todos; condutor lê só o veículo em que está identificado
+   // na Cobli pela matrícula (registry_id amarrado na sincronização).
+   allow read: if isEditor()
+    || (isCondutor() && resource.data.motoristaMatricula is string
+        && resource.data.motoristaMatricula != ''
+        && resource.data.motoristaMatricula ==
+           get(/databases/$(database)/documents/mobile_profiles/$(request.auth.uid)).data.matricula);
    allow write: if false;
    match /historico/{pontoId} {
     allow read: if isEditor();

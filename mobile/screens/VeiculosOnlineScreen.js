@@ -2,6 +2,7 @@ import React from "react";
 import { View } from "react-native";
 import { CabecalhoTela } from "../components/ui";
 import MapaCercas from "../components/MapaCercas";
+import MeuVeiculoSection from "./MeuVeiculoSection";
 
 // Veículos Online: por privacidade, o condutor não lê a presença dos
 // outros. A tela mostra a própria posição ao vivo e as cercas das bases
@@ -17,6 +18,7 @@ export default function VeiculosOnlineScreen({ db, profile }) {
         titulo="Veículos online"
         subtitulo="Sua posição ao vivo, a malha rodoviária da Eixo e as cercas das bases"
       />
+      <MeuVeiculoSection db={db} profile={profile} />
       <MapaCercas
         db={db}
         textoPrivacidade={`Sua posição é vinculada à matrícula ${profile?.matricula || "—"} e enviada no máximo a cada 15 minutos, somente se você se deslocar. O mapa completo da frota é acompanhado pelo gestor no Monitoramento em Tempo Real da versão web.`}

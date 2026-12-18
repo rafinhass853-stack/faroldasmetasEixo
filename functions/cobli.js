@@ -75,6 +75,18 @@ function posicaoValida(t) {
 async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
   const veiculos = await listarTudo(apiKey, "/public/v1/vehicles");
+  // Condutores da Cobli são cadastrados pela matrícula (registry_id):
+  // mapa id -> matrícula para amarrar o veículo ao condutor do app.
+  let matriculaPorMotorista = {};
+  try {
+    const motoristas = await listarTudo(apiKey, "/public/v1/drivers");
+    matriculaPorMotorista = Object.fromEntries(
+      motoristas.filter((m) => m?.id && m?.registry_id)
+        .map((m) => [String(m.id), String(m.registry_id).replace(/^0+(?=\d)/, "")]),
+    );
+  } catch (e) {
+    console.error("Cobli motoristas:", e?.message || e);
+  }
   const comDispositivo = veiculos.filter((v) => v?.device_id && placaId(v.license_plate));
 
   let gravados = 0;
@@ -121,6 +133,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
             veiculo.last_driver?.name || veiculo.last_driver || "",
           ),
           motoristaIdentificado: Boolean(veiculo.last_driver?.name || veiculo.last_driver),
+          motoristaMatricula: matriculaPorMotorista[String(veiculo.last_driver?.id || "")] || "",
           porteCobli: String(veiculo.size || ""),
           tipoVeiculo: String(veiculo.vehicle_type || ""),
           limiteVelocidadeKmh: Number.isFinite(veiculo.speed_limit_in_kmh)

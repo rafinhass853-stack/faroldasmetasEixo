@@ -79,6 +79,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [veiculoSel, setVeiculoSel] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("");
   const [buscaPlaca, setBuscaPlaca] = useState("");
+  const [filtroGestao, setFiltroGestao] = useState("");
 
   useEffect(() => {
     if (!canEdit) return undefined;
@@ -190,7 +191,16 @@ export default function MapaGeralEixo({ canEdit }) {
       // Modo solo: com um veículo selecionado, o mapa mostra só ele.
       if (veiculoSel && v.id !== veiculoSel) continue;
       if (filtroStatus && status !== filtroStatus) continue;
-      if (busca && !String(v.id).includes(busca)) continue;
+      if (busca && !String(v.id).includes(busca)
+        && !String(v.ultimoMotorista || "").toUpperCase().includes(buscaPlaca.toUpperCase())) continue;
+      if (filtroGestao === "semIdentificacao" && !(status === "movimento" && !v.ultimoMotorista)) continue;
+      if (filtroGestao === "foraCadastro" && cadastroVeiculos[v.id]) continue;
+      if (filtroGestao === "leve" || filtroGestao === "pesado") {
+        const cad = cadastroVeiculos[v.id] || {};
+        const classe = cad.ClassificacaoVelocidade
+          || (Number.isFinite(v.limiteVelocidadeKmh) && v.limiteVelocidadeKmh <= 90 ? "Pesado" : "Leve");
+        if (classe.toLowerCase() !== filtroGestao) continue;
+      }
       L.marker([v.latitude, v.longitude], {
         icon: iconeVeiculo(v, status, veiculoSel === v.id),
         zIndexOffset: veiculoSel === v.id ? 900 : 500,
@@ -198,7 +208,7 @@ export default function MapaGeralEixo({ canEdit }) {
         .on("click", () => setVeiculoSel(v.id))
         .addTo(layer);
     }
-  }, [ready, mostrar.veiculos, veiculos, veiculoSel, filtroStatus, buscaPlaca]);
+  }, [ready, mostrar.veiculos, veiculos, veiculoSel, filtroStatus, buscaPlaca, filtroGestao, cadastroVeiculos]);
 
   const cercasValidas = useMemo(
     () => bases.filter((b) => fencePoints(b).length >= 3).length,
@@ -334,8 +344,18 @@ export default function MapaGeralEixo({ canEdit }) {
           </button>
         ))}
         <input value={buscaPlaca} onChange={(e) => setBuscaPlaca(e.target.value)}
-          placeholder="Buscar placa…" aria-label="Buscar placa"
+          placeholder="Buscar placa ou motorista…" aria-label="Buscar placa ou motorista"
           style={{ padding: "5px 10px", borderRadius: 999, border: "1.5px solid #cbd5e1", fontSize: 13 }} />
+        {[["semIdentificacao", "Sem identificação"], ["foraCadastro", "Fora do cadastro"],
+          ["leve", "Leves"], ["pesado", "Pesados"]].map(([chave, rotulo]) => (
+          <button key={chave} type="button"
+            onClick={() => setFiltroGestao(filtroGestao === chave ? "" : chave)}
+            style={{ border: "1.5px solid #101d42", background: filtroGestao === chave ? "#101d42" : "#fff",
+              color: filtroGestao === chave ? "#fff" : "#101d42", borderRadius: 999, padding: "4px 12px",
+              fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            {rotulo}
+          </button>
+        ))}
         <span style={{ color: "#475569", fontSize: 13, alignSelf: "center" }}>
           Rodando sem identificação: <strong>{contadores.semMotorista}</strong>
           {" · "}Fora do cadastro Farol: <strong>{contadores.foraCadastro}</strong>
