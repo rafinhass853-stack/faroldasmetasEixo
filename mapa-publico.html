@@ -33,6 +33,13 @@
     .cerca-rotulo { background: rgba(16,29,66,.92); color: #fff; border: none;
         border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
       .cerca-rotulo::before { display: none; }
+    #menu-cercas { display: none; position: absolute; right: 0; top: 38px; z-index: 1200;
+        background: #fff; color: #101d42; border-radius: 14px; padding: 8px; min-width: 280px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.4); max-height: 60vh; overflow-y: auto; }
+      #menu-cercas.aberto { display: block; }
+      .cerca-item { display: block; width: 100%; text-align: left; border: none; background: none;
+        padding: 8px 10px; font-size: 13.5px; font-weight: 600; cursor: pointer; border-radius: 8px; }
+      .cerca-item:hover { background: #fef9c3; }
     </style>
   </head>
   <body>
@@ -49,6 +56,10 @@
         <button class="filtro" data-filtro="paradoLigado">Parados ligados</button>
         <button class="filtro" data-filtro="desligado">Desligados</button>
         <input id="busca" placeholder="Buscar placa ou motorista…" />
+      </span>
+      <span style="position:relative">
+        <button class="aba" id="botao-cercas">Cercas e cadastros ▾</button>
+        <span id="menu-cercas"><span id="lista-cercas"></span></span>
       </span>
       <span id="status">Carregando…</span>
     </div>

@@ -36,22 +36,22 @@ const CORES = { movimento: "#16a34a", paradoLigado: "#d97706", desligado: "#4755
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function iconeVeiculo(v, status) {
-  // Mesmo ícone profissional do Mapa geral: pino com veículo + placa.
+  const cor = CORES[status];
   return L.divIcon({
     className: "",
-    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:2px">
-      <svg width="34" height="42" viewBox="0 0 34 42">
-        <path d="M17 41C17 41 2 24 2 14a15 15 0 1 1 30 0c0 10-15 27-15 27z"
-          fill="${CORES[status]}" stroke="#ffffff" stroke-width="2.5"/>
-        <g fill="#ffffff" transform="translate(7.5 7)">
-          <rect x="1" y="7" width="17" height="6" rx="2"/>
-          <path d="M4 7l2.5-4h6L15 7z"/>
-          <circle cx="5" cy="14.5" r="2.2"/><circle cx="14" cy="14.5" r="2.2"/>
-        </g>
-      </svg>
-      <div style="background:rgba(16,29,66,.94);color:#fff;border-radius:999px;padding:1px 8px;
-        font:800 11px system-ui,sans-serif;white-space:nowrap">${esc(v.placa)}</div></div>`,
-    iconSize: [64, 62], iconAnchor: [32, 44],
+    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+      <div style="width:38px;height:38px;border-radius:50%;
+        background:radial-gradient(circle at 32% 28%, #ffffff 0%, ${cor} 42%, ${cor} 100%);
+        border:3px solid #ffffff;box-shadow:0 3px 10px rgba(16,29,66,.55);
+        display:flex;align-items:center;justify-content:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff">
+          <path d="M12 2.2c1.9 0 3.1 1 3.7 2.6l1.1 3c1.5.5 2.4 1.7 2.4 3.4v6.1c0 1-.8 1.8-1.8 1.8h-.9c-.8 0-1.4-.6-1.4-1.4v-.9H8.9v.9c0 .8-.6 1.4-1.4 1.4h-.9c-1 0-1.8-.8-1.8-1.8v-6.1c0-1.7.9-2.9 2.4-3.4l1.1-3c.6-1.6 1.8-2.6 3.7-2.6zm0 2.4c-.9 0-1.5.4-1.9 1.4l-.9 2.4h5.6L13.9 6c-.4-1-1-1.4-1.9-1.4zM7.6 13.2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm8.8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
+        </svg>
+      </div>
+      <div style="background:rgba(16,29,66,.95);color:#fff;border:1.5px solid rgba(255,255,255,.85);
+        border-radius:999px;padding:1px 8px;font:800 11px system-ui,sans-serif;white-space:nowrap;
+        letter-spacing:.4px;box-shadow:0 2px 6px rgba(16,29,66,.5)">${esc(v.placa)}</div></div>`,
+    iconSize: [64, 62], iconAnchor: [32, 40],
   });
 }
 
@@ -150,6 +150,7 @@ async function carregar() {
     const r = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/mapaPublico");
     dados = await r.json();
     desenharCercas();
+    desenharMenuCercas();
     desenharMapa();
     desenharPaineis();
   } catch {
@@ -186,3 +187,32 @@ document.getElementById("busca").addEventListener("input", desenharMapa);
 carregar();
 setInterval(carregar, 120000);
 ligarRotacao();
+
+// Menu de cercas: lista os cadastros (bases e pontos de apoio) e voa até eles.
+function desenharMenuCercas() {
+  const lista = document.getElementById("lista-cercas");
+  const itens = [];
+  for (const base of dados.bases || []) {
+    const vertices = (base.vertices || [])
+      .map((v) => [Number(v.lat ?? v.latitude), Number(v.lng ?? v.longitude)])
+      .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+    if (vertices.length) itens.push({ rotulo: `🏢 ${base.nome || "Base operacional"}`,
+      lat: vertices[0][0], lng: vertices[0][1] });
+  }
+  const ICONES = { posto: "⛽", oficina: "🔧", base: "🏢", outro: "📍" };
+  for (const p of dados.postos || []) {
+    itens.push({ rotulo: `${ICONES[p.tipo] || "📍"} ${p.nome} · ${p.rodovia} km ${p.km || "—"}`,
+      lat: p.latitude, lng: p.longitude });
+  }
+  lista.innerHTML = itens.length
+    ? itens.map((item, i) => `<button class="cerca-item" data-i="${i}">${esc(item.rotulo)}</button>`).join("")
+    : `<div style="padding:8px 10px;font-size:13px">Nenhum cadastro ainda.</div>`;
+  lista.querySelectorAll(".cerca-item").forEach((b) => b.addEventListener("click", () => {
+    const item = itens[Number(b.dataset.i)];
+    mostrarSlide("mapa");
+    map.flyTo([item.lat, item.lng], 14);
+    document.getElementById("menu-cercas").classList.remove("aberto");
+  }));
+}
+document.getElementById("botao-cercas").addEventListener("click", () =>
+  document.getElementById("menu-cercas").classList.toggle("aberto"));

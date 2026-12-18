@@ -235,7 +235,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   const bases=basesSnap.docs.map(d=>{const b=d.data();return{nome:b.nome||"",vertices:b.vertices||[]};});
   const postosSnap=await db.collection("postos_combustivel").get().catch(()=>({docs:[]}));
   const postos=postosSnap.docs.map(d=>{const p=d.data();return{
-    nome:p.nome||"",rodovia:p.rodovia||"",km:p.km||"",sentido:p.sentido||"",
+    nome:p.nome||"",tipo:p.tipo||"posto",rodovia:p.rodovia||"",km:p.km||"",sentido:p.sentido||"",
     latitude:Number(p.latitude),longitude:Number(p.longitude),
     raioMetros:Number(p.raioMetros)||300,
     precoGasolina:p.precoGasolina||null,precoEtanol:p.precoEtanol||null,
