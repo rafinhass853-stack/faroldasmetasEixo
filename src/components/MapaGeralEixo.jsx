@@ -309,6 +309,77 @@ export default function MapaGeralEixo({ canEdit }) {
     }
   };
 
+  // Exportação do histórico do período (o que está na tela): Excel com
+  // abas Trajetos/Eventos/Posições e PDF via janela de impressão.
+  const linhasHistorico = () => {
+    const fmtData = (v) => (v ? new Date(v).toLocaleString("pt-BR") : "");
+    const trajetos = (historicoCobli?.trajetos || []).map((x) => ({
+      Placa: detalhe?.placa || veiculoSel, Início: fmtData(x.inicio), Fim: fmtData(x.fim),
+      Motorista: x.motorista || "Sem identificação",
+      "Saída (cidade/endereço)": x.saida?.cidade || x.saida?.endereco || "",
+      "Chegada (cidade/endereço)": x.chegada?.cidade || x.chegada?.endereco || "",
+      "Distância (km)": x.distanciaKm ?? "", "Duração (min)": x.duracaoMin ?? "",
+      "Parada (min)": x.paradaMin ?? "", "Motor ocioso (min)": x.ociosoMin ?? "",
+      "Cerca/local da parada": x.cercaParada || "",
+    }));
+    const eventos = (historicoCobli?.eventosVelocidade || []).map((e) => ({
+      Placa: detalhe?.placa || veiculoSel, "Data/hora": fmtData(e.eventoEm),
+      Motorista: e.motorista || "Sem identificação",
+      "Velocidade (km/h)": e.velocidadeKmh ?? "", "Limite (km/h)": e.limiteKmh ?? "",
+      "Duração acima do limite (s)": e.duracaoSegundos ?? "", Severidade: e.severidade || "",
+    }));
+    const posicoes = historicoVeiculo
+      .filter((h) => {
+        const quando = h.posicaoEm ? new Date(h.posicaoEm)
+          : h.registradoEm?.toDate ? h.registradoEm.toDate() : null;
+        const dia = quando?.toISOString().slice(0, 10);
+        return quando && dia >= dataHistorico && dia <= dataHistoricoFim;
+      })
+      .map((h) => ({
+        Placa: detalhe?.placa || veiculoSel,
+        "Data/hora": fmtData(h.posicaoEm || h.registradoEm?.toDate?.()),
+        Motorista: h.motorista || "Sem identificação",
+        "Velocidade (km/h)": h.velocidadeKmh ?? "",
+        Latitude: h.latitude ?? "", Longitude: h.longitude ?? "",
+      }));
+    return { trajetos, eventos, posicoes };
+  };
+  const exportarExcel = async () => {
+    const XLSX = await import("xlsx");
+    const { trajetos, eventos, posicoes } = linhasHistorico();
+    const wb = XLSX.utils.book_new();
+    const aba = (linhas, nome) => XLSX.utils.book_append_sheet(
+      wb, XLSX.utils.json_to_sheet(linhas.length ? linhas : [{ Aviso: "Sem registros no período" }]), nome);
+    aba(trajetos, "Trajetos e paradas");
+    aba(eventos, "Eventos de velocidade");
+    aba(posicoes, "Posições");
+    XLSX.writeFile(wb, `historico-${detalhe?.placa || veiculoSel}-${dataHistorico}-a-${dataHistoricoFim}.xlsx`);
+  };
+  const exportarPdf = () => {
+    const { trajetos, eventos } = linhasHistorico();
+    const tabela = (titulo, linhas) => {
+      if (!linhas.length) return `<h2>${titulo}</h2><p>Sem registros no período.</p>`;
+      const cols = Object.keys(linhas[0]);
+      return `<h2>${titulo}</h2><table><thead><tr>${cols.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>`
+        + `<tbody>${linhas.map((l) => `<tr>${cols.map((c) => `<td>${escapeHtml(l[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    };
+    const janela = window.open("", "_blank");
+    if (!janela) return;
+    janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+      <title>Histórico ${escapeHtml(detalhe?.placa || veiculoSel)}</title>
+      <style>body{font-family:system-ui,sans-serif;color:#101d42;margin:28px}
+      h1{font-size:19px}h2{font-size:15px;margin-top:22px}
+      table{border-collapse:collapse;width:100%;font-size:11.5px}
+      th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left}
+      th{background:#101d42;color:#fff}</style></head><body>
+      <h1>Histórico do veículo ${escapeHtml(detalhe?.placa || veiculoSel)} — ${dataHistorico} a ${dataHistoricoFim}</h1>
+      <p>Fonte: telemetria Cobli · Farol Eixo SP</p>
+      ${tabela("Trajetos e paradas", trajetos)}
+      ${tabela("Eventos de velocidade", eventos)}
+      <script>window.onload=()=>window.print()<\/script></body></html>`);
+    janela.document.close();
+  };
+
   const detalhe = veiculos.find((v) => v.id === veiculoSel) || null;
   const detalheCadastro = detalhe ? cadastroVeiculos[detalhe.id] : null;
 
@@ -479,6 +550,16 @@ export default function MapaGeralEixo({ canEdit }) {
                     style={{ border: "none", background: "#101d42", color: "#fff", borderRadius: 999,
                       padding: "5px 14px", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
                     {buscandoHistorico ? "Buscando…" : "Buscar na Cobli"}
+                  </button>
+                  <button type="button" onClick={exportarExcel}
+                    style={{ border: "1.5px solid #15803d", background: "#fff", color: "#15803d",
+                      borderRadius: 999, padding: "5px 14px", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
+                    Exportar Excel
+                  </button>
+                  <button type="button" onClick={exportarPdf}
+                    style={{ border: "1.5px solid #b91c1c", background: "#fff", color: "#b91c1c",
+                      borderRadius: 999, padding: "5px 14px", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
+                    Exportar PDF
                   </button>
                 </div>
                 {erroHistorico ? <p style={{ color: "#b42318", fontSize: 12.5, margin: "6px 0 0" }}>
