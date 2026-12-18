@@ -108,7 +108,16 @@ const cobliApiKey=defineSecret("COBLI_API_KEY");
 exports.sincronizarCobli=onSchedule(
  {schedule:"every 2 minutes",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
  async()=>{
-  const resumo=await sincronizarPosicoesCobli(db,cobliApiKey.value(),FieldValue);
-  console.log("Cobli sincronizado:",JSON.stringify(resumo));
+  try{
+   const resumo=await sincronizarPosicoesCobli(db,cobliApiKey.value(),FieldValue);
+   console.log("Cobli sincronizado:",JSON.stringify(resumo));
+  }catch(e){
+   // Registra o erro para a linha de status do Mapa geral mostrar o motivo
+   // (ex.: secret ausente no cofre, chave inválida na Cobli).
+   console.error("Cobli falhou:",e);
+   await db.collection("integracoes").doc("cobli").set(
+    {ultimoErroEm:FieldValue.serverTimestamp(),ultimoErro:String(e?.message||e).slice(0,300)},
+    {merge:true});
+  }
  }
 );

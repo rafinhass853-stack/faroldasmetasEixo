@@ -220,6 +220,9 @@ export default function MapaGeralEixo({ canEdit }) {
       </div>
       {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
       <p style={{ color: "#475569", fontSize: 13, margin: "0 0 10px" }}>
+        {cobliStatus?.ultimoErro
+          ? <>⚠️ Última tentativa da Cobli falhou: {cobliStatus.ultimoErro}. </>
+          : null}
         {cobliStatus?.ultimaSincronizacaoEm
           ? <>Cobli sincronizado às {cobliStatus.ultimaSincronizacaoEm.toDate
               ? cobliStatus.ultimaSincronizacaoEm.toDate().toLocaleTimeString("pt-BR")
