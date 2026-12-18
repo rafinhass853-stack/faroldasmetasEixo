@@ -196,7 +196,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
    longitude:Number.isFinite(v.longitude)?v.longitude:null,
    velocidadeKmh:Number.isFinite(v.velocidadeKmh)?v.velocidadeKmh:null,
    ignicaoLigada:v.ignicaoLigada===true,
-   motorista:v.ultimoMotorista||"",posicaoEm:v.posicaoEm||null,
+   motorista:v.ultimoMotorista||"",posicaoEm:v.posicaoEm||null,porteCobli:v.porteCobli||"",tipoVeiculo:v.tipoVeiculo||"",
    paradoLigadoDesde:v.paradoLigadoDesde||null,
   };}).filter(v=>v.latitude!==null);
   // Painéis do link (Power BI): ociosidade, sem posição, sem

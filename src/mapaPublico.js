@@ -37,21 +37,38 @@ const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 
 function iconeVeiculo(v, status) {
   const cor = CORES[status];
+  const pesado = /pesad|caminh/i.test(`${v.porteCobli || ""} ${v.tipoVeiculo || ""}`);
+  const desenho = (pesado ? `<svg width="64" height="32" viewBox="0 0 64 32">
+        <rect x="2" y="13" width="34" height="3.4" fill="#1d7fd1" stroke="#101d42" stroke-width="1.2"/>
+        <path d="M36 16.4 L36 4 Q36 2.4 37.8 2.4 L46 2.4 L46 16.4 Z" fill="#1d7fd1" stroke="#101d42" stroke-width="1.4"/>
+        <path d="M46 16.4 L46 5.4 Q46 4 47.4 3.8 L54 3.2 Q56.4 3 57.8 5 L61 10.4 Q62 12 62 14 L62 16.4 Z" fill="#ffffff" stroke="#101d42" stroke-width="1.4"/>
+        <path d="M48 5.4 L53.6 5 L56.8 9.6 L48 9.6 Z" fill="#bfe3f7" stroke="#101d42" stroke-width=".8"/>
+        <text x="53.6" y="14.6" font-size="4.6" font-weight="900" fill="#101d42" text-anchor="middle">EIXO</text>
+        <g stroke="#d92323" stroke-width="2"><path d="M4 20 l3-3 M9 20 l3-3 M14 20 l3-3 M19 20 l3-3 M24 20 l3-3 M29 20 l3-3 M48 20 l3-3 M53 20 l3-3 M58 20 l3-3"/></g>
+        <circle cx="12" cy="23" r="4.2" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="12" cy="23" r="1.7" fill="#d1d5db"/>
+        <circle cx="52" cy="23" r="4.2" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="52" cy="23" r="1.7" fill="#d1d5db"/>
+        <circle cx="60" cy="3.4" r="3.6" fill="COR" stroke="#fff" stroke-width="1.6"/>
+      </svg>` : `<svg width="54" height="30" viewBox="0 0 54 30">
+        <path d="M6 20 L9 12 Q10 9 14 8.6 L20 3.4 Q21 2.4 23 2.4 L34 2.4 Q36 2.4 37.4 3.8 L42 8.6 Q48 9.4 49.4 13 L50 20 Z" fill="#ffffff" stroke="#101d42" stroke-width="1.6"/>
+        <path d="M6 20 L9 12 Q10 9 14 8.6 L17 5.8 L17 20 Z" fill="#1d7fd1"/>
+        <path d="M21 4.6 L26.5 4.6 L26.5 8.4 L18.6 8.4 Z M28.5 4.6 L33.6 4.6 L37.6 8.4 L28.5 8.4 Z" fill="#bfe3f7" stroke="#101d42" stroke-width=".8"/>
+        <text x="27" y="15.5" font-size="5.2" font-weight="900" fill="#101d42" text-anchor="middle">EIXO</text>
+        <g stroke="#d92323" stroke-width="2"><path d="M7 21.5 l3-3 M12 21.5 l3-3 M17 21.5 l3-3 M22 21.5 l3-3 M27 21.5 l3-3 M32 21.5 l3-3 M37 21.5 l3-3 M42 21.5 l3-3"/></g>
+        <circle cx="15" cy="23" r="4" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="15" cy="23" r="1.6" fill="#d1d5db"/>
+        <circle cx="41" cy="23" r="4" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="41" cy="23" r="1.6" fill="#d1d5db"/>
+        <circle cx="50" cy="4" r="4" fill="COR" stroke="#fff" stroke-width="1.6"/>
+      </svg>`).replace("COR", cor);
   return L.divIcon({
     className: "",
-    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:3px">
-      <div style="width:38px;height:38px;border-radius:50%;
-        background:radial-gradient(circle at 32% 28%, #ffffff 0%, ${cor} 42%, ${cor} 100%);
-        border:3px solid #ffffff;box-shadow:0 3px 10px rgba(16,29,66,.55);
-        display:flex;align-items:center;justify-content:center">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff">
-          <path d="M12 2.2c1.9 0 3.1 1 3.7 2.6l1.1 3c1.5.5 2.4 1.7 2.4 3.4v6.1c0 1-.8 1.8-1.8 1.8h-.9c-.8 0-1.4-.6-1.4-1.4v-.9H8.9v.9c0 .8-.6 1.4-1.4 1.4h-.9c-1 0-1.8-.8-1.8-1.8v-6.1c0-1.7.9-2.9 2.4-3.4l1.1-3c.6-1.6 1.8-2.6 3.7-2.6zm0 2.4c-.9 0-1.5.4-1.9 1.4l-.9 2.4h5.6L13.9 6c-.4-1-1-1.4-1.9-1.4zM7.6 13.2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm8.8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
-        </svg>
-      </div>
-      <div style="background:rgba(16,29,66,.95);color:#fff;border:1.5px solid rgba(255,255,255,.85);
+    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;
+      ">
+      ${desenho}
+      <div style="background:rgba(16,29,66,.95);color:#fff;border:1.5px solid #fff;
         border-radius:999px;padding:1px 8px;font:800 11px system-ui,sans-serif;white-space:nowrap;
-        letter-spacing:.4px;box-shadow:0 2px 6px rgba(16,29,66,.5)">${esc(v.placa)}</div></div>`,
-    iconSize: [64, 62], iconAnchor: [32, 40],
+        letter-spacing:.4px">${esc(v.placa)}</div>
+    </div>`,
+    iconSize: [72, 52],
+    iconAnchor: [36, 34],
   });
 }
 
