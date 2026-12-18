@@ -31,7 +31,10 @@ async function cobliGet(apiKey, caminho) {
     headers: { "cobli-api-key": String(apiKey).trim(), accept: "application/json" },
   });
   if (!resposta.ok) {
-    throw new Error(`Cobli ${caminho}: HTTP ${resposta.status}`);
+    // Corpo do erro (sem a chave) para o diagnóstico mostrar o motivo real:
+    // o manual prevê 401 para chave inválida; 403 não está documentado.
+    const corpo = (await resposta.text().catch(() => "")).slice(0, 180);
+    throw new Error(`Cobli ${caminho}: HTTP ${resposta.status} ${corpo}`.trim());
   }
   return resposta.json();
 }
