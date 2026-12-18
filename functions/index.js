@@ -210,6 +210,8 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     return posicaoRecente&&minutos>=0&&minutos<24*60?minutos:null;
   };
   const ociosos=todos.map(v=>({placa:v.placa||v.id,motorista:v.ultimoMotorista||"",
+    latitude:Number.isFinite(v.latitude)?v.latitude:null,
+    longitude:Number.isFinite(v.longitude)?v.longitude:null,
     minutos:minutosParado(v)})).filter(x=>x.minutos!==null&&x.minutos>15)
     .sort((a,b)=>b.minutos-a.minutos);
   const semPosicao=todos.map(v=>({placa:v.placa||v.id,
@@ -217,7 +219,9 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     .filter(x=>!x.posicaoEm||agora-new Date(x.posicaoEm).getTime()>48*3600*1000)
     .sort((a,b)=>String(a.posicaoEm||"").localeCompare(String(b.posicaoEm||"")));
   const semIdentificacao=todos.filter(v=>v.ignicaoLigada&&v.velocidadeKmh>5&&!v.ultimoMotorista)
-    .map(v=>({placa:v.placa||v.id,velocidadeKmh:Math.round(v.velocidadeKmh||0)}))
+    .map(v=>({placa:v.placa||v.id,velocidadeKmh:Math.round(v.velocidadeKmh||0),
+      latitude:Number.isFinite(v.latitude)?v.latitude:null,
+      longitude:Number.isFinite(v.longitude)?v.longitude:null}))
     .sort((a,b)=>b.velocidadeKmh-a.velocidadeKmh);
   const evSnap=await db.collection("eventos_velocidade_cobli").get().catch(()=>({docs:[]}));
   const porPlaca={};

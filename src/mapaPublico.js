@@ -168,6 +168,8 @@ async function carregar() {
     dados = await r.json();
     desenharCercas();
     desenharMenuCercas();
+    miniMapa("mapa-ociosidade", dados.ociosos || [], "#d97706");
+    miniMapa("mapa-semidentificacao", dados.semIdentificacao || [], "#dc2626");
     desenharMapa();
     desenharPaineis();
   } catch {
@@ -185,6 +187,8 @@ function mostrarSlide(nome) {
   document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", a.dataset.slide === nome));
   document.getElementById("filtros").style.display = nome === "mapa" ? "" : "none";
   if (nome === "mapa") setTimeout(() => map.invalidateSize(), 60);
+  if (nome === "ociosidade") miniMapa("mapa-ociosidade", dados.ociosos || [], "#d97706");
+  if (nome === "semidentificacao") miniMapa("mapa-semidentificacao", dados.semIdentificacao || [], "#dc2626");
 }
 function ligarRotacao() {
   clearInterval(rotacao);
@@ -233,3 +237,39 @@ function desenharMenuCercas() {
 }
 document.getElementById("botao-cercas").addEventListener("click", () =>
   document.getElementById("menu-cercas").classList.toggle("aberto"));
+
+// Mini-mapas dos slides de evento: onde está cada veículo da lista.
+const miniMapas = {};
+function miniMapa(id, itens, cor) {
+  if (!miniMapas[id]) {
+    const m = L.map(id).setView([-22.2, -49.2], 7);
+    googleHybrid(L, m).catch(() => L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(m));
+    for (const rodovia of malha.rodovias) {
+      const c = ["SP-225", "SP-310"].includes(rodovia.ref) ? "#facc15" : "#a855f7";
+      for (const trecho of rodovia.trechos) L.polyline(trecho, { color: c, weight: 2.5 }).addTo(m);
+    }
+    miniMapas[id] = { m, layer: L.layerGroup().addTo(m) };
+  }
+  const { m, layer } = miniMapas[id];
+  layer.clearLayers();
+  const pontos = [];
+  itens.slice(0, 10).forEach((item, i) => {
+    if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) return;
+    pontos.push([item.latitude, item.longitude]);
+    L.marker([item.latitude, item.longitude], { icon: L.divIcon({ className: "",
+      html: `<div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+        <div style="width:30px;height:30px;border-radius:50%;background:${cor};color:#fff;
+          border:2.5px solid #fff;box-shadow:0 3px 10px rgba(16,29,66,.55);
+          display:flex;align-items:center;justify-content:center;font:900 14px system-ui">${i + 1}</div>
+        <div style="background:rgba(16,29,66,.95);color:#fff;border:1.5px solid #fff;border-radius:999px;
+          padding:1px 8px;font:800 11px system-ui;white-space:nowrap">${esc(item.placa)}</div></div>`,
+      iconSize: [64, 52], iconAnchor: [32, 36] }) })
+      .bindPopup(`<strong>${i + 1}. ${esc(item.placa)}</strong>`)
+      .addTo(layer);
+  });
+  setTimeout(() => {
+    m.invalidateSize();
+    if (pontos.length) m.fitBounds(pontos, { padding: [40, 40], maxZoom: 11 });
+  }, 80);
+}
