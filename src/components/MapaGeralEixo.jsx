@@ -581,7 +581,7 @@ export default function MapaGeralEixo({ canEdit }) {
           : null}
       </p>
       <div style={{ display: "flex", gap: 12, alignItems: "stretch", flexWrap: "wrap" }}>
-        <div ref={hostRef} style={{ flex: "1 1 560px", height: "min(72vh, 640px)", minHeight: 380, borderRadius: 14, overflow: "hidden" }} />
+        <div ref={hostRef} style={{ flex: "1 1 560px", height: "72vh", minHeight: 480, borderRadius: 14, overflow: "hidden" }} />
         {detalhe ? (
           <aside style={{ flex: "0 1 320px", minWidth: 270, border: "1.5px solid #e2e8f0", borderRadius: 14, padding: 16, background: "#f8fafc" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
