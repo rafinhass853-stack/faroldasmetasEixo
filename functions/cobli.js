@@ -21,39 +21,22 @@
 // telemetria rodam em lotes pequenos para ficar bem abaixo disso.
 
 const BASE = "https://api.cobli.co";
-const CLIENTE_COBLI_REVISAO = "2026-12-18.2";
-const LIMITE_PAGINA = 2000;
 const LOTE_TELEMETRIA = 10;
-const ESPERA_RETRY_MS = 500;
 
 const placaId = (placa) =>
   String(placa || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-const numero = (valor) => {
-  const n = typeof valor === "number" ? valor : Number(String(valor ?? "").replace(",", "."));
-  return Number.isFinite(n) ? n : null;
-};
-
 async function cobliGet(apiKey, caminho) {
-  if (!String(apiKey || "").trim()) throw new Error("COBLI_API_KEY não configurada no cofre");
-  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
-    const resposta = await fetch(`${BASE}${caminho}`, {
-      headers: { "cobli-api-key": String(apiKey).trim(), accept: "application/json" },
-    });
-    if (resposta.ok) return resposta.json();
-    const corpo = (await resposta.text().catch(() => "")).slice(0, 240);
-    if (![429, 500, 502, 503, 504].includes(resposta.status) || tentativa === 2) {
-      const motivo = resposta.status === 401 || resposta.status === 403
-        ? "chave inválida, revogada, sem acesso à frota ou não publicada no secret correto"
-        : corpo;
-      throw new Error(`Cobli ${caminho}: HTTP ${resposta.status} (${motivo})`.trim());
-    }
-    const retryAfter = Number(resposta.headers.get("retry-after"));
-    await new Promise((resolve) => setTimeout(
-      resolve,
-      Number.isFinite(retryAfter) ? retryAfter * 1000 : ESPERA_RETRY_MS * (tentativa + 1),
-    ));
+  const resposta = await fetch(`${BASE}${caminho}`, {
+    headers: { "cobli-api-key": String(apiKey).trim(), accept: "application/json" },
+  });
+  if (!resposta.ok) {
+    // Corpo do erro (sem a chave) para o diagnóstico mostrar o motivo real:
+    // o manual prevê 401 para chave inválida; 403 não está documentado.
+    const corpo = (await resposta.text().catch(() => "")).slice(0, 180);
+    throw new Error(`Cobli ${caminho}: HTTP ${resposta.status} ${corpo}`.trim());
   }
+  return resposta.json();
 }
 
 // Lista paginada completa (vehicles/devices usam { data, pagination }).
@@ -64,13 +47,13 @@ async function listarTudo(apiKey, caminho) {
     const separador = caminho.includes("?") ? "&" : "?";
     const corpo = await cobliGet(
       apiKey,
-      `${caminho}${separador}limit=${LIMITE_PAGINA}&page=${pagina}`,
+      `${caminho}${separador}limit=100&page=${pagina}`,
     );
-    const dados = Array.isArray(corpo) ? corpo : (Array.isArray(corpo?.data) ? corpo.data : []);
+    const dados = Array.isArray(corpo?.data) ? corpo.data : [];
     itens.push(...dados);
-    const totalPaginas = Number(corpo?.pagination?.total_pages ?? corpo?.pagination?.totalPages) || 0;
+    const totalPaginas = Number(corpo?.pagination?.total_pages || 0);
     if (!dados.length || (totalPaginas && pagina >= totalPaginas)) break;
-    if (!totalPaginas && dados.length < LIMITE_PAGINA) break;
+    if (!totalPaginas && dados.length < 100) break;
     pagina += 1;
     if (pagina > 50) break; // trava de segurança
   }
@@ -78,12 +61,12 @@ async function listarTudo(apiKey, caminho) {
 }
 
 function posicaoValida(t) {
-  const latitude = numero(t?.latitude);
-  const longitude = numero(t?.longitude);
   return (
-    latitude !== null && longitude !== null &&
-    Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 &&
-    !(latitude === 0 && longitude === 0)
+    Number.isFinite(t?.latitude) &&
+    Number.isFinite(t?.longitude) &&
+    Math.abs(t.latitude) <= 90 &&
+    Math.abs(t.longitude) <= 180 &&
+    !(t.latitude === 0 && t.longitude === 0)
   );
 }
 
@@ -94,16 +77,12 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   const veiculos = await listarTudo(apiKey, "/public/v1/vehicles");
   // Condutores da Cobli são cadastrados pela matrícula (registry_id):
   // mapa id -> matrícula para amarrar o veículo ao condutor do app.
-  let motoristaPorId = {};
+  let matriculaPorMotorista = {};
   try {
     const motoristas = await listarTudo(apiKey, "/public/v1/drivers");
-    motoristaPorId = Object.fromEntries(
-      motoristas.filter((m) => m?.id).map((m) => [String(m.id), {
-        nome: String(m.name || ""),
-        matricula: m.registry_id
-          ? String(m.registry_id).replace(/^0+(?=\d)/, "")
-          : "",
-      }]),
+    matriculaPorMotorista = Object.fromEntries(
+      motoristas.filter((m) => m?.id && m?.registry_id)
+        .map((m) => [String(m.id), String(m.registry_id).replace(/^0+(?=\d)/, "")]),
     );
   } catch (e) {
     console.error("Cobli motoristas:", e?.message || e);
@@ -165,6 +144,12 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
       }),
     );
 
+    // Estado anterior para mensurar tempo parado com ignição ligada.
+    const refsPosicao = lote.map((v) => db.collection("posicoes_cobli").doc(placaId(v.license_plate)));
+    const anteriores = await db.getAll(...refsPosicao).catch(() => []);
+    const anteriorPorPlaca = Object.fromEntries(
+      anteriores.filter((s) => s.exists).map((s) => [s.id, s.data()]),
+    );
     const batch = db.batch();
     let noBatch = 0;
     for (const resultado of resultados) {
@@ -179,15 +164,6 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
         continue;
       }
       const id = placaId(veiculo.license_plate);
-      const referenciaMotorista = veiculo.last_driver;
-      const motoristaId = typeof referenciaMotorista === "object"
-        ? referenciaMotorista?.id
-        : referenciaMotorista;
-      const cadastroMotorista = motoristaPorId[String(motoristaId || "")] || {};
-      const nomeMotorista = String(
-        (typeof referenciaMotorista === "object" ? referenciaMotorista?.name : "")
-          || cadastroMotorista.nome || "",
-      );
       batch.set(
         db.collection("posicoes_cobli").doc(id),
         {
@@ -197,20 +173,35 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           marca: String(veiculo.brand || ""),
           cobliVehicleId: String(veiculo.id || ""),
           cobliDeviceId: String(veiculo.device_id || ""),
-          ultimoMotorista: nomeMotorista,
-          motoristaIdentificado: Boolean(nomeMotorista),
-          motoristaMatricula: cadastroMotorista.matricula || "",
+          ultimoMotorista: String(
+            veiculo.last_driver?.name || veiculo.last_driver || "",
+          ),
+          motoristaIdentificado: Boolean(veiculo.last_driver?.name || veiculo.last_driver),
+          motoristaMatricula: matriculaPorMotorista[String(veiculo.last_driver?.id || "")] || "",
           porteCobli: String(veiculo.size || ""),
           tipoVeiculo: String(veiculo.vehicle_type || ""),
-          limiteVelocidadeKmh: numero(veiculo.speed_limit_in_kmh),
-          latitude: numero(telemetria.latitude),
-          longitude: numero(telemetria.longitude),
-          velocidadeKmh: numero(telemetria.speed),
+          limiteVelocidadeKmh: Number.isFinite(veiculo.speed_limit_in_kmh)
+            ? veiculo.speed_limit_in_kmh
+            : null,
+          latitude: telemetria.latitude,
+          longitude: telemetria.longitude,
+          velocidadeKmh: Number.isFinite(telemetria.speed) ? telemetria.speed : null,
           ignicaoLigada: telemetria.ignition_on === true,
-          direcaoGraus: numero(telemetria.heading),
-          precisaoMetros: numero(telemetria.precision_in_meters),
+          direcaoGraus: Number.isFinite(telemetria.heading) ? telemetria.heading : null,
+          precisaoMetros: Number.isFinite(telemetria.precision_in_meters)
+            ? telemetria.precision_in_meters
+            : null,
           gpsStatus: String(telemetria.gps_status || ""),
           posicaoEm: telemetria.updated_at || null,
+          // Parado com ignição ligada: marca desde quando (alerta >15 min
+          // no Mapa geral). Zera ao mover ou desligar.
+          paradoLigadoDesde: (() => {
+            const paradoLigado = telemetria.ignition_on === true
+              && !(Number(telemetria.speed) > 5);
+            if (!paradoLigado) return null;
+            const anterior = anteriorPorPlaca[id];
+            return anterior?.paradoLigadoDesde || telemetria.updated_at || new Date().toISOString();
+          })(),
           sincronizadoEm: FieldValue.serverTimestamp(),
           origem: "cobli",
         },
@@ -224,10 +215,19 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           {
             latitude: telemetria.latitude,
             longitude: telemetria.longitude,
-            velocidadeKmh: numero(telemetria.speed),
+            velocidadeKmh: Number.isFinite(telemetria.speed) ? telemetria.speed : null,
             ignicaoLigada: true,
-            motorista: nomeMotorista,
+            motorista: String(veiculo.last_driver?.name || veiculo.last_driver || ""),
             posicaoEm: telemetria.updated_at || null,
+          // Parado com ignição ligada: marca desde quando (alerta >15 min
+          // no Mapa geral). Zera ao mover ou desligar.
+          paradoLigadoDesde: (() => {
+            const paradoLigado = telemetria.ignition_on === true
+              && !(Number(telemetria.speed) > 5);
+            if (!paradoLigado) return null;
+            const anterior = anteriorPorPlaca[id];
+            return anterior?.paradoLigadoDesde || telemetria.updated_at || new Date().toISOString();
+          })(),
             registradoEm: FieldValue.serverTimestamp(),
           },
         );
@@ -243,7 +243,6 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   await db.collection("integracoes").doc("cobli").set(
     {
       ultimaSincronizacaoEm: FieldValue.serverTimestamp(),
-      clienteCobliRevisao: CLIENTE_COBLI_REVISAO,
       veiculosNaCobli: veiculos.length,
       posicoesGravadas: gravados,
       semPosicao,
@@ -256,144 +255,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   return { veiculos: veiculos.length, gravados, semPosicao, erros };
 }
 
-// Sincroniza os dados de frota que não precisam rodar a cada dois minutos:
-// odômetro atual por veículo e transações de combustível dos últimos 30 dias.
-// As transações usam o ID Cobli como chave do documento, portanto uma nova
-// execução atualiza o registro em vez de duplicá-lo. Lançamentos manuais ficam
-// intactos em `fleet_operacoes` porque só documentos `cobli_...` são escritos.
-async function sincronizarDadosFrotaCobli(db, apiKey, FieldValue) {
-  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
-  const veiculos = await listarTudo(apiKey, "/public/v1/vehicles");
-  const elegiveis = veiculos.filter((v) => v?.id && placaId(v.license_plate));
-  const hodometros = [];
-  let errosHodometro = 0;
-  const concorrencia = 10;
-
-  for (let i = 0; i < elegiveis.length; i += concorrencia) {
-    const resultados = await Promise.allSettled(elegiveis.slice(i, i + concorrencia).map(async (veiculo) => {
-      const corpo = await cobliGet(
-        apiKey,
-        `/public/v1/vehicles/${encodeURIComponent(veiculo.id)}/odometer?timezone=America%2FSao_Paulo`,
-      );
-      return { veiculo, odometro: corpo?.data || corpo };
-    }));
-    for (const resultado of resultados) {
-      if (resultado.status === "fulfilled") hodometros.push(resultado.value);
-      else errosHodometro += 1;
-    }
-  }
-
-  let odometrosGravados = 0;
-  // Cada veículo gera três documentos; 150 veículos = no máximo 450 writes.
-  for (let i = 0; i < hodometros.length; i += 150) {
-    const batch = db.batch();
-    let noBatch = 0;
-    for (const { veiculo, odometro } of hodometros.slice(i, i + 150)) {
-      const km = numero(odometro?.odometer_in_km);
-      if (km === null) continue;
-      const id = placaId(veiculo.license_plate);
-      const atualizadoEm = odometro?.updated_at || null;
-      const dados = {
-        hodometroCobli: km,
-        odometroCobli: km,
-        odometroAtualizadoEm: atualizadoEm,
-        odometroCadastradoEm: odometro?.created_at || null,
-        odometroDataReferencia: odometro?.odometer_date_at || null,
-        cobliVehicleId: String(veiculo.id || ""),
-        origemHodometro: "Cobli",
-        atualizadoEm: FieldValue.serverTimestamp(),
-      };
-      batch.set(db.collection("veiculos").doc(id), { placa: id, ...dados }, { merge: true });
-      batch.set(db.collection("documentacao_veiculos").doc(id), { placa: id, ...dados }, { merge: true });
-      batch.set(db.collection("posicoes_cobli").doc(id), dados, { merge: true });
-      noBatch += 3;
-      odometrosGravados += 1;
-    }
-    if (noBatch) await batch.commit();
-  }
-
-  const agora = new Date();
-  const inicio = new Date(agora.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const fmtData = (data) => data.toISOString().slice(0, 10);
-  const transacoes = await listarTudo(
-    apiKey,
-    `/public/v1/fuel/transactions?start_date=${fmtData(inicio)}&end_date=${fmtData(agora)}&timezone=America%2FSao_Paulo`,
-  );
-  let transacoesGravadas = 0;
-  const ultimoAbastecimentoPorPlaca = new Map();
-  for (let i = 0; i < transacoes.length; i += 400) {
-    const batch = db.batch();
-    for (const transacao of transacoes.slice(i, i + 400)) {
-      const cobliId = String(transacao?.id || "").trim();
-      const placa = String(transacao?.vehicle?.license_plate || "");
-      if (!cobliId || !placaId(placa)) continue;
-      const id = `cobli_${cobliId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
-      const odometro = numero(transacao?.cobli?.odometer ?? transacao?.source?.odometer);
-      const litros = numero(transacao?.quantity_in_liters);
-      const valorTotal = numero(transacao?.total_cost);
-      const resumoAbastecimento = {
-        ultimoAbastecimentoCobliEm: transacao?.transaction_time || transacao?.created_at || null,
-        ultimoAbastecimentoCobliLitros: litros,
-        ultimoAbastecimentoCobliValor: valorTotal,
-        ultimoAbastecimentoCobliCombustivel: String(transacao?.fuel_type || ""),
-        ultimoAbastecimentoCobliPosto: String(transacao?.merchant?.name || ""),
-        ultimoAbastecimentoCobliHodometro: odometro,
-      };
-      const chavePlaca = placaId(placa);
-      const anterior = ultimoAbastecimentoPorPlaca.get(chavePlaca);
-      if (!anterior || String(resumoAbastecimento.ultimoAbastecimentoCobliEm) > String(anterior.ultimoAbastecimentoCobliEm)) {
-        ultimoAbastecimentoPorPlaca.set(chavePlaca, resumoAbastecimento);
-      }
-      batch.set(db.collection("fleet_operacoes").doc(id), {
-        tipo: "abastecimento",
-        placa: placa.toUpperCase(),
-        placaId: placaId(placa),
-        condutor: String(transacao?.driver_name || ""),
-        data: transacao?.transaction_time || transacao?.created_at || null,
-        hodometro: odometro,
-        hodometroCobli: odometro,
-        litros,
-        valorTotal,
-        combustivel: String(transacao?.fuel_type || ""),
-        fornecedor: String(transacao?.merchant?.name || ""),
-        cidade: String(transacao?.merchant?.city || ""),
-        uf: String(transacao?.merchant?.state || ""),
-        cnpjFornecedor: String(transacao?.merchant?.cnpj || ""),
-        distanciaDesdeAbastecimentoKm: numero(transacao?.cobli?.driven_km),
-        consumoLitrosPorKm: numero(transacao?.cobli?.fuel_consumption_per_km),
-        custoPorKm: numero(transacao?.cobli?.cost_per_driven_km),
-        provedorCartao: String(transacao?.source?.name || ""),
-        status: "Ativo",
-        origem: "Cobli",
-        cobliTransactionId: cobliId,
-        dadosOriginais: transacao,
-        atualizadoEm: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      transacoesGravadas += 1;
-    }
-    await batch.commit();
-  }
-
-  for (const [id, resumo] of ultimoAbastecimentoPorPlaca) {
-    const batch = db.batch();
-    batch.set(db.collection("veiculos").doc(id), resumo, { merge: true });
-    batch.set(db.collection("documentacao_veiculos").doc(id), resumo, { merge: true });
-    await batch.commit();
-  }
-
-  await db.collection("integracoes").doc("cobli_combustivel").set({
-    ultimaSincronizacaoEm: FieldValue.serverTimestamp(),
-    periodoInicio: fmtData(inicio),
-    periodoFim: fmtData(agora),
-    veiculosConsultados: elegiveis.length,
-    odometrosGravados,
-    errosHodometro,
-    transacoesGravadas,
-  }, { merge: true });
-  return { veiculos: elegiveis.length, odometros: odometrosGravados, transacoes: transacoesGravadas, errosHodometro };
-}
-
-module.exports = { sincronizarPosicoesCobli, sincronizarDadosFrotaCobli, placaId };
+module.exports = { sincronizarPosicoesCobli, placaId };
 
 // Eventos de velocidade da Cobli (GET /public/v1/vehicle-speed-events):
 // cada evento já traz velocidade, limite do veículo, duração acima do
@@ -424,11 +286,13 @@ async function sincronizarEventosVelocidade(db, apiKey, FieldValue) {
         placaId: placaId(placa),
         motorista: String(e.driver?.name || e.driver || ""),
         eventoEm: e.event_time || null,
-        latitude: numero(e.location?.latitude),
-        longitude: numero(e.location?.longitude),
-        velocidadeKmh: numero(e.speed_in_kmh),
-        limiteKmh: numero(e.speed_limit_in_kmh),
-        duracaoSegundos: numero(e.duration_above_speed_limit_in_seconds),
+        latitude: Number.isFinite(e.location?.latitude) ? e.location.latitude : null,
+        longitude: Number.isFinite(e.location?.longitude) ? e.location.longitude : null,
+        velocidadeKmh: Number.isFinite(e.speed_in_kmh) ? e.speed_in_kmh : null,
+        limiteKmh: Number.isFinite(e.speed_limit_in_kmh) ? e.speed_limit_in_kmh : null,
+        duracaoSegundos: Number.isFinite(e.duration_above_speed_limit_in_seconds)
+          ? e.duration_above_speed_limit_in_seconds
+          : null,
         severidade: String(e.severity || ""),
         sincronizadoEm: FieldValue.serverTimestamp(),
         origem: "cobli",
@@ -479,8 +343,8 @@ async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
   const local = (l) => ({
     endereco: String(l?.address || l?.formatted_address || l?.name || ""),
     cidade: String(l?.city || l?.municipality || ""),
-    latitude: numero(l?.latitude),
-    longitude: numero(l?.longitude),
+    latitude: Number.isFinite(l?.latitude) ? l.latitude : null,
+    longitude: Number.isFinite(l?.longitude) ? l.longitude : null,
   });
   const trajetos = linhas.map((r) => ({
     motorista: String(r.driver?.name || r.driver || ""),
@@ -488,10 +352,10 @@ async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
     fim: r.end_time || null,
     saida: local(r.start_location),
     chegada: local(r.end_location),
-    distanciaKm: numero(r.driven_distance_in_kms),
-    duracaoMin: numero(r.trip_duration_in_minutes),
-    paradaMin: numero(r.stop_duration_in_minutes),
-    ociosoMin: numero(r.idle_engine_duration_in_minutes),
+    distanciaKm: Number.isFinite(r.driven_distance_in_kms) ? r.driven_distance_in_kms : null,
+    duracaoMin: Number.isFinite(r.trip_duration_in_minutes) ? r.trip_duration_in_minutes : null,
+    paradaMin: Number.isFinite(r.stop_duration_in_minutes) ? r.stop_duration_in_minutes : null,
+    ociosoMin: Number.isFinite(r.idle_engine_duration_in_minutes) ? r.idle_engine_duration_in_minutes : null,
     cercaParada: String(r.stop_geofence?.name || r.stop_geofence || ""),
   })).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
 
@@ -506,9 +370,10 @@ async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
     eventosVelocidade: eventos.map((e) => ({
       motorista: String(e.driver?.name || e.driver || ""),
       eventoEm: e.event_time || null,
-      velocidadeKmh: numero(e.speed_in_kmh),
-      limiteKmh: numero(e.speed_limit_in_kmh),
-      duracaoSegundos: numero(e.duration_above_speed_limit_in_seconds),
+      velocidadeKmh: Number.isFinite(e.speed_in_kmh) ? e.speed_in_kmh : null,
+      limiteKmh: Number.isFinite(e.speed_limit_in_kmh) ? e.speed_limit_in_kmh : null,
+      duracaoSegundos: Number.isFinite(e.duration_above_speed_limit_in_seconds)
+        ? e.duration_above_speed_limit_in_seconds : null,
       severidade: String(e.severity || ""),
     })),
   };

@@ -72,6 +72,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [cadastroVeiculos, setCadastroVeiculos] = useState({});
   const [cobliStatus, setCobliStatus] = useState(null);
   const [eventosVelocidade, setEventosVelocidade] = useState([]);
+  const [condutores, setCondutores] = useState([]);
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
   const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
   const [historicoCobli, setHistoricoCobli] = useState(null);
@@ -108,7 +109,10 @@ export default function MapaGeralEixo({ canEdit }) {
       query(collection(db, "eventos_velocidade_cobli"), orderBy("eventoEm", "desc"), limit(1000)),
       (s) => setEventosVelocidade(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    return () => { un1(); un2(); un3(); un4(); un5(); un6(); };
+    const un7 = onSnapshot(collection(db, "condutores"),
+      (s) => setCondutores(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {});
+    return () => { un1(); un2(); un3(); un4(); un5(); un6(); un7(); };
   }, [canEdit]);
 
   useEffect(() => {
@@ -380,6 +384,29 @@ export default function MapaGeralEixo({ canEdit }) {
     janela.document.close();
   };
 
+  // Contato do condutor pelo cadastro (matrícula da Cobli ou nome).
+  const contatoCondutor = (v) => {
+    if (!v) return null;
+    const matricula = String(v.motoristaMatricula || "").replace(/^0+(?=\d)/, "");
+    return condutores.find((c) =>
+      (matricula && String(c["Matrícula"] ?? c.matricula ?? "").replace(/^0+(?=\d)/, "") === matricula)
+      || (v.ultimoMotorista && String(c.Nome || "").trim().toUpperCase()
+        === String(v.ultimoMotorista).trim().toUpperCase())) || null;
+  };
+  // Alerta do gestor: parado com ignição ligada há mais de 15 minutos.
+  const minutosParadoLigado = (v) => {
+    if (!v?.paradoLigadoDesde || statusVeiculo(v) !== "paradoLigado") return null;
+    const desde = new Date(v.paradoLigadoDesde).getTime();
+    return Number.isFinite(desde) ? Math.floor((Date.now() - desde) / 60000) : null;
+  };
+  const alertasOciosos = useMemo(
+    () => veiculos
+      .map((v) => ({ v, minutos: minutosParadoLigado(v) }))
+      .filter((x) => x.minutos !== null && x.minutos > 15)
+      .sort((a, b) => b.minutos - a.minutos),
+    [veiculos], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   const detalhe = veiculos.find((v) => v.id === veiculoSel) || null;
   const detalheCadastro = detalhe ? cadastroVeiculos[detalhe.id] : null;
 
@@ -498,6 +525,34 @@ export default function MapaGeralEixo({ canEdit }) {
             <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "5px 12px", fontSize: 13.5, margin: 0 }}>
               <dt style={{ color: "#64748b" }}>Motorista</dt>
               <dd style={{ margin: 0, fontWeight: 600 }}>{detalhe.ultimoMotorista || "Não identificado"}</dd>
+              {(() => {
+                const contato = contatoCondutor(detalhe);
+                const telefone = contato?.Telefone || contato?.Celular || "";
+                const email = contato?.Email || contato?.["E-mail"] || "";
+                const minutos = minutosParadoLigado(detalhe);
+                return (<>
+                  {telefone ? (<>
+                    <dt style={{ color: "#64748b" }}>Telefone</dt>
+                    <dd style={{ margin: 0 }}>
+                      <a href={`tel:${String(telefone).replace(/\D/g, "")}`}>{telefone}</a>
+                      {" · "}
+                      <a href={`https://wa.me/55${String(telefone).replace(/\D/g, "")}`}
+                        target="_blank" rel="noreferrer">WhatsApp</a>
+                    </dd>
+                  </>) : null}
+                  {email ? (<>
+                    <dt style={{ color: "#64748b" }}>E-mail</dt>
+                    <dd style={{ margin: 0 }}><a href={`mailto:${email}`}>{email}</a></dd>
+                  </>) : null}
+                  {minutos !== null ? (<>
+                    <dt style={{ color: "#64748b" }}>Parado ligado</dt>
+                    <dd style={{ margin: 0, fontWeight: minutos > 15 ? 800 : 400,
+                      color: minutos > 15 ? "#b45309" : "inherit" }}>
+                      há {minutos} min{minutos > 15 ? " ⚠️ acima de 15 min" : ""}
+                    </dd>
+                  </>) : null}
+                </>);
+              })()}
               <dt style={{ color: "#64748b" }}>Ignição</dt>
               <dd style={{ margin: 0 }}>{detalhe.ignicaoLigada ? "Ligada" : "Desligada"}</dd>
               <dt style={{ color: "#64748b" }}>Posição de</dt>
@@ -638,6 +693,32 @@ export default function MapaGeralEixo({ canEdit }) {
           </aside>
         ) : null}
       </div>
+      {alertasOciosos.length ? (
+        <section role="alert" style={{ border: "2px solid #d97706", background: "#fffbeb",
+          borderRadius: 14, padding: 14, marginTop: 14 }}>
+          <h3 style={{ margin: "0 0 6px", color: "#92400e", fontSize: 15 }}>
+            ⚠️ Parado com ignição ligada há mais de 15 minutos ({alertasOciosos.length})
+          </h3>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5 }}>
+            {alertasOciosos.slice(0, 20).map(({ v, minutos }) => {
+              const contato = contatoCondutor(v);
+              const telefone = contato?.Telefone || contato?.Celular || "";
+              return (
+                <li key={v.id}>
+                  <button type="button" onClick={() => setVeiculoSel(v.id)}
+                    style={{ border: "none", background: "none", padding: 0, fontWeight: 800,
+                      color: "#92400e", cursor: "pointer", fontSize: 13.5 }}>
+                    {v.placa || v.id}
+                  </button>
+                  {" "}parado ligado há <strong>{minutos} min</strong>
+                  {v.ultimoMotorista ? ` · ${v.ultimoMotorista}` : " · sem identificação"}
+                  {telefone ? <> · <a href={`tel:${String(telefone).replace(/\D/g, "")}`}>{telefone}</a></> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 14, padding: 14 }}>
           <h3 style={{ margin: "0 0 4px", color: "#991b1b", fontSize: 15 }}>
