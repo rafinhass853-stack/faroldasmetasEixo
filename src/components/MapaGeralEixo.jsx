@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
-import { db } from "../services/firebase";
+import { auth, db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
 import malha from "../data/malhaEixo.json";
 
@@ -73,6 +73,10 @@ export default function MapaGeralEixo({ canEdit }) {
   const [cobliStatus, setCobliStatus] = useState(null);
   const [eventosVelocidade, setEventosVelocidade] = useState([]);
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
+  const [historicoCobli, setHistoricoCobli] = useState(null);
+  const [buscandoHistorico, setBuscandoHistorico] = useState(false);
+  const [erroHistorico, setErroHistorico] = useState("");
   const [historicoVeiculo, setHistoricoVeiculo] = useState([]);
   const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
@@ -284,6 +288,27 @@ export default function MapaGeralEixo({ canEdit }) {
     return { Leve: top(grupos.Leve), Pesado: top(grupos.Pesado) };
   }, [eventosVelocidade, cadastroVeiculos]);
 
+  const buscarHistoricoCobli = async () => {
+    if (!veiculoSel) return;
+    setBuscandoHistorico(true); setErroHistorico(""); setHistoricoCobli(null);
+    try {
+      const token = await auth?.currentUser?.getIdToken();
+      const resposta = await fetch(
+        "https://us-central1-faroldasmetaseixo.cloudfunctions.net/historicoVeiculoCobli",
+        { method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ placaId: veiculoSel, inicio: dataHistorico, fim: dataHistoricoFim }) },
+      );
+      const dados = await resposta.json().catch(() => ({}));
+      if (!resposta.ok) throw new Error(dados.error || `HTTP ${resposta.status}`);
+      setHistoricoCobli(dados);
+    } catch (e) {
+      setErroHistorico(String(e?.message || e));
+    } finally {
+      setBuscandoHistorico(false);
+    }
+  };
+
   const detalhe = veiculos.find((v) => v.id === veiculoSel) || null;
   const detalheCadastro = detalhe ? cadastroVeiculos[detalhe.id] : null;
 
@@ -440,20 +465,60 @@ export default function MapaGeralEixo({ canEdit }) {
               </div>
             ) : null}
             <div style={{ marginTop: 14, borderTop: "1.5px solid #e2e8f0", paddingTop: 12 }}>
-              <label style={{ fontSize: 13.5, fontWeight: 700, color: "#101d42", display: "block", marginBottom: 8 }}>
-                Histórico do dia{" "}
-                <input type="date" value={dataHistorico} onChange={(e) => setDataHistorico(e.target.value)}
-                  style={{ padding: "4px 8px", borderRadius: 8, border: "1.5px solid #cbd5e1" }} />
-              </label>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: "#101d42", marginBottom: 8 }}>
+                Histórico no período
+                <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
+                  <input type="date" value={dataHistorico} onChange={(e) => setDataHistorico(e.target.value)}
+                    aria-label="Data inicial"
+                    style={{ padding: "4px 8px", borderRadius: 8, border: "1.5px solid #cbd5e1" }} />
+                  <span style={{ color: "#64748b" }}>até</span>
+                  <input type="date" value={dataHistoricoFim} onChange={(e) => setDataHistoricoFim(e.target.value)}
+                    aria-label="Data final"
+                    style={{ padding: "4px 8px", borderRadius: 8, border: "1.5px solid #cbd5e1" }} />
+                  <button type="button" onClick={buscarHistoricoCobli} disabled={buscandoHistorico}
+                    style={{ border: "none", background: "#101d42", color: "#fff", borderRadius: 999,
+                      padding: "5px 14px", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
+                    {buscandoHistorico ? "Buscando…" : "Buscar na Cobli"}
+                  </button>
+                </div>
+                {erroHistorico ? <p style={{ color: "#b42318", fontSize: 12.5, margin: "6px 0 0" }}>
+                  Não veio da Cobli: {erroHistorico}</p> : null}
+                {historicoCobli ? (
+                  <div style={{ fontWeight: 400, marginTop: 8 }}>
+                    <p style={{ fontSize: 13, color: "#475569", margin: "0 0 6px" }}>
+                      Trajetos/paradas: <strong>{historicoCobli.trajetos.length}</strong>
+                      {" · "}Eventos de velocidade: <strong>{historicoCobli.eventosVelocidade.length}</strong>
+                      {" · "}Motoristas no período: <strong>{
+                        [...new Set(historicoCobli.trajetos.map((x) => x.motorista).filter(Boolean))].join(", ")
+                        || "nenhum identificado"}</strong>
+                    </p>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, maxHeight: 220, overflowY: "auto" }}>
+                      {historicoCobli.trajetos.map((x, i) => (
+                        <li key={i}>
+                          {x.inicio ? new Date(x.inicio).toLocaleString("pt-BR") : ""}
+                          {x.motorista ? ` · ${x.motorista}` : " · sem identificação"}
+                          {x.saida?.cidade || x.saida?.endereco ? ` · ${x.saida.cidade || x.saida.endereco}` : ""}
+                          {x.chegada?.cidade || x.chegada?.endereco ? ` → ${x.chegada.cidade || x.chegada.endereco}` : ""}
+                          {Number.isFinite(x.distanciaKm) ? ` · ${x.distanciaKm.toFixed(1)} km` : ""}
+                          {Number.isFinite(x.paradaMin) && x.paradaMin > 0 ? ` · parada ${Math.round(x.paradaMin)} min` : ""}
+                          {x.cercaParada ? ` · ${x.cercaParada}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
               {(() => {
                 const pontos = historicoVeiculo.filter((h) => {
                   const quando = h.posicaoEm ? new Date(h.posicaoEm)
                     : h.registradoEm?.toDate ? h.registradoEm.toDate() : null;
-                  return quando && quando.toISOString().slice(0, 10) === dataHistorico;
+                  const dia = quando?.toISOString().slice(0, 10);
+                  return quando && dia >= dataHistorico && dia <= dataHistoricoFim;
                 });
                 const eventos = eventosVelocidade.filter((e) =>
                   e.placaId === detalhe.id && e.eventoEm
-                  && new Date(e.eventoEm).toISOString().slice(0, 10) === dataHistorico);
+                  && new Date(e.eventoEm).toISOString().slice(0, 10) >= dataHistorico
+                  && new Date(e.eventoEm).toISOString().slice(0, 10) <= dataHistoricoFim);
                 return (<>
                   <p style={{ fontSize: 13, color: "#475569", margin: "0 0 6px" }}>
                     Posições/velocidade: <strong>{pontos.length}</strong> registros
@@ -470,7 +535,7 @@ export default function MapaGeralEixo({ canEdit }) {
                       ))}
                     </ul>
                   ) : <p style={{ fontSize: 12.5, color: "#64748b", margin: "0 0 10px" }}>
-                    Sem registros nesse dia (histórico grava com o veículo em movimento, assim que a API Cobli responder).</p>}
+                    Sem registros locais no período (histórico grava com o veículo em movimento, assim que a API Cobli responder).</p>}
                   <p style={{ fontSize: 13, color: "#475569", margin: "0 0 6px" }}>
                     Eventos de velocidade: <strong>{eventos.length}</strong>
                   </p>

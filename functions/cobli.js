@@ -249,3 +249,72 @@ async function sincronizarEventosVelocidade(db, apiKey, FieldValue) {
 }
 
 module.exports.sincronizarEventosVelocidade = sincronizarEventosVelocidade;
+
+// Histórico completo do veículo num período, direto da API Cobli:
+// trajetos e paradas individuais (POST /public/v1/trips-and-stops) +
+// eventos de velocidade do período. Traz motorista de cada trajeto
+// (troca de motorista aparece na sequência), locais/cidades de saída e
+// chegada, distância, duração, parada e motor ocioso.
+async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  const corpoTrajetos = {
+    start_date: `${inicio}T00:00:00-03:00`,
+    end_date: `${fim}T23:59:59-03:00`,
+    timezone: "America/Sao_Paulo",
+    vehicle_ids: cobliVehicleId ? [cobliVehicleId] : undefined,
+  };
+  const resposta = await fetch(`${BASE}/public/v1/trips-and-stops`, {
+    method: "POST",
+    headers: {
+      "cobli-api-key": String(apiKey).trim(),
+      "content-type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify(corpoTrajetos),
+  });
+  if (!resposta.ok) {
+    const corpo = (await resposta.text().catch(() => "")).slice(0, 180);
+    throw new Error(`Cobli trajetos: HTTP ${resposta.status} ${corpo}`.trim());
+  }
+  const dados = await resposta.json();
+  const linhas = Array.isArray(dados?.data) ? dados.data : [];
+  const local = (l) => ({
+    endereco: String(l?.address || l?.formatted_address || l?.name || ""),
+    cidade: String(l?.city || l?.municipality || ""),
+    latitude: Number.isFinite(l?.latitude) ? l.latitude : null,
+    longitude: Number.isFinite(l?.longitude) ? l.longitude : null,
+  });
+  const trajetos = linhas.map((r) => ({
+    motorista: String(r.driver?.name || r.driver || ""),
+    inicio: r.start_time || null,
+    fim: r.end_time || null,
+    saida: local(r.start_location),
+    chegada: local(r.end_location),
+    distanciaKm: Number.isFinite(r.driven_distance_in_kms) ? r.driven_distance_in_kms : null,
+    duracaoMin: Number.isFinite(r.trip_duration_in_minutes) ? r.trip_duration_in_minutes : null,
+    paradaMin: Number.isFinite(r.stop_duration_in_minutes) ? r.stop_duration_in_minutes : null,
+    ociosoMin: Number.isFinite(r.idle_engine_duration_in_minutes) ? r.idle_engine_duration_in_minutes : null,
+    cercaParada: String(r.stop_geofence?.name || r.stop_geofence || ""),
+  })).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
+
+  const eventos = await listarTudo(
+    apiKey,
+    `/public/v1/vehicle-speed-events?start_date=${inicio}&end_date=${fim}&timezone=America/Sao_Paulo`
+      + (cobliVehicleId ? `&vehicle_ids=${encodeURIComponent(cobliVehicleId)}` : ""),
+  ).catch(() => []);
+
+  return {
+    trajetos,
+    eventosVelocidade: eventos.map((e) => ({
+      motorista: String(e.driver?.name || e.driver || ""),
+      eventoEm: e.event_time || null,
+      velocidadeKmh: Number.isFinite(e.speed_in_kmh) ? e.speed_in_kmh : null,
+      limiteKmh: Number.isFinite(e.speed_limit_in_kmh) ? e.speed_limit_in_kmh : null,
+      duracaoSegundos: Number.isFinite(e.duration_above_speed_limit_in_seconds)
+        ? e.duration_above_speed_limit_in_seconds : null,
+      severidade: String(e.severity || ""),
+    })),
+  };
+}
+
+module.exports.historicoVeiculoCobli = historicoVeiculoCobli;

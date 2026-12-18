@@ -2,7 +2,7 @@ const {onRequest}=require("firebase-functions/v2/https");
 const {onDocumentCreated}=require("firebase-functions/v2/firestore");
 const {onSchedule}=require("firebase-functions/v2/scheduler");
 const {defineSecret}=require("firebase-functions/params");
-const {sincronizarPosicoesCobli,sincronizarEventosVelocidade}=require("./cobli");
+const {sincronizarPosicoesCobli,sincronizarEventosVelocidade,historicoVeiculoCobli}=require("./cobli");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -158,3 +158,28 @@ exports.sincronizarVelocidadeCobli=onSchedule(
   }
  }
 );
+
+// Histórico do veículo por período (Mapa geral): só ADM, busca na hora
+// na API Cobli trajetos/paradas/motoristas/eventos entre as datas.
+exports.historicoVeiculoCobli=onRequest(
+ {region:"us-central1",cors:true,maxInstances:5,secrets:[cobliApiKey],timeoutSeconds:120},
+ async(req,res)=>{
+  if(req.method!=="POST")return res.status(405).end();
+  try{
+   const actor=await getAuth().verifyIdToken(String(req.headers.authorization||"").replace(/^Bearer\s+/i,""),true);
+   const legacy=["daniel@eixo.com","rafael@eixo.com","valter@eixo.com"].includes(actor.email);
+   if(actor.firebase?.sign_in_provider!=="password"||(!legacy&&actor.role!=="admin"))
+    return res.status(403).json({error:"Sem permissão"});
+   const {placaId,inicio,fim}=req.body||{};
+   if(!/^[A-Z0-9]{5,8}$/.test(String(placaId||""))
+     ||!/^\d{4}-\d{2}-\d{2}$/.test(String(inicio||""))
+     ||!/^\d{4}-\d{2}-\d{2}$/.test(String(fim||""))||inicio>fim)
+    return res.status(400).json({error:"Informe placa e período válido (de–até)"});
+   const snap=await db.collection("posicoes_cobli").doc(placaId).get();
+   const cobliVehicleId=snap.exists?String(snap.data().cobliVehicleId||""):"";
+   const resultado=await historicoVeiculoCobli(cobliApiKey.value(),{cobliVehicleId,inicio,fim});
+   return res.json({ok:true,...resultado});
+  }catch(e){
+   return res.status(502).json({error:String(e?.message||e).slice(0,300)});
+  }
+ });
