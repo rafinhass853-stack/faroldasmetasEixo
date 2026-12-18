@@ -30,7 +30,8 @@ export default function MapaGeralEixo({ canEdit }) {
   const [error, setError] = useState("");
   const [bases, setBases] = useState([]);
   const [presenca, setPresenca] = useState([]);
-  const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true });
+  const [veiculos, setVeiculos] = useState([]);
+  const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
 
   useEffect(() => {
@@ -41,7 +42,10 @@ export default function MapaGeralEixo({ canEdit }) {
     const un2 = onSnapshot(collection(db, "presenca_condutores"),
       (s) => setPresenca(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    return () => { un1(); un2(); };
+    const un3 = onSnapshot(collection(db, "posicoes_cobli"),
+      (s) => setVeiculos(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {});
+    return () => { un1(); un2(); un3(); };
   }, [canEdit]);
 
   useEffect(() => {
@@ -53,6 +57,7 @@ export default function MapaGeralEixo({ canEdit }) {
       trechos: L.layerGroup().addTo(map),
       cercas: L.layerGroup().addTo(map),
       presenca: L.layerGroup().addTo(map),
+      veiculos: L.layerGroup().addTo(map),
     };
     googleHybrid(L, map).catch((e) => setError(e.message || "Não foi possível carregar o mapa híbrido."));
     const ro = new ResizeObserver(() => map.invalidateSize());
@@ -112,6 +117,45 @@ export default function MapaGeralEixo({ canEdit }) {
     }
   }, [ready, mostrar.presenca, presenca]);
 
+  // Veículos da telemetria Cobli (posicoes_cobli, sincronizado a cada
+  // 2 minutos pela Cloud Function). Ícone de carro com a placa; verde com
+  // ignição ligada, cinza desligado; selo de desatualizado se a posição
+  // tiver mais de 15 minutos.
+  useEffect(() => {
+    if (!ready || !layersRef.current.veiculos) return;
+    const layer = layersRef.current.veiculos;
+    layer.clearLayers();
+    if (!mostrar.veiculos) return;
+    const agora = Date.now();
+    for (const v of veiculos) {
+      if (!Number.isFinite(v.latitude) || !Number.isFinite(v.longitude)) continue;
+      const posicaoEm = v.posicaoEm ? new Date(v.posicaoEm).getTime() : NaN;
+      const desatualizado = !Number.isFinite(posicaoEm) || agora - posicaoEm > 15 * 60 * 1000;
+      const cor = desatualizado ? "#94a3b8" : v.ignicaoLigada ? "#16a34a" : "#475569";
+      const icone = L.divIcon({
+        className: "",
+        html: `<div style="display:flex;flex-direction:column;align-items:center;gap:1px">
+          <div style="width:26px;height:26px;border-radius:50%;background:${cor};border:2.5px solid #fff;box-shadow:0 1px 6px rgba(16,29,66,.55);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px">🚗</div>
+          <div style="background:rgba(16,29,66,.92);color:#fff;border-radius:999px;padding:1px 7px;font:700 10.5px system-ui,sans-serif;white-space:nowrap">${escapeHtml(v.placa || v.id)}</div>
+        </div>`,
+        iconSize: [52, 44],
+        iconAnchor: [26, 22],
+      });
+      const quando = Number.isFinite(posicaoEm)
+        ? new Date(posicaoEm).toLocaleString("pt-BR")
+        : "não informado";
+      L.marker([v.latitude, v.longitude], { icon: icone, zIndexOffset: 500 })
+        .bindPopup(
+          `<strong>${escapeHtml(v.placa || v.id)}</strong> ${escapeHtml([v.marca, v.modelo].filter(Boolean).join(" "))}<br/>` +
+          `${v.ignicaoLigada ? "Ignição ligada" : "Ignição desligada"}` +
+          `${Number.isFinite(v.velocidadeKmh) ? ` · ${Math.round(v.velocidadeKmh)} km/h` : ""}<br/>` +
+          `${v.ultimoMotorista ? `Último motorista: ${escapeHtml(v.ultimoMotorista)}<br/>` : ""}` +
+          `Posição de ${quando}${desatualizado ? " (desatualizada)" : ""}<br/>Fonte: Cobli`,
+        )
+        .addTo(layer);
+    }
+  }, [ready, mostrar.veiculos, veiculos]);
+
   const cercasValidas = useMemo(
     () => bases.filter((b) => fencePoints(b).length >= 3).length,
     [bases],
@@ -143,6 +187,7 @@ export default function MapaGeralEixo({ canEdit }) {
         {toggle("trechos", "Trechos da Eixo")}
         {toggle("cercas", `Cercas das bases (${cercasValidas})`)}
         {toggle("presenca", `Condutores (${presenca.length})`)}
+        {toggle("veiculos", `Veículos Cobli (${veiculos.length})`)}
         <select
           value={rodoviaSel}
           onChange={(e) => setRodoviaSel(e.target.value)}

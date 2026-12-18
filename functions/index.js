@@ -1,5 +1,8 @@
 const {onRequest}=require("firebase-functions/v2/https");
 const {onDocumentCreated}=require("firebase-functions/v2/firestore");
+const {onSchedule}=require("firebase-functions/v2/scheduler");
+const {defineSecret}=require("firebase-functions/params");
+const {sincronizarPosicoesCobli}=require("./cobli");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -96,3 +99,16 @@ exports.enviarPushAlertaCondutor=onDocumentCreated({document:"alertas_condutor/{
   return registrar("erro",e.code||e.message||"erro inesperado");
  }
 });
+
+// Cobli: localização dos veículos em tempo real. A chave vive no cofre do
+// Firebase (Secret Manager: COBLI_API_KEY); a cada 2 minutos busca a
+// telemetria de todos os veículos e grava em posicoes_cobli/{placaId},
+// que o Mapa geral e o Monitoramento leem ao vivo.
+const cobliApiKey=defineSecret("COBLI_API_KEY");
+exports.sincronizarCobli=onSchedule(
+ {schedule:"every 2 minutes",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
+ async()=>{
+  const resumo=await sincronizarPosicoesCobli(db,cobliApiKey.value(),FieldValue);
+  console.log("Cobli sincronizado:",JSON.stringify(resumo));
+ }
+);

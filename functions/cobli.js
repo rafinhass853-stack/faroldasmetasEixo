@@ -1,0 +1,153 @@
+// Integração Cobli (telemetria) — localização dos veículos em tempo real.
+//
+// Documentação oficial: https://docs.cobli.co/reference
+// Autenticação: header `cobli-api-key` com a chave guardada no cofre do
+// Firebase (Secret Manager, nome COBLI_API_KEY). A chave nunca vai para o
+// site, para o app nem para o repositório — o Rafael a cadastra no secret
+// do GitHub e no cofre do Firebase.
+//
+// Fluxo a cada execução:
+//   1. GET /public/v1/vehicles (paginado) — placa, modelo, device_id,
+//      último motorista.
+//   2. GET /public/v1/devices/{deviceId}/telemetry — latitude, longitude,
+//      velocidade, ignição, direção, precisão e horário da última posição.
+//   3. Grava em `posicoes_cobli/{placaId}` (placa sem símbolos, maiúscula),
+//      que o Mapa geral e o Monitoramento leem ao vivo.
+//
+// Limite da API Cobli: 50 requisições/segundo por IP. As chamadas de
+// telemetria rodam em lotes pequenos para ficar bem abaixo disso.
+
+const BASE = "https://api.cobli.co";
+const LOTE_TELEMETRIA = 10;
+
+const placaId = (placa) =>
+  String(placa || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+async function cobliGet(apiKey, caminho) {
+  const resposta = await fetch(`${BASE}${caminho}`, {
+    headers: { "cobli-api-key": apiKey, accept: "application/json" },
+  });
+  if (!resposta.ok) {
+    throw new Error(`Cobli ${caminho}: HTTP ${resposta.status}`);
+  }
+  return resposta.json();
+}
+
+// Lista paginada completa (vehicles/devices usam { data, pagination }).
+async function listarTudo(apiKey, caminho) {
+  const itens = [];
+  let pagina = 1;
+  for (;;) {
+    const separador = caminho.includes("?") ? "&" : "?";
+    const corpo = await cobliGet(
+      apiKey,
+      `${caminho}${separador}limit=100&page=${pagina}`,
+    );
+    const dados = Array.isArray(corpo?.data) ? corpo.data : [];
+    itens.push(...dados);
+    const totalPaginas = Number(corpo?.pagination?.total_pages || 0);
+    if (!dados.length || (totalPaginas && pagina >= totalPaginas)) break;
+    if (!totalPaginas && dados.length < 100) break;
+    pagina += 1;
+    if (pagina > 50) break; // trava de segurança
+  }
+  return itens;
+}
+
+function posicaoValida(t) {
+  return (
+    Number.isFinite(t?.latitude) &&
+    Number.isFinite(t?.longitude) &&
+    Math.abs(t.latitude) <= 90 &&
+    Math.abs(t.longitude) <= 180 &&
+    !(t.latitude === 0 && t.longitude === 0)
+  );
+}
+
+// Busca veículos + telemetria e grava as posições no Firestore.
+// Retorna um resumo para o log da Function (sem dados sensíveis).
+async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  const veiculos = await listarTudo(apiKey, "/public/v1/vehicles");
+  const comDispositivo = veiculos.filter((v) => v?.device_id && placaId(v.license_plate));
+
+  let gravados = 0;
+  let semPosicao = 0;
+  let erros = 0;
+
+  for (let i = 0; i < comDispositivo.length; i += LOTE_TELEMETRIA) {
+    const lote = comDispositivo.slice(i, i + LOTE_TELEMETRIA);
+    const resultados = await Promise.allSettled(
+      lote.map(async (veiculo) => {
+        const corpo = await cobliGet(
+          apiKey,
+          `/public/v1/devices/${encodeURIComponent(veiculo.device_id)}/telemetry`,
+        );
+        return { veiculo, telemetria: corpo?.data || corpo };
+      }),
+    );
+
+    const batch = db.batch();
+    let noBatch = 0;
+    for (const resultado of resultados) {
+      if (resultado.status !== "fulfilled") {
+        erros += 1;
+        continue;
+      }
+      const { veiculo, telemetria } = resultado.value;
+      if (!posicaoValida(telemetria)) {
+        semPosicao += 1;
+        continue;
+      }
+      const id = placaId(veiculo.license_plate);
+      batch.set(
+        db.collection("posicoes_cobli").doc(id),
+        {
+          placa: String(veiculo.license_plate || "").toUpperCase(),
+          placaId: id,
+          modelo: String(veiculo.model || ""),
+          marca: String(veiculo.brand || ""),
+          cobliVehicleId: String(veiculo.id || ""),
+          cobliDeviceId: String(veiculo.device_id || ""),
+          ultimoMotorista: String(
+            veiculo.last_driver?.name || veiculo.last_driver || "",
+          ),
+          latitude: telemetria.latitude,
+          longitude: telemetria.longitude,
+          velocidadeKmh: Number.isFinite(telemetria.speed) ? telemetria.speed : null,
+          ignicaoLigada: telemetria.ignition_on === true,
+          direcaoGraus: Number.isFinite(telemetria.heading) ? telemetria.heading : null,
+          precisaoMetros: Number.isFinite(telemetria.precision_in_meters)
+            ? telemetria.precision_in_meters
+            : null,
+          gpsStatus: String(telemetria.gps_status || ""),
+          posicaoEm: telemetria.updated_at || null,
+          sincronizadoEm: FieldValue.serverTimestamp(),
+          origem: "cobli",
+        },
+        { merge: true },
+      );
+      noBatch += 1;
+    }
+    if (noBatch) {
+      await batch.commit();
+      gravados += noBatch;
+    }
+  }
+
+  // Registro da última sincronização para a tela mostrar "atualizado às".
+  await db.collection("integracoes").doc("cobli").set(
+    {
+      ultimaSincronizacaoEm: FieldValue.serverTimestamp(),
+      veiculosNaCobli: veiculos.length,
+      posicoesGravadas: gravados,
+      semPosicao,
+      erros,
+    },
+    { merge: true },
+  );
+
+  return { veiculos: veiculos.length, gravados, semPosicao, erros };
+}
+
+module.exports = { sincronizarPosicoesCobli, placaId };

@@ -210,6 +210,16 @@ service cloud.firestore {
   }
   // Última localização conhecida do celular, vinculada à matrícula. O app
   // grava no máximo 1x a cada 15 min e só se o condutor se deslocou.
+  // Posições dos veículos vindas da telemetria Cobli (Cloud Function
+  // sincronizarCobli grava; ninguém escreve pelo cliente). Leitura só ADM.
+  match /posicoes_cobli/{placaId} {
+   allow read: if isEditor();
+   allow write: if false;
+  }
+  match /integracoes/{integracaoId} {
+   allow read: if isEditor();
+   allow write: if false;
+  }
   match /presenca_condutores/{presenceId} {
    allow read: if isEditor() || isOwnDriver(presenceId);
    allow create, update: if isOwnDriver(presenceId)
