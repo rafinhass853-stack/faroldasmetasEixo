@@ -185,6 +185,8 @@ export default function MapaGeralEixo({ canEdit }) {
     for (const v of veiculos) {
       const status = statusVeiculo(v, agora);
       if (status === "semPosicao") continue;
+      // Modo solo: com um veículo selecionado, o mapa mostra só ele.
+      if (veiculoSel && v.id !== veiculoSel) continue;
       if (filtroStatus && status !== filtroStatus) continue;
       if (busca && !String(v.id).includes(busca)) continue;
       L.marker([v.latitude, v.longitude], {
@@ -200,6 +202,14 @@ export default function MapaGeralEixo({ canEdit }) {
     () => bases.filter((b) => fencePoints(b).length >= 3).length,
     [bases],
   );
+
+  useEffect(() => {
+    if (!ready || !veiculoSel || !mapRef.current) return;
+    const v = veiculos.find((x) => x.id === veiculoSel);
+    if (v && Number.isFinite(v.latitude) && Number.isFinite(v.longitude)) {
+      mapRef.current.flyTo([v.latitude, v.longitude], Math.max(mapRef.current.getZoom(), 13));
+    }
+  }, [ready, veiculoSel, veiculos]);
 
   const agoraDash = Date.now();
   const contadores = useMemo(() => {
