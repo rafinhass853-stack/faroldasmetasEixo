@@ -233,7 +233,10 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
               && !(Number(telemetria.speed) > 5);
             if (!paradoLigado) return null;
             const anterior = anteriorPorPlaca[id];
-            return anterior?.paradoLigadoDesde || telemetria.updated_at || new Date().toISOString();
+            const anteriorValido = anterior?.paradoLigadoDesde
+              && Date.now() - new Date(anterior.paradoLigadoDesde).getTime() < 24 * 3600 * 1000
+              ? anterior.paradoLigadoDesde : null;
+            return anteriorValido || new Date().toISOString();
           })(),
           semPosicaoAtual: false,
           sincronizadoEm: FieldValue.serverTimestamp(),
@@ -282,7 +285,10 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
               && !(Number(telemetria.speed) > 5);
             if (!paradoLigado) return null;
             const anterior = anteriorPorPlaca[id];
-            return anterior?.paradoLigadoDesde || telemetria.updated_at || new Date().toISOString();
+            const anteriorValido = anterior?.paradoLigadoDesde
+              && Date.now() - new Date(anterior.paradoLigadoDesde).getTime() < 24 * 3600 * 1000
+              ? anterior.paradoLigadoDesde : null;
+            return anteriorValido || new Date().toISOString();
           })(),
             registradoEm: FieldValue.serverTimestamp(),
           },

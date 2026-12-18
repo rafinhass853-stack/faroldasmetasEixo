@@ -203,8 +203,12 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   // identificação e top 10 velocidade — calculados no servidor.
   const agora=Date.now();
   const todos=snap.docs.map(d=>({id:d.id,...d.data()}));
-  const minutosParado=(v)=>v.paradoLigadoDesde&&v.ignicaoLigada&&!(v.velocidadeKmh>5)
-    ?Math.floor((agora-new Date(v.paradoLigadoDesde).getTime())/60000):null;
+  const minutosParado=(v)=>{
+    if(!v.paradoLigadoDesde||!v.ignicaoLigada||v.velocidadeKmh>5)return null;
+    const posicaoRecente=v.posicaoEm&&agora-new Date(v.posicaoEm).getTime()<15*60000;
+    const minutos=Math.floor((agora-new Date(v.paradoLigadoDesde).getTime())/60000);
+    return posicaoRecente&&minutos>=0&&minutos<24*60?minutos:null;
+  };
   const ociosos=todos.map(v=>({placa:v.placa||v.id,motorista:v.ultimoMotorista||"",
     minutos:minutosParado(v)})).filter(x=>x.minutos!==null)
     .sort((a,b)=>b.minutos-a.minutos);

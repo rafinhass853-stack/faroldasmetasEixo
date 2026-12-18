@@ -413,7 +413,8 @@ export default function MapaGeralEixo({ canEdit }) {
   const minutosParadoLigado = (v) => {
     if (!v?.paradoLigadoDesde || statusVeiculo(v) !== "paradoLigado") return null;
     const desde = new Date(v.paradoLigadoDesde).getTime();
-    return Number.isFinite(desde) ? Math.floor((Date.now() - desde) / 60000) : null;
+    const minutos = Number.isFinite(desde) ? Math.floor((Date.now() - desde) / 60000) : null;
+    return minutos !== null && minutos >= 0 && minutos < 24 * 60 ? minutos : null;
   };
   const alertasOciosos = useMemo(
     () => veiculos
