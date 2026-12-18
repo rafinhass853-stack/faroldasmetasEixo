@@ -30,8 +30,21 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
   async function load() {
     if (!canEdit) return;
     try {
-      const s = await getDocs(collection(db, "veiculos"));
-      setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))
+      const [s, cobli] = await Promise.all([
+        getDocs(collection(db, "veiculos")),
+        getDocs(collection(db, "posicoes_cobli")).catch(() => ({ docs: [] })),
+      ]);
+      const cadastrados = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const ids = new Set(cadastrados.map((r) => placaId(r.placa || r.id)));
+      // Veículos da Cobli ainda sem cadastro aparecem como pendentes de CRLV.
+      const pendentesCobli = cobli.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((v) => !ids.has(placaId(v.placa || v.id)))
+        .map((v) => ({
+          id: v.id, placa: v.placa || v.id, modelo: v.modelo, marca: v.marca,
+          especieTipo: v.tipoVeiculo, origemCadastro: "Cobli", pendenteCrlv: true,
+        }));
+      setRows([...cadastrados, ...pendentesCobli]
         .sort((a, b) => String(a.placa || a.id).localeCompare(String(b.placa || b.id))));
     } catch (e) { setInfo(e.message); }
   }
@@ -91,13 +104,14 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
           dadosCrlv: dados, origemCrlv: "Anexo CRLV", crlvAnexado: true,
           atualizadoEm: new Date().toISOString(),
         };
-        await setDoc(doc(db, "veiculos", id), patch, { merge: true });
+        await setDoc(doc(db, "veiculos", id), { ...patch, pendenteCrlv: false }, { merge: true });
         // Base de placas do app/reserva/checklist, só com dados do CRLV.
         await setDoc(doc(db, "documentacao_veiculos", id), {
           placa: id, modelo: dados.modelo, marca: dados.marca,
           combustivel: dados.combustivel, especieTipo: dados.especieTipo,
           exercicioCrlv: dados.exercicioCrlv,
           crlv: { storagePath, nome: file.name, sha256: checksum },
+          pendenteCrlv: false,
           atualizadoEm: new Date().toISOString(),
         }, { merge: true });
         await setDoc(doc(db, "veiculos", id, "documentos", `crlv_${checksum}`), {
@@ -152,7 +166,11 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
         </div>
       ) : null}
 
-      <h3>Veículos cadastrados ({filtrados.length})</h3>
+      <h3>Veículos cadastrados ({filtrados.length})
+        {rows.some((r) => r.pendenteCrlv && !r.crlvAnexado)
+          ? ` · ${rows.filter((r) => r.pendenteCrlv && !r.crlvAnexado).length} pendente(s) de anexar o CRLV (vieram da Cobli)`
+          : ""}
+      </h3>
       <input placeholder="Buscar placa, modelo ou RENAVAM" value={busca}
         onChange={(e) => setBusca(e.target.value)} style={{ marginBottom: 12 }} />
       <div className="driver-card-grid">
@@ -162,6 +180,10 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
               <div className="driver-card-name">
                 <h4>{r.placa || r.id}</h4>
                 <p>{r.modelo || "Modelo não informado"}</p>
+                {r.pendenteCrlv && !r.crlvAnexado
+                  ? <p style={{ color: "#b45309", fontWeight: 800, fontSize: 12.5 }}>
+                      ⏳ Pendente: anexar o CRLV{r.origemCadastro === "Cobli" ? " (veículo da Cobli)" : ""}
+                    </p> : null}
               </div>
             </div>
             <div className="driver-card-details">
@@ -174,7 +196,7 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
             </div>
             <div className="driver-card-footer">
               <label style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>
-                Atualizar subindo novo CRLV
+                {r.pendenteCrlv && !r.crlvAnexado ? "Anexar o CRLV" : "Atualizar subindo novo CRLV"}
                 <input type="file" accept=".pdf,application/pdf" disabled={busy} style={{ display: "none" }}
                   onChange={(e) => { analisar(e.target.files); e.target.value = ""; }} />
               </label>

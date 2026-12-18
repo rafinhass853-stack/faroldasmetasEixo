@@ -89,6 +89,44 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   }
   const comDispositivo = veiculos.filter((v) => v?.device_id && placaId(v.license_plate));
 
+  // Veículo cadastrado na Cobli já entra no cadastro de veículos do
+  // Farol, pendente apenas de anexar o CRLV. Não sobrescreve dados do
+  // CRLV já anexado: só cria o esqueleto quando ainda não existe.
+  for (let i = 0; i < veiculos.length; i += 400) {
+    const lote = veiculos.slice(i, i + 400).filter((v) => placaId(v.license_plate));
+    if (!lote.length) continue;
+    const refs = lote.map((v) => db.collection("veiculos").doc(placaId(v.license_plate)));
+    const snaps = await db.getAll(...refs);
+    const batch = db.batch();
+    let novos = 0;
+    lote.forEach((v, idx) => {
+      if (snaps[idx].exists) return;
+      batch.set(refs[idx], {
+        placa: placaId(v.license_plate),
+        modelo: String(v.model || ""),
+        marca: String(v.brand || ""),
+        anoModelo: v.year ? String(v.year) : "",
+        combustivel: String(v.fuel || ""),
+        especieTipo: String(v.vehicle_type || ""),
+        porteCobli: String(v.size || ""),
+        origemCadastro: "Cobli",
+        pendenteCrlv: true,
+        atualizadoEm: new Date().toISOString(),
+      });
+      batch.set(db.collection("documentacao_veiculos").doc(placaId(v.license_plate)), {
+        placa: placaId(v.license_plate),
+        modelo: String(v.model || ""),
+        marca: String(v.brand || ""),
+        combustivel: String(v.fuel || ""),
+        origemCadastro: "Cobli",
+        pendenteCrlv: true,
+        atualizadoEm: new Date().toISOString(),
+      }, { merge: true });
+      novos += 1;
+    });
+    if (novos) await batch.commit();
+  }
+
   let gravados = 0;
   let semPosicao = 0;
   let erros = 0;
