@@ -25,6 +25,12 @@ function statusVeiculo(v, agora = Date.now()) {
   if (Number.isFinite(v.velocidadeKmh) && v.velocidadeKmh > 5) return "movimento";
   return "paradoLigado";
 }
+// Nome do motorista: ID da Cobli nunca aparece como nome.
+const nomeMotorista = (v) => {
+  const nome = String(v?.ultimoMotorista || "").trim();
+  if (!nome || /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(nome) || /^\d{6,}$/.test(nome)) return "";
+  return nome;
+};
 const STATUS = {
   movimento: { rotulo: "Em movimento", cor: "#16a34a" },
   paradoLigado: { rotulo: "Parado, ignição ligada", cor: "#d97706" },
@@ -200,8 +206,8 @@ export default function MapaGeralEixo({ canEdit }) {
       if (veiculoSel && v.id !== veiculoSel) continue;
       if (filtroStatus && status !== filtroStatus) continue;
       if (busca && !String(v.id).includes(busca)
-        && !String(v.ultimoMotorista || "").toUpperCase().includes(buscaPlaca.toUpperCase())) continue;
-      if (filtroGestao === "semIdentificacao" && !(status === "movimento" && !v.ultimoMotorista)) continue;
+        && !String(nomeMotorista(v) || "").toUpperCase().includes(buscaPlaca.toUpperCase())) continue;
+      if (filtroGestao === "semIdentificacao" && !(status === "movimento" && !nomeMotorista(v))) continue;
       if (filtroGestao === "foraCadastro" && cadastroVeiculos[v.id]) continue;
       if (filtroGestao === "leve" || filtroGestao === "pesado") {
         const cad = cadastroVeiculos[v.id] || {};
@@ -246,7 +252,7 @@ export default function MapaGeralEixo({ canEdit }) {
     const c = { total: veiculos.length, movimento: 0, paradoLigado: 0, desligado: 0, desatualizado: 0, semPosicao: 0, semMotorista: 0, foraCadastro: 0 };
     for (const v of veiculos) {
       c[statusVeiculo(v, agoraDash)] += 1;
-      if (statusVeiculo(v, agoraDash) === "movimento" && !v.ultimoMotorista) c.semMotorista += 1;
+      if (statusVeiculo(v, agoraDash) === "movimento" && !nomeMotorista(v)) c.semMotorista += 1;
       if (!cadastroVeiculos[v.id]) c.foraCadastro += 1;
     }
     return c;
@@ -263,7 +269,7 @@ export default function MapaGeralEixo({ canEdit }) {
   }, [veiculos, cadastroVeiculos]);
   // Rodando sem identificação: em movimento e sem motorista = irregular.
   const semIdentificacao = useMemo(
-    () => veiculos.filter((v) => statusVeiculo(v) === "movimento" && !v.ultimoMotorista),
+    () => veiculos.filter((v) => statusVeiculo(v) === "movimento" && !nomeMotorista(v)),
     [veiculos],
   );
   // Top 10 infratores de velocidade da semana (eventos Cobli, duração
@@ -390,8 +396,8 @@ export default function MapaGeralEixo({ canEdit }) {
     const matricula = String(v.motoristaMatricula || "").replace(/^0+(?=\d)/, "");
     return condutores.find((c) =>
       (matricula && String(c["Matrícula"] ?? c.matricula ?? "").replace(/^0+(?=\d)/, "") === matricula)
-      || (v.ultimoMotorista && String(c.Nome || "").trim().toUpperCase()
-        === String(v.ultimoMotorista).trim().toUpperCase())) || null;
+      || (nomeMotorista(v) && String(c.Nome || "").trim().toUpperCase()
+        === String(nomeMotorista(v)).trim().toUpperCase())) || null;
   };
   // Alerta do gestor: parado com ignição ligada há mais de 15 minutos.
   const minutosParadoLigado = (v) => {
@@ -524,7 +530,7 @@ export default function MapaGeralEixo({ canEdit }) {
             </p>
             <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "5px 12px", fontSize: 13.5, margin: 0 }}>
               <dt style={{ color: "#64748b" }}>Motorista</dt>
-              <dd style={{ margin: 0, fontWeight: 600 }}>{detalhe.ultimoMotorista || "Não identificado"}</dd>
+              <dd style={{ margin: 0, fontWeight: 600 }}>{nomeMotorista(detalhe) || "Não identificado"}</dd>
               {(() => {
                 const contato = contatoCondutor(detalhe);
                 const telefone = contato?.Telefone || contato?.Celular || "";
@@ -693,7 +699,33 @@ export default function MapaGeralEixo({ canEdit }) {
           </aside>
         ) : null}
       </div>
-      {alertasOciosos.length ? (
+      <section style={{ border: "1.5px solid #fde68a", background: "#fffbeb",
+        borderRadius: 14, padding: 14, marginTop: 14 }}>
+        <h3 style={{ margin: "0 0 6px", color: "#92400e", fontSize: 15 }}>
+          Parados com ignição ligada ({veiculos.filter((v) => statusVeiculo(v) === "paradoLigado").length})
+          {alertasOciosos.length ? ` · ⚠️ ${alertasOciosos.length} acima de 15 min` : ""}
+        </h3>
+        {veiculos.some((v) => statusVeiculo(v) === "paradoLigado") ? (
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, maxHeight: 180, overflowY: "auto" }}>
+            {veiculos.filter((v) => statusVeiculo(v) === "paradoLigado")
+              .map((v) => ({ v, minutos: minutosParadoLigado(v) }))
+              .sort((a, b) => (b.minutos ?? -1) - (a.minutos ?? -1))
+              .slice(0, 30)
+              .map(({ v, minutos }) => (
+                <li key={v.id}>
+                  <button type="button" onClick={() => setVeiculoSel(v.id)}
+                    style={{ border: "none", background: "none", padding: 0, fontWeight: 800,
+                      color: minutos > 15 ? "#b45309" : "#92400e", cursor: "pointer", fontSize: 13.5 }}>
+                    {v.placa || v.id}
+                  </button>
+                  {" "}parado ligado {minutos !== null ? <>há <strong>{minutos} min</strong>{minutos > 15 ? " ⚠️" : ""}</> : "(mensurando…)"}
+                  {nomeMotorista(v) ? ` · ${nomeMotorista(v)}` : " · sem identificação"}
+                </li>
+              ))}
+          </ul>
+        ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum veículo parado com ignição ligada agora.</p>}
+      </section>
+      {false && alertasOciosos.length ? (
         <section role="alert" style={{ border: "2px solid #d97706", background: "#fffbeb",
           borderRadius: 14, padding: 14, marginTop: 14 }}>
           <h3 style={{ margin: "0 0 6px", color: "#92400e", fontSize: 15 }}>
@@ -711,7 +743,7 @@ export default function MapaGeralEixo({ canEdit }) {
                     {v.placa || v.id}
                   </button>
                   {" "}parado ligado há <strong>{minutos} min</strong>
-                  {v.ultimoMotorista ? ` · ${v.ultimoMotorista}` : " · sem identificação"}
+                  {nomeMotorista(v) ? ` · ${nomeMotorista(v)}` : " · sem identificação"}
                   {telefone ? <> · <a href={`tel:${String(telefone).replace(/\D/g, "")}`}>{telefone}</a></> : null}
                 </li>
               );
