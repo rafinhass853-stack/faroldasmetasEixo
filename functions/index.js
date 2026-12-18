@@ -2,7 +2,7 @@ const {onRequest}=require("firebase-functions/v2/https");
 const {onDocumentCreated}=require("firebase-functions/v2/firestore");
 const {onSchedule}=require("firebase-functions/v2/scheduler");
 const {defineSecret}=require("firebase-functions/params");
-const {sincronizarPosicoesCobli,sincronizarDadosFrotaCobli,sincronizarEventosVelocidade,historicoVeiculoCobli}=require("./cobli");
+const {sincronizarPosicoesCobli,sincronizarEventosVelocidade,historicoVeiculoCobli}=require("./cobli");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -122,25 +122,6 @@ exports.sincronizarCobli=onSchedule(
  }
 );
 
-// Odômetro e abastecimentos não precisam ser consultados a cada dois minutos.
-// Esta rotina diária busca o odômetro atual dos veículos e reprocessa os
-// últimos 30 dias de transações para capturar ajustes do provedor de cartão,
-// sem duplicar documentos já importados.
-exports.sincronizarDadosFrotaCobli=onSchedule(
- {schedule:"every day 03:00",timeZone:"America/Sao_Paulo",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:540,memory:"1GiB"},
- async()=>{
-  try{
-   const resumo=await sincronizarDadosFrotaCobli(db,cobliApiKey.value(),FieldValue);
-   console.log("Cobli odômetro/combustível sincronizado:",JSON.stringify(resumo));
-  }catch(e){
-   console.error("Cobli odômetro/combustível falhou:",e);
-   await db.collection("integracoes").doc("cobli_combustivel").set(
-    {ultimoErroEm:FieldValue.serverTimestamp(),ultimoErro:String(e?.message||e).slice(0,300)},
-    {merge:true});
-  }
- }
-);
-
 // Diagnóstico público da integração Cobli: só contadores e horário da
 // última sincronização/erro. Sem chave, sem placas, sem posições.
 exports.statusCobli=onRequest({region:"us-central1",cors:true,maxInstances:2},async(req,res)=>{
@@ -202,3 +183,22 @@ exports.historicoVeiculoCobli=onRequest(
    return res.status(502).json({error:String(e?.message||e).slice(0,300)});
   }
  });
+
+// Link compartilhado do Mapa geral (somente leitura): posições atuais
+// dos veículos para quem tiver o link ver e filtrar. Sem contato de
+// condutor, sem histórico, sem cadastro.
+exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},async(req,res)=>{
+ try{
+  const snap=await db.collection("posicoes_cobli").get();
+  const veiculos=snap.docs.map(d=>{const v=d.data();return{
+   placa:v.placa||d.id,modelo:v.modelo||"",marca:v.marca||"",
+   latitude:Number.isFinite(v.latitude)?v.latitude:null,
+   longitude:Number.isFinite(v.longitude)?v.longitude:null,
+   velocidadeKmh:Number.isFinite(v.velocidadeKmh)?v.velocidadeKmh:null,
+   ignicaoLigada:v.ignicaoLigada===true,
+   motorista:v.ultimoMotorista||"",posicaoEm:v.posicaoEm||null,
+   paradoLigadoDesde:v.paradoLigadoDesde||null,
+  };}).filter(v=>v.latitude!==null);
+  return res.json({veiculos,geradoEm:new Date().toISOString()});
+ }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
+});

@@ -79,6 +79,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [cobliStatus, setCobliStatus] = useState(null);
   const [eventosVelocidade, setEventosVelocidade] = useState([]);
   const [condutores, setCondutores] = useState([]);
+  const [eventosOciosidade, setEventosOciosidade] = useState([]);
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
   const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
   const [historicoCobli, setHistoricoCobli] = useState(null);
@@ -118,7 +119,11 @@ export default function MapaGeralEixo({ canEdit }) {
     const un7 = onSnapshot(collection(db, "condutores"),
       (s) => setCondutores(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    return () => { un1(); un2(); un3(); un4(); un5(); un6(); un7(); };
+    const un8 = onSnapshot(
+      query(collection(db, "eventos_ociosidade"), orderBy("criadoEm", "desc"), limit(1000)),
+      (s) => setEventosOciosidade(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {});
+    return () => { un1(); un2(); un3(); un4(); un5(); un6(); un7(); un8(); };
   }, [canEdit]);
 
   useEffect(() => {
@@ -413,6 +418,37 @@ export default function MapaGeralEixo({ canEdit }) {
     [veiculos], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  // Sem posicionar há mais de 48h: verificar veículo/dispositivo e trocar.
+  const semPosicionar48h = useMemo(() => {
+    const corte = Date.now() - 48 * 60 * 60 * 1000;
+    return veiculos
+      .map((v) => ({ v, posicaoEm: v.posicaoEm ? new Date(v.posicaoEm).getTime() : NaN }))
+      .filter((x) => !Number.isFinite(x.posicaoEm) || x.posicaoEm < corte)
+      .sort((a, b) => (a.posicaoEm || 0) - (b.posicaoEm || 0));
+  }, [veiculos]);
+  // Ociosidade acumulada (parado ligado): amarrada no veículo e no
+  // condutor, somando episódios encerrados + o episódio atual.
+  const ociosidade = useMemo(() => {
+    const porVeiculo = {}, porCondutor = {};
+    const somar = (mapa, chave, minutos) => {
+      if (!chave) return;
+      mapa[chave] = (mapa[chave] || 0) + minutos;
+    };
+    for (const e of eventosOciosidade) {
+      somar(porVeiculo, e.placa || e.placaId, e.minutos || 0);
+      somar(porCondutor, e.motorista || "Sem identificação", e.minutos || 0);
+    }
+    for (const v of veiculos) {
+      const minutos = minutosParadoLigado(v);
+      if (minutos) {
+        somar(porVeiculo, v.placa || v.id, minutos);
+        somar(porCondutor, nomeMotorista(v) || "Sem identificação", minutos);
+      }
+    }
+    const top = (m) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    return { veiculos: top(porVeiculo), condutores: top(porCondutor) };
+  }, [eventosOciosidade, veiculos]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const detalhe = veiculos.find((v) => v.id === veiculoSel) || null;
   const detalheCadastro = detalhe ? cadastroVeiculos[detalhe.id] : null;
 
@@ -457,6 +493,14 @@ export default function MapaGeralEixo({ canEdit }) {
         <span style={{ color: "#64748b", fontSize: 13 }}>
           Malha Piracicaba–Panorama · 1.273 km · 12 rodovias
         </span>
+        <button type="button" className="outline-btn"
+          onClick={() => {
+            const link = `${window.location.origin}/mapa-publico.html`;
+            navigator.clipboard?.writeText(link).catch(() => {});
+            window.prompt("Link compartilhado do Mapa geral (quem tiver o link vê e filtra):", link);
+          }}>
+          🔗 Link compartilhado
+        </button>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
         {[["", `Todos (${contadores.total})`, "#101d42"],
@@ -751,6 +795,49 @@ export default function MapaGeralEixo({ canEdit }) {
           </ul>
         </section>
       ) : null}
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
+        <section style={{ flex: "1 1 340px", border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 14, padding: 14 }}>
+          <h3 style={{ margin: "0 0 4px", color: "#101d42", fontSize: 15 }}>
+            Sem posicionar há mais de 48 horas ({semPosicionar48h.length})
+          </h3>
+          <p style={{ color: "#64748b", fontSize: 12.5, margin: "0 0 8px" }}>
+            Ação: verificar se está tudo ok com o veículo e o dispositivo, e fazer a troca se precisar.
+          </p>
+          {semPosicionar48h.length ? (
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, maxHeight: 180, overflowY: "auto" }}>
+              {semPosicionar48h.slice(0, 30).map(({ v, posicaoEm }) => (
+                <li key={v.id}>
+                  <strong>{v.placa || v.id}</strong> {[v.marca, v.modelo].filter(Boolean).join(" ")}
+                  {" · "}{Number.isFinite(posicaoEm)
+                    ? `última posição ${new Date(posicaoEm).toLocaleString("pt-BR")}`
+                    : "nunca posicionou"}
+                </li>
+              ))}
+            </ul>
+          ) : <p style={{ fontSize: 13.5, margin: 0 }}>Todos posicionando nas últimas 48h. ✅</p>}
+        </section>
+        <section style={{ flex: "1 1 340px", border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14 }}>
+          <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>Ociosidade acumulada — parado ligado</h3>
+          <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 8px" }}>
+            Minutos amarrados no veículo e no condutor (episódios encerrados + atual).
+          </p>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13.5 }}>
+            <div>
+              <strong>Por veículo</strong>
+              <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                {ociosidade.veiculos.map(([placa, min]) => <li key={placa}>{placa} · {min} min</li>)}
+              </ol>
+            </div>
+            <div>
+              <strong>Por condutor</strong>
+              <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                {ociosidade.condutores.map(([nome, min]) => <li key={nome}>{nome} · {min} min</li>)}
+              </ol>
+            </div>
+          </div>
+          {!ociosidade.veiculos.length ? <p style={{ fontSize: 13.5, margin: 0 }}>Sem ociosidade registrada ainda.</p> : null}
+        </section>
+      </div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 14, padding: 14 }}>
           <h3 style={{ margin: "0 0 4px", color: "#991b1b", fontSize: 15 }}>

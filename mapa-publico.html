@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mapa geral Eixo SP — veículos ao vivo</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; color: #101d42; }
+      #barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+        padding: 10px 14px; background: #101d42; color: #fff; }
+      #barra strong { font-size: 16px; margin-right: 6px; }
+      .filtro { border: 1.5px solid #fff; background: transparent; color: #fff;
+        border-radius: 999px; padding: 4px 12px; font-weight: 700; cursor: pointer; font-size: 13px; }
+      .filtro.ativo { background: #facc15; border-color: #facc15; color: #101d42; }
+      #busca { padding: 5px 12px; border-radius: 999px; border: none; font-size: 13px; }
+      #map { height: calc(100vh - 52px); }
+      #status { font-size: 12.5px; opacity: .85; }
+    </style>
+  </head>
+  <body>
+    <div id="barra">
+      <strong>Mapa geral Eixo SP</strong>
+      <button class="filtro ativo" data-filtro="">Todos</button>
+      <button class="filtro" data-filtro="movimento">Em movimento</button>
+      <button class="filtro" data-filtro="paradoLigado">Parados ligados</button>
+      <button class="filtro" data-filtro="desligado">Desligados</button>
+      <input id="busca" placeholder="Buscar placa ou motorista…" />
+      <span id="status">Carregando veículos…</span>
+    </div>
+    <div id="map"></div>
+    <script type="module" src="/src/mapaPublico.js"></script>
+  </body>
+</html>

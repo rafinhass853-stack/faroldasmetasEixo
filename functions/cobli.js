@@ -179,6 +179,23 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
       const { veiculo, telemetria } = resultado.value;
       if (!posicaoValida(telemetria)) {
         semPosicao += 1;
+        // Mesmo sem posição, o veículo fica registrado para o controle
+        // "sem posicionar há mais de 48 horas" (verificar dispositivo).
+        const idSem = placaId(veiculo.license_plate);
+        batch.set(db.collection("posicoes_cobli").doc(idSem), {
+          placa: String(veiculo.license_plate || "").toUpperCase(),
+          placaId: idSem,
+          modelo: String(veiculo.model || ""),
+          marca: String(veiculo.brand || ""),
+          cobliVehicleId: String(veiculo.id || ""),
+          cobliDeviceId: String(veiculo.device_id || ""),
+          ultimoMotorista: nomeMotorista(veiculo),
+          motoristaMatricula: matriculaPorMotorista[idMotorista(veiculo)] || "",
+          semPosicaoAtual: true,
+          ultimaTentativaEm: FieldValue.serverTimestamp(),
+          origem: "cobli",
+        }, { merge: true });
+        noBatch += 1;
         continue;
       }
       const id = placaId(veiculo.license_plate);
@@ -218,12 +235,35 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
             const anterior = anteriorPorPlaca[id];
             return anterior?.paradoLigadoDesde || telemetria.updated_at || new Date().toISOString();
           })(),
+          semPosicaoAtual: false,
           sincronizadoEm: FieldValue.serverTimestamp(),
           origem: "cobli",
         },
         { merge: true },
       );
       noBatch += 1;
+      // Fim de episódio parado-ligado: registra ociosidade amarrada no
+      // veículo E no condutor (comparar os dois históricos depois).
+      const anterior = anteriorPorPlaca[id];
+      const paradoAgora = telemetria.ignition_on === true && !(Number(telemetria.speed) > 5);
+      if (anterior?.paradoLigadoDesde && !paradoAgora) {
+        const inicioMs = new Date(anterior.paradoLigadoDesde).getTime();
+        const minutos = Math.round((Date.now() - inicioMs) / 60000);
+        if (Number.isFinite(minutos) && minutos >= 5) {
+          batch.set(db.collection("eventos_ociosidade").doc(`${id}_${inicioMs}`), {
+            placa: String(veiculo.license_plate || "").toUpperCase(),
+            placaId: id,
+            motorista: anterior.ultimoMotorista || nomeMotorista(veiculo),
+            motoristaMatricula: anterior.motoristaMatricula || matriculaPorMotorista[idMotorista(veiculo)] || "",
+            inicio: anterior.paradoLigadoDesde,
+            fim: new Date().toISOString(),
+            minutos,
+            acimaDe15: minutos > 15,
+            criadoEm: FieldValue.serverTimestamp(),
+            origem: "cobli",
+          }, { merge: true });
+        }
+      }
       if (telemetria.ignition_on === true && Number(telemetria.speed) > 5) {
         batch.set(
           db.collection("posicoes_cobli").doc(id)
