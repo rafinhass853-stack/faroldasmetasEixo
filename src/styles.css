@@ -538,3 +538,11 @@ a{color:#F4C430}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #F4C430;outline-offset:2px}
 ::placeholder{color:#7C858F!important;opacity:1}
 @media(prefers-reduced-motion:no-preference){button,.module-tile,.driver-person-card{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}}
+
+.vehicle-cobli-summary{margin:16px 0;padding:16px;border:1px solid #dbe3ee;border-radius:12px;background:#f8fafc}
+.vehicle-cobli-summary h4{margin:0 0 12px;color:#174ea6;font-size:14px}
+.vehicle-cobli-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.vehicle-cobli-grid>div{display:grid;gap:4px;min-width:0}
+.vehicle-cobli-grid small{color:#64748b;font-size:9px;font-weight:800;letter-spacing:.45px}
+.vehicle-cobli-grid b{color:#172554;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:700px){.vehicle-cobli-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

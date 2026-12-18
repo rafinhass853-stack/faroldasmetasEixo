@@ -320,6 +320,7 @@ async function sincronizarDadosFrotaCobli(db, apiKey, FieldValue) {
     `/public/v1/fuel/transactions?start_date=${fmtData(inicio)}&end_date=${fmtData(agora)}&timezone=America%2FSao_Paulo`,
   );
   let transacoesGravadas = 0;
+  const ultimoAbastecimentoPorPlaca = new Map();
   for (let i = 0; i < transacoes.length; i += 400) {
     const batch = db.batch();
     for (const transacao of transacoes.slice(i, i + 400)) {
@@ -330,6 +331,19 @@ async function sincronizarDadosFrotaCobli(db, apiKey, FieldValue) {
       const odometro = numero(transacao?.cobli?.odometer ?? transacao?.source?.odometer);
       const litros = numero(transacao?.quantity_in_liters);
       const valorTotal = numero(transacao?.total_cost);
+      const resumoAbastecimento = {
+        ultimoAbastecimentoCobliEm: transacao?.transaction_time || transacao?.created_at || null,
+        ultimoAbastecimentoCobliLitros: litros,
+        ultimoAbastecimentoCobliValor: valorTotal,
+        ultimoAbastecimentoCobliCombustivel: String(transacao?.fuel_type || ""),
+        ultimoAbastecimentoCobliPosto: String(transacao?.merchant?.name || ""),
+        ultimoAbastecimentoCobliHodometro: odometro,
+      };
+      const chavePlaca = placaId(placa);
+      const anterior = ultimoAbastecimentoPorPlaca.get(chavePlaca);
+      if (!anterior || String(resumoAbastecimento.ultimoAbastecimentoCobliEm) > String(anterior.ultimoAbastecimentoCobliEm)) {
+        ultimoAbastecimentoPorPlaca.set(chavePlaca, resumoAbastecimento);
+      }
       batch.set(db.collection("fleet_operacoes").doc(id), {
         tipo: "abastecimento",
         placa: placa.toUpperCase(),
@@ -357,6 +371,13 @@ async function sincronizarDadosFrotaCobli(db, apiKey, FieldValue) {
       }, { merge: true });
       transacoesGravadas += 1;
     }
+    await batch.commit();
+  }
+
+  for (const [id, resumo] of ultimoAbastecimentoPorPlaca) {
+    const batch = db.batch();
+    batch.set(db.collection("veiculos").doc(id), resumo, { merge: true });
+    batch.set(db.collection("documentacao_veiculos").doc(id), resumo, { merge: true });
     await batch.commit();
   }
 
