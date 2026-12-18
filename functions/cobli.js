@@ -15,7 +15,8 @@
 //      que o Mapa geral e o Monitoramento leem ao vivo.
 //
 // Limite da API Cobli: 50 requisições/segundo por IP. Trocar a chave no
-// Secret Manager exige republicar as Functions (a versão é fixada no deploy). As chamadas de
+// Secret Manager exige republicar as Functions (a versão é fixada no deploy);
+// confira no painel da Cobli se a coluna "Último uso" da chave atualiza. As chamadas de
 // telemetria rodam em lotes pequenos para ficar bem abaixo disso.
 
 const BASE = "https://api.cobli.co";
