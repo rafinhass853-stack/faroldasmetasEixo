@@ -199,6 +199,35 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
    motorista:v.ultimoMotorista||"",posicaoEm:v.posicaoEm||null,
    paradoLigadoDesde:v.paradoLigadoDesde||null,
   };}).filter(v=>v.latitude!==null);
-  return res.json({veiculos,geradoEm:new Date().toISOString()});
+  // Painéis do link (Power BI): ociosidade, sem posição, sem
+  // identificação e top 10 velocidade — calculados no servidor.
+  const agora=Date.now();
+  const todos=snap.docs.map(d=>({id:d.id,...d.data()}));
+  const minutosParado=(v)=>v.paradoLigadoDesde&&v.ignicaoLigada&&!(v.velocidadeKmh>5)
+    ?Math.floor((agora-new Date(v.paradoLigadoDesde).getTime())/60000):null;
+  const ociosos=todos.map(v=>({placa:v.placa||v.id,motorista:v.ultimoMotorista||"",
+    minutos:minutosParado(v)})).filter(x=>x.minutos!==null)
+    .sort((a,b)=>b.minutos-a.minutos);
+  const semPosicao=todos.map(v=>({placa:v.placa||v.id,
+    modelo:[v.marca,v.modelo].filter(Boolean).join(" "),posicaoEm:v.posicaoEm||null}))
+    .filter(x=>!x.posicaoEm||agora-new Date(x.posicaoEm).getTime()>48*3600*1000)
+    .sort((a,b)=>String(a.posicaoEm||"").localeCompare(String(b.posicaoEm||"")));
+  const semIdentificacao=todos.filter(v=>v.ignicaoLigada&&v.velocidadeKmh>5&&!v.ultimoMotorista)
+    .map(v=>({placa:v.placa||v.id,velocidadeKmh:Math.round(v.velocidadeKmh||0)}))
+    .sort((a,b)=>b.velocidadeKmh-a.velocidadeKmh);
+  const evSnap=await db.collection("eventos_velocidade_cobli").get().catch(()=>({docs:[]}));
+  const porPlaca={};
+  for(const d of evSnap.docs){const e=d.data();
+    if((e.duracaoSegundos||0)<30)continue;
+    const chave=e.placa||e.placaId;if(!chave)continue;
+    porPlaca[chave]=porPlaca[chave]||{placa:chave,eventos:0,maxima:0,motorista:e.motorista||"",limite:e.limiteKmh||0};
+    porPlaca[chave].eventos+=1;
+    porPlaca[chave].maxima=Math.max(porPlaca[chave].maxima,e.velocidadeKmh||0);
+    if(e.motorista)porPlaca[chave].motorista=e.motorista;
+  }
+  const topVelocidade=Object.values(porPlaca)
+    .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
+  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,
+    geradoEm:new Date().toISOString()});
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });
