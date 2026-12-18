@@ -26,7 +26,7 @@ const placaId = (placa) =>
 
 async function cobliGet(apiKey, caminho) {
   const resposta = await fetch(`${BASE}${caminho}`, {
-    headers: { "cobli-api-key": apiKey, accept: "application/json" },
+    headers: { "cobli-api-key": String(apiKey).trim(), accept: "application/json" },
   });
   if (!resposta.ok) {
     throw new Error(`Cobli ${caminho}: HTTP ${resposta.status}`);
