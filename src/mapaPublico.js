@@ -83,12 +83,12 @@ const cartao = (pos, placa, detalhe, valor, alerta = false) =>
 
 function desenharPaineis() {
   document.getElementById("painel-ociosidade").innerHTML =
-    `<h2>Ociosidade da frota</h2><p>Parado com ignição ligada agora (${dados.ociosos.length}) · ⚠️ acima de 15 min</p>`
+    `<h2>Ociosidade da frota — alerta</h2><p>${dados.ociosos.length} veículo(s) parados com ignição ligada há mais de 15 min · ligar para o motorista e verificar</p>`
     + (dados.ociosos.length
       ? dados.ociosos.slice(0, 10).map((o, i) => cartao(i + 1, o.placa,
           o.motorista || "Sem identificação", `${o.minutos} min${o.minutos > 15 ? " ⚠️" : ""}`, o.minutos > 15)).join("")
         + (dados.ociosos.length > 10 ? `<p>…e mais ${dados.ociosos.length - 10} veículo(s) parados ligados.</p>` : "")
-      : `<div class="vazio">Nenhum veículo parado com ignição ligada agora. ✅</div>`);
+      : `<div class="vazio">Ninguém acima de 15 minutos parado ligado. ✅</div>`);
 
   document.getElementById("painel-semposicao").innerHTML =
     `<h2>Sem posicionar há mais de 48 horas</h2><p>${dados.semPosicao.length} veículo(s) · ação: verificar veículo/dispositivo e fazer a troca</p>`

@@ -210,7 +210,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     return posicaoRecente&&minutos>=0&&minutos<24*60?minutos:null;
   };
   const ociosos=todos.map(v=>({placa:v.placa||v.id,motorista:v.ultimoMotorista||"",
-    minutos:minutosParado(v)})).filter(x=>x.minutos!==null)
+    minutos:minutosParado(v)})).filter(x=>x.minutos!==null&&x.minutos>15)
     .sort((a,b)=>b.minutos-a.minutos);
   const semPosicao=todos.map(v=>({placa:v.placa||v.id,
     modelo:[v.marca,v.modelo].filter(Boolean).join(" "),posicaoEm:v.posicaoEm||null}))

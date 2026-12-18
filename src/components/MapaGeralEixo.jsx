@@ -81,6 +81,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [condutores, setCondutores] = useState([]);
   const [eventosOciosidade, setEventosOciosidade] = useState([]);
   const [postos, setPostos] = useState([]);
+  const [periodoOciosidade, setPeriodoOciosidade] = useState(7);
   const [novoPosto, setNovoPosto] = useState({ nome: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
   const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
@@ -440,7 +441,9 @@ export default function MapaGeralEixo({ canEdit }) {
       if (!chave) return;
       mapa[chave] = (mapa[chave] || 0) + minutos;
     };
+    const corte = Date.now() - periodoOciosidade * 24 * 3600 * 1000;
     for (const e of eventosOciosidade) {
+      if (e.inicio && new Date(e.inicio).getTime() < corte) continue;
       somar(porVeiculo, e.placa || e.placaId, e.minutos || 0);
       somar(porCondutor, e.motorista || "Sem identificação", e.minutos || 0);
     }
@@ -453,7 +456,7 @@ export default function MapaGeralEixo({ canEdit }) {
     }
     const top = (m) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10);
     return { veiculos: top(porVeiculo), condutores: top(porCondutor) };
-  }, [eventosOciosidade, veiculos]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [eventosOciosidade, veiculos, periodoOciosidade]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const detalhe = veiculos.find((v) => v.id === veiculoSel) || null;
   const detalheCadastro = detalhe ? cadastroVeiculos[detalhe.id] : null;
@@ -825,8 +828,17 @@ export default function MapaGeralEixo({ canEdit }) {
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14 }}>
           <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>Ociosidade acumulada — parado ligado</h3>
           <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 8px" }}>
-            Minutos amarrados no veículo e no condutor (episódios encerrados + atual).
+            Histórico para relatório: minutos amarrados no veículo e no condutor.
+            No painel ao vivo só aparece quem passa de 15 min, para ligar e verificar;
+            voltou a se movimentar, sai do painel e o episódio fica aqui.
           </p>
+          <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+            {[[7, "Semanal"], [15, "Quinzenal"], [30, "Mensal"]].map(([dias, rotulo]) => (
+              <button key={dias} type="button"
+                className={periodoOciosidade === dias ? "primary-btn" : "outline-btn"}
+                onClick={() => setPeriodoOciosidade(dias)}>{rotulo}</button>
+            ))}
+          </div>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13.5 }}>
             <div>
               <strong>Por veículo</strong>
