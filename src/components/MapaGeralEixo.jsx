@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
 import malha from "../data/malhaEixo.json";
@@ -80,13 +80,15 @@ export default function MapaGeralEixo({ canEdit }) {
   const [eventosVelocidade, setEventosVelocidade] = useState([]);
   const [condutores, setCondutores] = useState([]);
   const [eventosOciosidade, setEventosOciosidade] = useState([]);
+  const [postos, setPostos] = useState([]);
+  const [novoPosto, setNovoPosto] = useState({ nome: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
   const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
   const [historicoCobli, setHistoricoCobli] = useState(null);
   const [buscandoHistorico, setBuscandoHistorico] = useState(false);
   const [erroHistorico, setErroHistorico] = useState("");
   const [historicoVeiculo, setHistoricoVeiculo] = useState([]);
-  const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true });
+  const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true, postos: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
   const [veiculoSel, setVeiculoSel] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("");
@@ -123,7 +125,10 @@ export default function MapaGeralEixo({ canEdit }) {
       query(collection(db, "eventos_ociosidade"), orderBy("criadoEm", "desc"), limit(1000)),
       (s) => setEventosOciosidade(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    return () => { un1(); un2(); un3(); un4(); un5(); un6(); un7(); un8(); };
+    const un9 = onSnapshot(collection(db, "postos_combustivel"),
+      (s) => setPostos(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {});
+    return () => { un1(); un2(); un3(); un4(); un5(); un6(); un7(); un8(); un9(); };
   }, [canEdit]);
 
   useEffect(() => {
@@ -838,6 +843,85 @@ export default function MapaGeralEixo({ canEdit }) {
           {!ociosidade.veiculos.length ? <p style={{ fontSize: 13.5, margin: 0 }}>Sem ociosidade registrada ainda.</p> : null}
         </section>
       </div>
+
+      <section style={{ border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14, marginTop: 14 }}>
+        <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>
+          ⛽ Postos beira de rodovia ({postos.length}) — preços do dia
+        </h3>
+        <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 10px" }}>
+          Cadastre os postos do trecho com a cerca no mapa e lance os preços diariamente.
+          É a base para direcionar cada veículo ao posto mais barato compensando o desvio.
+        </p>
+        <form onSubmit={async (e) => {
+          e.preventDefault();
+          const lat = Number(String(novoPosto.latitude).replace(",", "."));
+          const lng = Number(String(novoPosto.longitude).replace(",", "."));
+          if (!novoPosto.nome.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          await addDoc(collection(db, "postos_combustivel"), {
+            nome: novoPosto.nome.trim(), rodovia: novoPosto.rodovia, km: novoPosto.km,
+            sentido: novoPosto.sentido, latitude: lat, longitude: lng,
+            raioMetros: Number(novoPosto.raioMetros) || 300,
+            criadoEm: new Date().toISOString(),
+          });
+          setNovoPosto({ nome: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
+        }} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+          <input required placeholder="Nome do posto" value={novoPosto.nome}
+            onChange={(e) => setNovoPosto({ ...novoPosto, nome: e.target.value })} />
+          <select value={novoPosto.rodovia} onChange={(e) => setNovoPosto({ ...novoPosto, rodovia: e.target.value })}>
+            {malha.rodovias.map((r) => <option key={r.ref} value={r.ref}>{r.ref}</option>)}
+          </select>
+          <input placeholder="km" style={{ width: 70 }} value={novoPosto.km}
+            onChange={(e) => setNovoPosto({ ...novoPosto, km: e.target.value })} />
+          <input placeholder="Sentido (ex.: capital/interior)" value={novoPosto.sentido}
+            onChange={(e) => setNovoPosto({ ...novoPosto, sentido: e.target.value })} />
+          <input required placeholder="Latitude" style={{ width: 120 }} value={novoPosto.latitude}
+            onChange={(e) => setNovoPosto({ ...novoPosto, latitude: e.target.value })} />
+          <input required placeholder="Longitude" style={{ width: 120 }} value={novoPosto.longitude}
+            onChange={(e) => setNovoPosto({ ...novoPosto, longitude: e.target.value })} />
+          <input placeholder="Raio cerca (m)" style={{ width: 110 }} value={novoPosto.raioMetros}
+            onChange={(e) => setNovoPosto({ ...novoPosto, raioMetros: e.target.value })} />
+          <button type="submit" className="primary-btn">Cadastrar posto</button>
+        </form>
+        {postos.length ? (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", fontSize: 13, minWidth: 760 }}>
+              <thead><tr>
+                {["Posto", "Trecho", "Gasolina", "Etanol", "Diesel S10", "Diesel S500", "Preço de", ""].map((h) => (
+                  <th key={h} style={{ textAlign: "left", padding: "4px 8px", color: "#92400e" }}>{h}</th>))}
+              </tr></thead>
+              <tbody>
+                {[...postos].sort((a, b) => `${a.rodovia}${a.km}`.localeCompare(`${b.rodovia}${b.km}`)).map((posto) => (
+                  <tr key={posto.id}>
+                    <td style={{ padding: "4px 8px", fontWeight: 700 }}>{posto.nome}</td>
+                    <td style={{ padding: "4px 8px" }}>{posto.rodovia} km {posto.km || "—"} {posto.sentido || ""}</td>
+                    {[["precoGasolina"], ["precoEtanol"], ["precoDieselS10"], ["precoDieselS500"]].map(([campo]) => (
+                      <td key={campo} style={{ padding: "4px 8px" }}>
+                        <input style={{ width: 78 }} inputMode="decimal" placeholder="0,00"
+                          defaultValue={posto[campo] ? String(posto[campo]).replace(".", ",") : ""}
+                          onBlur={async (e) => {
+                            const valor = Number(e.target.value.replace(",", "."));
+                            if (!Number.isFinite(valor) || valor === Number(posto[campo])) return;
+                            await updateDoc(doc(db, "postos_combustivel", posto.id), {
+                              [campo]: valor,
+                              precoAtualizadoEm: new Date().toLocaleDateString("pt-BR"),
+                            });
+                          }} />
+                      </td>
+                    ))}
+                    <td style={{ padding: "4px 8px" }}>{posto.precoAtualizadoEm || "—"}</td>
+                    <td style={{ padding: "4px 8px" }}>
+                      <button type="button" className="outline-btn"
+                        onClick={() => { if (window.confirm(`Excluir o posto ${posto.nome}?`)) deleteDoc(doc(db, "postos_combustivel", posto.id)); }}>
+                        Excluir
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum posto cadastrado ainda — cadastre o primeiro acima (latitude/longitude pelo Google Maps: botão direito no ponto).</p>}
+      </section>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 14, padding: 14 }}>
           <h3 style={{ margin: "0 0 4px", color: "#991b1b", fontSize: 15 }}>
