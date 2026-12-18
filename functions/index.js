@@ -231,7 +231,18 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   }
   const topVelocidade=Object.values(porPlaca)
     .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
-  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,
+  const basesSnap=await db.collection("bases_operacionais").get().catch(()=>({docs:[]}));
+  const bases=basesSnap.docs.map(d=>{const b=d.data();return{nome:b.nome||"",vertices:b.vertices||[]};});
+  const postosSnap=await db.collection("postos_combustivel").get().catch(()=>({docs:[]}));
+  const postos=postosSnap.docs.map(d=>{const p=d.data();return{
+    nome:p.nome||"",rodovia:p.rodovia||"",km:p.km||"",sentido:p.sentido||"",
+    latitude:Number(p.latitude),longitude:Number(p.longitude),
+    raioMetros:Number(p.raioMetros)||300,
+    precoGasolina:p.precoGasolina||null,precoEtanol:p.precoEtanol||null,
+    precoDieselS10:p.precoDieselS10||null,precoDieselS500:p.precoDieselS500||null,
+    precoAtualizadoEm:p.precoAtualizadoEm||null};})
+    .filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
+  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,bases,postos,
     geradoEm:new Date().toISOString()});
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });

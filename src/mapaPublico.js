@@ -21,6 +21,7 @@ for (const rodovia of malha.rodovias) {
   }
 }
 const layer = L.layerGroup().addTo(map);
+const cercasLayer = L.layerGroup().addTo(map);
 let dados = { veiculos: [], ociosos: [], semPosicao: [], semIdentificacao: [], topVelocidade: [] };
 let filtro = "";
 
@@ -52,6 +53,36 @@ function iconeVeiculo(v, status) {
         font:800 11px system-ui,sans-serif;white-space:nowrap">${esc(v.placa)}</div></div>`,
     iconSize: [64, 62], iconAnchor: [32, 44],
   });
+}
+
+function desenharCercas() {
+  cercasLayer.clearLayers();
+  for (const base of dados.bases || []) {
+    const vertices = (base.vertices || [])
+      .map((v) => [Number(v.lat ?? v.latitude), Number(v.lng ?? v.longitude)])
+      .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+    if (vertices.length < 3) continue;
+    L.polygon(vertices, { color: "#2563eb", weight: 2, fillColor: "#3b82f6", fillOpacity: 0.12 })
+      .bindTooltip(base.nome || "Base", { permanent: true, direction: "center",
+        className: "cerca-rotulo" })
+      .addTo(cercasLayer);
+  }
+  for (const posto of dados.postos || []) {
+    L.circle([posto.latitude, posto.longitude], { radius: posto.raioMetros || 300,
+      color: "#b45309", weight: 2, fillColor: "#f59e0b", fillOpacity: 0.15 }).addTo(cercasLayer);
+    const precos = [["Gasolina", posto.precoGasolina], ["Etanol", posto.precoEtanol],
+      ["Diesel S10", posto.precoDieselS10], ["Diesel S500", posto.precoDieselS500]]
+      .filter(([, v]) => Number(v) > 0)
+      .map(([n, v]) => `${n}: R$ ${Number(v).toFixed(2)}`).join("<br/>");
+    L.marker([posto.latitude, posto.longitude], { icon: L.divIcon({ className: "",
+      html: `<div style="background:#b45309;color:#fff;border:2px solid #fff;border-radius:999px;
+        padding:2px 9px;font:800 11px system-ui,sans-serif;white-space:nowrap;
+        box-shadow:0 2px 8px rgba(16,29,66,.5)">⛽ ${esc(posto.nome || "Posto")}</div>`,
+      iconSize: [90, 24], iconAnchor: [45, 12] }) })
+      .bindPopup(`<strong>${esc(posto.nome || "Posto")}</strong><br/>${esc(posto.rodovia)} km ${esc(posto.km || "—")} ${esc(posto.sentido || "")}`
+        + `${precos ? `<br/>${precos}` : ""}`)
+      .addTo(cercasLayer);
+  }
 }
 
 function desenharMapa() {
@@ -118,6 +149,7 @@ async function carregar() {
   try {
     const r = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/mapaPublico");
     dados = await r.json();
+    desenharCercas();
     desenharMapa();
     desenharPaineis();
   } catch {
