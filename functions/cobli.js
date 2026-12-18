@@ -94,12 +94,16 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   const veiculos = await listarTudo(apiKey, "/public/v1/vehicles");
   // Condutores da Cobli são cadastrados pela matrícula (registry_id):
   // mapa id -> matrícula para amarrar o veículo ao condutor do app.
-  let matriculaPorMotorista = {};
+  let motoristaPorId = {};
   try {
     const motoristas = await listarTudo(apiKey, "/public/v1/drivers");
-    matriculaPorMotorista = Object.fromEntries(
-      motoristas.filter((m) => m?.id && m?.registry_id)
-        .map((m) => [String(m.id), String(m.registry_id).replace(/^0+(?=\d)/, "")]),
+    motoristaPorId = Object.fromEntries(
+      motoristas.filter((m) => m?.id).map((m) => [String(m.id), {
+        nome: String(m.name || ""),
+        matricula: m.registry_id
+          ? String(m.registry_id).replace(/^0+(?=\d)/, "")
+          : "",
+      }]),
     );
   } catch (e) {
     console.error("Cobli motoristas:", e?.message || e);
@@ -175,6 +179,15 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
         continue;
       }
       const id = placaId(veiculo.license_plate);
+      const referenciaMotorista = veiculo.last_driver;
+      const motoristaId = typeof referenciaMotorista === "object"
+        ? referenciaMotorista?.id
+        : referenciaMotorista;
+      const cadastroMotorista = motoristaPorId[String(motoristaId || "")] || {};
+      const nomeMotorista = String(
+        (typeof referenciaMotorista === "object" ? referenciaMotorista?.name : "")
+          || cadastroMotorista.nome || "",
+      );
       batch.set(
         db.collection("posicoes_cobli").doc(id),
         {
@@ -184,11 +197,9 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           marca: String(veiculo.brand || ""),
           cobliVehicleId: String(veiculo.id || ""),
           cobliDeviceId: String(veiculo.device_id || ""),
-          ultimoMotorista: String(
-            veiculo.last_driver?.name || veiculo.last_driver || "",
-          ),
-          motoristaIdentificado: Boolean(veiculo.last_driver?.name || veiculo.last_driver),
-          motoristaMatricula: matriculaPorMotorista[String(veiculo.last_driver?.id || "")] || "",
+          ultimoMotorista: nomeMotorista,
+          motoristaIdentificado: Boolean(nomeMotorista),
+          motoristaMatricula: cadastroMotorista.matricula || "",
           porteCobli: String(veiculo.size || ""),
           tipoVeiculo: String(veiculo.vehicle_type || ""),
           limiteVelocidadeKmh: numero(veiculo.speed_limit_in_kmh),
@@ -215,7 +226,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
             longitude: telemetria.longitude,
             velocidadeKmh: numero(telemetria.speed),
             ignicaoLigada: true,
-            motorista: String(veiculo.last_driver?.name || veiculo.last_driver || ""),
+            motorista: nomeMotorista,
             posicaoEm: telemetria.updated_at || null,
             registradoEm: FieldValue.serverTimestamp(),
           },
