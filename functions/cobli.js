@@ -256,7 +256,123 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   return { veiculos: veiculos.length, gravados, semPosicao, erros };
 }
 
-module.exports = { sincronizarPosicoesCobli, placaId };
+// Sincroniza os dados de frota que não precisam rodar a cada dois minutos:
+// odômetro atual por veículo e transações de combustível dos últimos 30 dias.
+// As transações usam o ID Cobli como chave do documento, portanto uma nova
+// execução atualiza o registro em vez de duplicá-lo. Lançamentos manuais ficam
+// intactos em `fleet_operacoes` porque só documentos `cobli_...` são escritos.
+async function sincronizarDadosFrotaCobli(db, apiKey, FieldValue) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  const veiculos = await listarTudo(apiKey, "/public/v1/vehicles");
+  const elegiveis = veiculos.filter((v) => v?.id && placaId(v.license_plate));
+  const hodometros = [];
+  let errosHodometro = 0;
+  const concorrencia = 10;
+
+  for (let i = 0; i < elegiveis.length; i += concorrencia) {
+    const resultados = await Promise.allSettled(elegiveis.slice(i, i + concorrencia).map(async (veiculo) => {
+      const corpo = await cobliGet(
+        apiKey,
+        `/public/v1/vehicles/${encodeURIComponent(veiculo.id)}/odometer?timezone=America%2FSao_Paulo`,
+      );
+      return { veiculo, odometro: corpo?.data || corpo };
+    }));
+    for (const resultado of resultados) {
+      if (resultado.status === "fulfilled") hodometros.push(resultado.value);
+      else errosHodometro += 1;
+    }
+  }
+
+  let odometrosGravados = 0;
+  // Cada veículo gera três documentos; 150 veículos = no máximo 450 writes.
+  for (let i = 0; i < hodometros.length; i += 150) {
+    const batch = db.batch();
+    let noBatch = 0;
+    for (const { veiculo, odometro } of hodometros.slice(i, i + 150)) {
+      const km = numero(odometro?.odometer_in_km);
+      if (km === null) continue;
+      const id = placaId(veiculo.license_plate);
+      const atualizadoEm = odometro?.updated_at || null;
+      const dados = {
+        hodometroCobli: km,
+        odometroCobli: km,
+        odometroAtualizadoEm: atualizadoEm,
+        odometroCadastradoEm: odometro?.created_at || null,
+        odometroDataReferencia: odometro?.odometer_date_at || null,
+        cobliVehicleId: String(veiculo.id || ""),
+        origemHodometro: "Cobli",
+        atualizadoEm: FieldValue.serverTimestamp(),
+      };
+      batch.set(db.collection("veiculos").doc(id), { placa: id, ...dados }, { merge: true });
+      batch.set(db.collection("documentacao_veiculos").doc(id), { placa: id, ...dados }, { merge: true });
+      batch.set(db.collection("posicoes_cobli").doc(id), dados, { merge: true });
+      noBatch += 3;
+      odometrosGravados += 1;
+    }
+    if (noBatch) await batch.commit();
+  }
+
+  const agora = new Date();
+  const inicio = new Date(agora.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const fmtData = (data) => data.toISOString().slice(0, 10);
+  const transacoes = await listarTudo(
+    apiKey,
+    `/public/v1/fuel/transactions?start_date=${fmtData(inicio)}&end_date=${fmtData(agora)}&timezone=America%2FSao_Paulo`,
+  );
+  let transacoesGravadas = 0;
+  for (let i = 0; i < transacoes.length; i += 400) {
+    const batch = db.batch();
+    for (const transacao of transacoes.slice(i, i + 400)) {
+      const cobliId = String(transacao?.id || "").trim();
+      const placa = String(transacao?.vehicle?.license_plate || "");
+      if (!cobliId || !placaId(placa)) continue;
+      const id = `cobli_${cobliId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+      const odometro = numero(transacao?.cobli?.odometer ?? transacao?.source?.odometer);
+      const litros = numero(transacao?.quantity_in_liters);
+      const valorTotal = numero(transacao?.total_cost);
+      batch.set(db.collection("fleet_operacoes").doc(id), {
+        tipo: "abastecimento",
+        placa: placa.toUpperCase(),
+        placaId: placaId(placa),
+        condutor: String(transacao?.driver_name || ""),
+        data: transacao?.transaction_time || transacao?.created_at || null,
+        hodometro: odometro,
+        hodometroCobli: odometro,
+        litros,
+        valorTotal,
+        combustivel: String(transacao?.fuel_type || ""),
+        fornecedor: String(transacao?.merchant?.name || ""),
+        cidade: String(transacao?.merchant?.city || ""),
+        uf: String(transacao?.merchant?.state || ""),
+        cnpjFornecedor: String(transacao?.merchant?.cnpj || ""),
+        distanciaDesdeAbastecimentoKm: numero(transacao?.cobli?.driven_km),
+        consumoLitrosPorKm: numero(transacao?.cobli?.fuel_consumption_per_km),
+        custoPorKm: numero(transacao?.cobli?.cost_per_driven_km),
+        provedorCartao: String(transacao?.source?.name || ""),
+        status: "Ativo",
+        origem: "Cobli",
+        cobliTransactionId: cobliId,
+        dadosOriginais: transacao,
+        atualizadoEm: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      transacoesGravadas += 1;
+    }
+    await batch.commit();
+  }
+
+  await db.collection("integracoes").doc("cobli_combustivel").set({
+    ultimaSincronizacaoEm: FieldValue.serverTimestamp(),
+    periodoInicio: fmtData(inicio),
+    periodoFim: fmtData(agora),
+    veiculosConsultados: elegiveis.length,
+    odometrosGravados,
+    errosHodometro,
+    transacoesGravadas,
+  }, { merge: true });
+  return { veiculos: elegiveis.length, odometros: odometrosGravados, transacoes: transacoesGravadas, errosHodometro };
+}
+
+module.exports = { sincronizarPosicoesCobli, sincronizarDadosFrotaCobli, placaId };
 
 // Eventos de velocidade da Cobli (GET /public/v1/vehicle-speed-events):
 // cada evento já traz velocidade, limite do veículo, duração acima do

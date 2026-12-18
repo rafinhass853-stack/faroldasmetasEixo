@@ -2,7 +2,7 @@ const {onRequest}=require("firebase-functions/v2/https");
 const {onDocumentCreated}=require("firebase-functions/v2/firestore");
 const {onSchedule}=require("firebase-functions/v2/scheduler");
 const {defineSecret}=require("firebase-functions/params");
-const {sincronizarPosicoesCobli,sincronizarEventosVelocidade,historicoVeiculoCobli}=require("./cobli");
+const {sincronizarPosicoesCobli,sincronizarDadosFrotaCobli,sincronizarEventosVelocidade,historicoVeiculoCobli}=require("./cobli");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -116,6 +116,25 @@ exports.sincronizarCobli=onSchedule(
    // (ex.: secret ausente no cofre, chave inválida na Cobli).
    console.error("Cobli falhou:",e);
    await db.collection("integracoes").doc("cobli").set(
+    {ultimoErroEm:FieldValue.serverTimestamp(),ultimoErro:String(e?.message||e).slice(0,300)},
+    {merge:true});
+  }
+ }
+);
+
+// Odômetro e abastecimentos não precisam ser consultados a cada dois minutos.
+// Esta rotina diária busca o odômetro atual dos veículos e reprocessa os
+// últimos 30 dias de transações para capturar ajustes do provedor de cartão,
+// sem duplicar documentos já importados.
+exports.sincronizarDadosFrotaCobli=onSchedule(
+ {schedule:"every day 03:00",timeZone:"America/Sao_Paulo",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:540,memory:"1GiB"},
+ async()=>{
+  try{
+   const resumo=await sincronizarDadosFrotaCobli(db,cobliApiKey.value(),FieldValue);
+   console.log("Cobli odômetro/combustível sincronizado:",JSON.stringify(resumo));
+  }catch(e){
+   console.error("Cobli odômetro/combustível falhou:",e);
+   await db.collection("integracoes").doc("cobli_combustivel").set(
     {ultimoErroEm:FieldValue.serverTimestamp(),ultimoErro:String(e?.message||e).slice(0,300)},
     {merge:true});
   }
