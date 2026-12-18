@@ -215,6 +215,10 @@ service cloud.firestore {
   match /posicoes_cobli/{placaId} {
    allow read: if isEditor();
    allow write: if false;
+   match /historico/{pontoId} {
+    allow read: if isEditor();
+    allow write: if false;
+   }
   }
   match /integracoes/{integracaoId} {
    allow read: if isEditor();

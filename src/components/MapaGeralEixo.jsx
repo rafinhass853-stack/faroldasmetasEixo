@@ -16,6 +16,44 @@ import malha from "../data/malhaEixo.json";
 const escapeHtml = (v) =>
   String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+// Status operacional do veículo Cobli para ícone, filtros e dashboards.
+function statusVeiculo(v, agora = Date.now()) {
+  const posicaoEm = v?.posicaoEm ? new Date(v.posicaoEm).getTime() : NaN;
+  if (!Number.isFinite(v?.latitude) || !Number.isFinite(v?.longitude)) return "semPosicao";
+  if (!Number.isFinite(posicaoEm) || agora - posicaoEm > 15 * 60 * 1000) return "desatualizado";
+  if (!v.ignicaoLigada) return "desligado";
+  if (Number.isFinite(v.velocidadeKmh) && v.velocidadeKmh > 5) return "movimento";
+  return "paradoLigado";
+}
+const STATUS = {
+  movimento: { rotulo: "Em movimento", cor: "#16a34a" },
+  paradoLigado: { rotulo: "Parado, ignição ligada", cor: "#d97706" },
+  desligado: { rotulo: "Desligado", cor: "#475569" },
+  desatualizado: { rotulo: "Posição desatualizada", cor: "#94a3b8" },
+  semPosicao: { rotulo: "Sem posição", cor: "#cbd5e1" },
+};
+// Ícone profissional: pino com silhueta de veículo em SVG na cor do status
+// e placa embaixo. Sem emoji.
+function iconeVeiculo(v, status, selecionado) {
+  const cor = STATUS[status].cor;
+  const anel = selecionado ? "box-shadow:0 0 0 3px #facc15,0 2px 8px rgba(16,29,66,.6)" : "box-shadow:0 2px 8px rgba(16,29,66,.55)";
+  return L.divIcon({
+    className: "",
+    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+      <div style="width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${cor};border:2.5px solid #fff;${anel};display:flex;align-items:center;justify-content:center">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" style="transform:rotate(45deg)">
+          <path d="M4 16.5v-4.2c0-.8.5-1.5 1.2-1.8L6.6 7c.3-.7 1-1.2 1.8-1.2h7.2c.8 0 1.5.5 1.8 1.2l1.4 3.5c.7.3 1.2 1 1.2 1.8v4.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>
+          <path d="M3.5 16.5h17" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="7.2" cy="17.8" r="1.7" fill="#fff"/><circle cx="16.8" cy="17.8" r="1.7" fill="#fff"/>
+        </svg>
+      </div>
+      <div style="background:rgba(16,29,66,.94);color:#fff;border-radius:999px;padding:1px 7px;font:700 10.5px system-ui,sans-serif;white-space:nowrap;letter-spacing:.3px">${escapeHtml(v.placa || v.id)}</div>
+    </div>`,
+    iconSize: [56, 50],
+    iconAnchor: [28, 34],
+  });
+}
+
 function fencePoints(base) {
   return (Array.isArray(base?.vertices) ? base.vertices : [])
     .filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))
@@ -35,6 +73,9 @@ export default function MapaGeralEixo({ canEdit }) {
   const [cobliStatus, setCobliStatus] = useState(null);
   const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
+  const [veiculoSel, setVeiculoSel] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState("");
+  const [buscaPlaca, setBuscaPlaca] = useState("");
 
   useEffect(() => {
     if (!canEdit) return undefined;
@@ -128,53 +169,55 @@ export default function MapaGeralEixo({ canEdit }) {
   }, [ready, mostrar.presenca, presenca]);
 
   // Veículos da telemetria Cobli (posicoes_cobli, sincronizado a cada
-  // 2 minutos pela Cloud Function). Ícone de carro com a placa; verde com
-  // ignição ligada, cinza desligado; selo de desatualizado se a posição
-  // tiver mais de 15 minutos.
+  // 2 minutos). Clicar seleciona e abre o painel com tudo do veículo.
   useEffect(() => {
     if (!ready || !layersRef.current.veiculos) return;
     const layer = layersRef.current.veiculos;
     layer.clearLayers();
     if (!mostrar.veiculos) return;
     const agora = Date.now();
+    const busca = buscaPlaca.toUpperCase().replace(/[^A-Z0-9]/g, "");
     for (const v of veiculos) {
-      if (!Number.isFinite(v.latitude) || !Number.isFinite(v.longitude)) continue;
-      const posicaoEm = v.posicaoEm ? new Date(v.posicaoEm).getTime() : NaN;
-      const desatualizado = !Number.isFinite(posicaoEm) || agora - posicaoEm > 15 * 60 * 1000;
-      const cor = desatualizado ? "#94a3b8" : v.ignicaoLigada ? "#16a34a" : "#475569";
-      const icone = L.divIcon({
-        className: "",
-        html: `<div style="display:flex;flex-direction:column;align-items:center;gap:1px">
-          <div style="width:26px;height:26px;border-radius:50%;background:${cor};border:2.5px solid #fff;box-shadow:0 1px 6px rgba(16,29,66,.55);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px">🚗</div>
-          <div style="background:rgba(16,29,66,.92);color:#fff;border-radius:999px;padding:1px 7px;font:700 10.5px system-ui,sans-serif;white-space:nowrap">${escapeHtml(v.placa || v.id)}</div>
-        </div>`,
-        iconSize: [52, 44],
-        iconAnchor: [26, 22],
-      });
-      const quando = Number.isFinite(posicaoEm)
-        ? new Date(posicaoEm).toLocaleString("pt-BR")
-        : "não informado";
-      const cadastro = cadastroVeiculos[v.id];
-      const infoCadastro = cadastro
-        ? `Cadastro Farol: ${escapeHtml([cadastro.Marca, cadastro.Modelo, cadastro["Ano Modelo"] || cadastro.Ano].filter(Boolean).join(" ") || "veículo cadastrado")}` +
-          `${cadastro.Unidade || cadastro.Base ? ` · ${escapeHtml(cadastro.Unidade || cadastro.Base)}` : ""}<br/>`
-        : `⚠️ Placa não encontrada no cadastro de veículos do Farol<br/>`;
-      L.marker([v.latitude, v.longitude], { icon: icone, zIndexOffset: 500 })
-        .bindPopup(
-          `<strong>${escapeHtml(v.placa || v.id)}</strong> ${escapeHtml([v.marca, v.modelo].filter(Boolean).join(" "))}<br/>` +
-          `${v.ignicaoLigada ? "Ignição ligada" : "Ignição desligada"}` +
-          `${Number.isFinite(v.velocidadeKmh) ? ` · ${Math.round(v.velocidadeKmh)} km/h` : ""}<br/>` +
-          `${v.ultimoMotorista ? `Último motorista: ${escapeHtml(v.ultimoMotorista)}<br/>` : ""}` +
-          `Posição de ${quando}${desatualizado ? " (desatualizada)" : ""}<br/>` + infoCadastro + `Fonte: Cobli`,
-        )
+      const status = statusVeiculo(v, agora);
+      if (status === "semPosicao") continue;
+      if (filtroStatus && status !== filtroStatus) continue;
+      if (busca && !String(v.id).includes(busca)) continue;
+      L.marker([v.latitude, v.longitude], {
+        icon: iconeVeiculo(v, status, veiculoSel === v.id),
+        zIndexOffset: veiculoSel === v.id ? 900 : 500,
+      })
+        .on("click", () => setVeiculoSel(v.id))
         .addTo(layer);
     }
-  }, [ready, mostrar.veiculos, veiculos, cadastroVeiculos]);
+  }, [ready, mostrar.veiculos, veiculos, veiculoSel, filtroStatus, buscaPlaca]);
 
   const cercasValidas = useMemo(
     () => bases.filter((b) => fencePoints(b).length >= 3).length,
     [bases],
   );
+
+  const agoraDash = Date.now();
+  const contadores = useMemo(() => {
+    const c = { total: veiculos.length, movimento: 0, paradoLigado: 0, desligado: 0, desatualizado: 0, semPosicao: 0, semMotorista: 0, foraCadastro: 0 };
+    for (const v of veiculos) {
+      c[statusVeiculo(v, agoraDash)] += 1;
+      if (v.ignicaoLigada && !v.ultimoMotorista) c.semMotorista += 1;
+      if (!cadastroVeiculos[v.id]) c.foraCadastro += 1;
+    }
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [veiculos, cadastroVeiculos]);
+  const portes = useMemo(() => {
+    const m = {};
+    for (const v of veiculos) {
+      const cad = cadastroVeiculos[v.id] || {};
+      const porte = cad.Porte || cad.Categoria || cad.Classe || v.porteCobli || v.tipoVeiculo || "Não informado";
+      m[porte] = (m[porte] || 0) + 1;
+    }
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  }, [veiculos, cadastroVeiculos]);
+  const detalhe = veiculos.find((v) => v.id === veiculoSel) || null;
+  const detalheCadastro = detalhe ? cadastroVeiculos[detalhe.id] : null;
 
   if (!canEdit) {
     return (
@@ -218,6 +261,29 @@ export default function MapaGeralEixo({ canEdit }) {
           Malha Piracicaba–Panorama · 1.273 km · 12 rodovias
         </span>
       </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+        {[["", `Todos (${contadores.total})`, "#101d42"],
+          ["movimento", `Em movimento (${contadores.movimento})`, STATUS.movimento.cor],
+          ["paradoLigado", `Parados ligados (${contadores.paradoLigado})`, STATUS.paradoLigado.cor],
+          ["desligado", `Desligados (${contadores.desligado})`, STATUS.desligado.cor],
+          ["desatualizado", `Desatualizados (${contadores.desatualizado})`, STATUS.desatualizado.cor],
+        ].map(([chave, rotulo, cor]) => (
+          <button key={chave || "todos"} type="button" onClick={() => setFiltroStatus(chave)}
+            style={{ border: `2px solid ${cor}`, background: filtroStatus === chave ? cor : "#fff",
+              color: filtroStatus === chave ? "#fff" : cor, borderRadius: 999, padding: "4px 12px",
+              fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            {rotulo}
+          </button>
+        ))}
+        <input value={buscaPlaca} onChange={(e) => setBuscaPlaca(e.target.value)}
+          placeholder="Buscar placa…" aria-label="Buscar placa"
+          style={{ padding: "5px 10px", borderRadius: 999, border: "1.5px solid #cbd5e1", fontSize: 13 }} />
+        <span style={{ color: "#475569", fontSize: 13, alignSelf: "center" }}>
+          Ligados sem motorista identificado: <strong>{contadores.semMotorista}</strong>
+          {" · "}Fora do cadastro Farol: <strong>{contadores.foraCadastro}</strong>
+          {portes.length ? <>{" · "}Porte: {portes.map(([p, n]) => `${p} (${n})`).join(" · ")}</> : null}
+        </span>
+      </div>
       {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
       <p style={{ color: "#475569", fontSize: 13, margin: "0 0 10px" }}>
         {cobliStatus?.ultimoErro
@@ -237,7 +303,55 @@ export default function MapaGeralEixo({ canEdit }) {
                 : null}</>
           : null}
       </p>
-      <div ref={hostRef} style={{ height: "72vh", minHeight: 480, borderRadius: 14, overflow: "hidden" }} />
+      <div style={{ display: "flex", gap: 12, alignItems: "stretch", flexWrap: "wrap" }}>
+        <div ref={hostRef} style={{ flex: "1 1 560px", height: "72vh", minHeight: 480, borderRadius: 14, overflow: "hidden" }} />
+        {detalhe ? (
+          <aside style={{ flex: "0 1 320px", minWidth: 270, border: "1.5px solid #e2e8f0", borderRadius: 14, padding: 16, background: "#f8fafc" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "#101d42" }}>{detalhe.placa || detalhe.id}</div>
+                <div style={{ color: "#475569", fontSize: 13 }}>
+                  {[detalhe.marca, detalhe.modelo].filter(Boolean).join(" ") || "Veículo Cobli"}
+                </div>
+              </div>
+              <button type="button" onClick={() => setVeiculoSel("")} aria-label="Fechar detalhe"
+                style={{ border: "none", background: "none", fontSize: 18, cursor: "pointer", color: "#64748b" }}>✕</button>
+            </div>
+            <p style={{ margin: "10px 0", fontWeight: 700, color: STATUS[statusVeiculo(detalhe)].cor }}>
+              ● {STATUS[statusVeiculo(detalhe)].rotulo}
+              {Number.isFinite(detalhe.velocidadeKmh) ? ` · ${Math.round(detalhe.velocidadeKmh)} km/h` : ""}
+            </p>
+            <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "5px 12px", fontSize: 13.5, margin: 0 }}>
+              <dt style={{ color: "#64748b" }}>Motorista</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }}>{detalhe.ultimoMotorista || "Não identificado"}</dd>
+              <dt style={{ color: "#64748b" }}>Ignição</dt>
+              <dd style={{ margin: 0 }}>{detalhe.ignicaoLigada ? "Ligada" : "Desligada"}</dd>
+              <dt style={{ color: "#64748b" }}>Posição de</dt>
+              <dd style={{ margin: 0 }}>{detalhe.posicaoEm ? new Date(detalhe.posicaoEm).toLocaleString("pt-BR") : "—"}</dd>
+              <dt style={{ color: "#64748b" }}>Precisão GPS</dt>
+              <dd style={{ margin: 0 }}>{Number.isFinite(detalhe.precisaoMetros) ? `${Math.round(detalhe.precisaoMetros)} m` : "—"}</dd>
+              <dt style={{ color: "#64748b" }}>Coordenadas</dt>
+              <dd style={{ margin: 0 }}>{detalhe.latitude?.toFixed(5)}, {detalhe.longitude?.toFixed(5)}</dd>
+              <dt style={{ color: "#64748b" }}>Cadastro Farol</dt>
+              <dd style={{ margin: 0 }}>{detalheCadastro
+                ? [detalheCadastro.Marca, detalheCadastro.Modelo, detalheCadastro["Ano Modelo"] || detalheCadastro.Ano].filter(Boolean).join(" ") || "Cadastrado"
+                : "⚠️ Não cadastrado"}</dd>
+              {detalheCadastro?.Unidade || detalheCadastro?.Base ? (<>
+                <dt style={{ color: "#64748b" }}>Unidade/Base</dt>
+                <dd style={{ margin: 0 }}>{detalheCadastro.Unidade || detalheCadastro.Base}</dd>
+              </>) : null}
+              {detalhe.porteCobli || detalhe.tipoVeiculo ? (<>
+                <dt style={{ color: "#64748b" }}>Porte/Tipo</dt>
+                <dd style={{ margin: 0 }}>{[detalhe.porteCobli, detalhe.tipoVeiculo].filter(Boolean).join(" · ")}</dd>
+              </>) : null}
+            </dl>
+            <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 12 }}>
+              Histórico de posições, velocidade e motorista identificado entram neste painel
+              assim que a API Cobli voltar a responder (chamado em andamento).
+            </p>
+          </aside>
+        ) : null}
+      </div>
       <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 10 }}>
         Base Google Satélite híbrido (ruas, cidades e rodovias). Linhas amarelas: SP-225 e SP-310;
         roxas: demais trechos da concessão. Traçado oficial da ARTESP (dados abertos, KMZ Eixo) — não substitui o

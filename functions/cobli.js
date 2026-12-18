@@ -120,6 +120,12 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           ultimoMotorista: String(
             veiculo.last_driver?.name || veiculo.last_driver || "",
           ),
+          motoristaIdentificado: Boolean(veiculo.last_driver?.name || veiculo.last_driver),
+          porteCobli: String(veiculo.size || ""),
+          tipoVeiculo: String(veiculo.vehicle_type || ""),
+          limiteVelocidadeKmh: Number.isFinite(veiculo.speed_limit_in_kmh)
+            ? veiculo.speed_limit_in_kmh
+            : null,
           latitude: telemetria.latitude,
           longitude: telemetria.longitude,
           velocidadeKmh: Number.isFinite(telemetria.speed) ? telemetria.speed : null,
@@ -136,6 +142,21 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
         { merge: true },
       );
       noBatch += 1;
+      if (telemetria.ignition_on === true && Number(telemetria.speed) > 5) {
+        batch.set(
+          db.collection("posicoes_cobli").doc(id)
+            .collection("historico").doc(String(Date.now())),
+          {
+            latitude: telemetria.latitude,
+            longitude: telemetria.longitude,
+            velocidadeKmh: Number.isFinite(telemetria.speed) ? telemetria.speed : null,
+            ignicaoLigada: true,
+            motorista: String(veiculo.last_driver?.name || veiculo.last_driver || ""),
+            posicaoEm: telemetria.updated_at || null,
+            registradoEm: FieldValue.serverTimestamp(),
+          },
+        );
+      }
     }
     if (noBatch) {
       await batch.commit();
