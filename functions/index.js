@@ -145,7 +145,7 @@ exports.statusCobli=onRequest({region:"us-central1",cors:true,maxInstances:2},as
 // 8 dias; o relatório semanal (segunda) sai do Mapa geral, top 10 leves
 // (110 km/h) e pesados (90 km/h).
 exports.sincronizarVelocidadeCobli=onSchedule(
- {schedule:"every day 06:00",timeZone:"America/Sao_Paulo",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
+ {schedule:"every 2 hours",timeZone:"America/Sao_Paulo",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
  async()=>{
   try{
    const resumo=await sincronizarEventosVelocidade(db,cobliApiKey.value(),FieldValue);
@@ -197,6 +197,9 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
    velocidadeKmh:Number.isFinite(v.velocidadeKmh)?v.velocidadeKmh:null,
    ignicaoLigada:v.ignicaoLigada===true,
    motorista:v.ultimoMotorista||"",posicaoEm:v.posicaoEm||null,porteCobli:v.porteCobli||"",tipoVeiculo:v.tipoVeiculo||"",
+   anoModelo:v.anoModelo||"",combustivel:v.combustivel||"",
+   motoristaMatricula:v.motoristaMatricula||"",direcaoGraus:v.direcaoGraus??null,
+   precisaoMetros:v.precisaoMetros??null,gpsStatus:v.gpsStatus||"",
    paradoLigadoDesde:v.paradoLigadoDesde||null,
   };}).filter(v=>v.latitude!==null);
   // Painéis do link (Power BI): ociosidade, sem posição, sem
@@ -235,6 +238,15 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   }
   const topVelocidade=Object.values(porPlaca)
     .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
+  const porCondutor={};
+  for(const d of evSnap.docs){const e=d.data();
+    if((e.duracaoSegundos||0)<30||!e.motorista)continue;
+    porCondutor[e.motorista]=porCondutor[e.motorista]||{motorista:e.motorista,eventos:0,maxima:0};
+    porCondutor[e.motorista].eventos+=1;
+    porCondutor[e.motorista].maxima=Math.max(porCondutor[e.motorista].maxima,e.velocidadeKmh||0);
+  }
+  const topVelocidadeCondutores=Object.values(porCondutor)
+    .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
   const basesSnap=await db.collection("bases_operacionais").get().catch(()=>({docs:[]}));
   const bases=basesSnap.docs.map(d=>{const b=d.data();return{nome:b.nome||"",vertices:b.vertices||[]};});
   const postosSnap=await db.collection("postos_combustivel").get().catch(()=>({docs:[]}));
@@ -246,7 +258,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     precoDieselS10:p.precoDieselS10||null,precoDieselS500:p.precoDieselS500||null,
     precoAtualizadoEm:p.precoAtualizadoEm||null};})
     .filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
-  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,bases,postos,
+  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,bases,postos,
     geradoEm:new Date().toISOString()});
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });

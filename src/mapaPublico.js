@@ -112,11 +112,23 @@ function desenharMapa() {
     if (busca && !`${v.placa} ${v.motorista}`.toUpperCase().includes(busca)) continue;
     mostrados += 1;
     L.marker([v.latitude, v.longitude], { icon: iconeVeiculo(v, status) })
-      .bindPopup(`<strong>${esc(v.placa)}</strong> ${esc([v.marca, v.modelo].filter(Boolean).join(" "))}<br/>`
-        + `${v.ignicaoLigada ? "Ignição ligada" : "Ignição desligada"}`
-        + `${Number.isFinite(v.velocidadeKmh) ? ` · ${Math.round(v.velocidadeKmh)} km/h` : ""}<br/>`
-        + `${v.motorista ? `Motorista: ${esc(v.motorista)}<br/>` : "Sem identificação<br/>"}`
-        + `Posição de ${v.posicaoEm ? new Date(v.posicaoEm).toLocaleString("pt-BR") : "—"}`)
+      .bindPopup(`<div style="min-width:230px;font-size:13px">
+        <strong style="font-size:16px">${esc(v.placa)}</strong>
+        ${esc([v.marca, v.modelo, v.anoModelo].filter(Boolean).join(" "))}<br/>
+        <strong>Status:</strong> ${{ movimento: "Em movimento", paradoLigado: "Parado com ignição ligada",
+          desligado: "Desligado", desatualizado: "Posição desatualizada" }[status]}<br/>
+        <strong>Motorista:</strong> ${v.motorista ? esc(v.motorista) : "Não identificado"}
+        ${v.motoristaMatricula ? ` (matrícula ${esc(v.motoristaMatricula)})` : ""}<br/>
+        <strong>Ignição:</strong> ${v.ignicaoLigada ? "ligada" : "desligada"}
+        ${Number.isFinite(v.velocidadeKmh) ? ` · <strong>${Math.round(v.velocidadeKmh)} km/h</strong>` : ""}<br/>
+        ${v.paradoLigadoDesde && status === "paradoLigado"
+          ? `<strong>Parado ligado há:</strong> ${Math.max(0, Math.floor((Date.now() - new Date(v.paradoLigadoDesde).getTime()) / 60000))} min<br/>` : ""}
+        ${v.porteCobli || v.tipoVeiculo ? `<strong>Porte/tipo:</strong> ${esc([v.porteCobli, v.tipoVeiculo].filter(Boolean).join(" · "))}<br/>` : ""}
+        ${v.combustivel ? `<strong>Combustível:</strong> ${esc(v.combustivel)}<br/>` : ""}
+        <strong>Posição:</strong> ${v.posicaoEm ? new Date(v.posicaoEm).toLocaleString("pt-BR") : "—"}
+        ${Number.isFinite(v.precisaoMetros) ? ` (±${Math.round(v.precisaoMetros)} m)` : ""}<br/>
+        <strong>Coordenadas:</strong> ${v.latitude.toFixed(5)}, ${v.longitude.toFixed(5)}
+        </div>`)
       .addTo(layer);
   }
   document.getElementById("status").textContent =
@@ -133,33 +145,39 @@ function desenharPaineis() {
   document.getElementById("painel-ociosidade").innerHTML =
     `<h2>Ociosidade da frota — alerta</h2><p>${dados.ociosos.length} veículo(s) parados com ignição ligada há mais de 15 min · ligar para o motorista e verificar</p>`
     + (dados.ociosos.length
-      ? dados.ociosos.slice(0, 10).map((o, i) => cartao(i + 1, o.placa,
+      ? dados.ociosos.map((o, i) => cartao(i + 1, o.placa,
           o.motorista || "Sem identificação", `${o.minutos} min${o.minutos > 15 ? " ⚠️" : ""}`, o.minutos > 15)).join("")
-        + (dados.ociosos.length > 10 ? `<p>…e mais ${dados.ociosos.length - 10} veículo(s) parados ligados.</p>` : "")
+
       : `<div class="vazio">Ninguém acima de 15 minutos parado ligado. ✅</div>`);
 
   document.getElementById("painel-semposicao").innerHTML =
     `<h2>Sem posicionar há mais de 48 horas</h2><p>${dados.semPosicao.length} veículo(s) · ação: verificar veículo/dispositivo e fazer a troca</p>`
     + (dados.semPosicao.length
-      ? dados.semPosicao.slice(0, 10).map((v, i) => cartao(i + 1, v.placa, v.modelo,
+      ? dados.semPosicao.map((v, i) => cartao(i + 1, v.placa, v.modelo,
           v.posicaoEm ? new Date(v.posicaoEm).toLocaleDateString("pt-BR") : "nunca posicionou", true)).join("")
-        + (dados.semPosicao.length > 10 ? `<p>…e mais ${dados.semPosicao.length - 10} veículo(s).</p>` : "")
+
       : `<div class="vazio">Todos posicionando nas últimas 48h. ✅</div>`);
 
   document.getElementById("painel-semidentificacao").innerHTML =
     `<h2>Rodando sem identificação</h2><p>${dados.semIdentificacao.length} veículo(s) em movimento sem motorista identificado — irregular</p>`
     + (dados.semIdentificacao.length
-      ? dados.semIdentificacao.slice(0, 10).map((v, i) =>
+      ? dados.semIdentificacao.map((v, i) =>
           cartao(i + 1, v.placa, "em movimento sem identificação", `${v.velocidadeKmh} km/h`, true)).join("")
       : `<div class="vazio">Nenhum veículo rodando sem identificação. ✅</div>`);
 
   document.getElementById("painel-velocidade").innerHTML =
-    `<h2>Top 10 velocidade</h2><p>Eventos acima do limite por 30s+ (leves 110 · pesados 90), histórico acumulado</p>`
+    `<h2>Top 10 velocidade</h2><p>Eventos acima do limite por 30s+ (leves 110 · pesados 90), contabilizando automaticamente ao longo do dia</p>`
+    + `<h3 style="margin:10px 0 8px">Por veículo</h3>`
     + (dados.topVelocidade.length
       ? dados.topVelocidade.map((v, i) => cartao(i + 1, v.placa,
           `${v.motorista || "Sem identificação"} · máxima ${Math.round(v.maxima)} km/h`,
           `${v.eventos} evento(s)`, true)).join("")
-      : `<div class="vazio">Sem eventos de velocidade registrados ainda.</div>`);
+      : `<div class="vazio">Sem eventos de velocidade registrados ainda.</div>`)
+    + `<h3 style="margin:18px 0 8px">Por condutor</h3>`
+    + ((dados.topVelocidadeCondutores || []).length
+      ? dados.topVelocidadeCondutores.map((c, i) => cartao(i + 1, c.motorista,
+          `máxima ${Math.round(c.maxima)} km/h`, `${c.eventos} evento(s)`, true)).join("")
+      : `<div class="vazio">Sem eventos por condutor ainda.</div>`);
 }
 
 async function carregar() {
@@ -265,7 +283,7 @@ function miniMapa(id, itens, cor) {
   const { m, layer } = miniMapas[id];
   layer.clearLayers();
   const pontos = [];
-  itens.slice(0, 10).forEach((item, i) => {
+  itens.forEach((item, i) => {
     if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) return;
     pontos.push([item.latitude, item.longitude]);
     L.marker([item.latitude, item.longitude], { icon: L.divIcon({ className: "",
