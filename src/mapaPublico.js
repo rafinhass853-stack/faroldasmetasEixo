@@ -9,7 +9,7 @@ import malha from "./data/malhaEixo.json";
 // velocidade. Clicar numa aba pausa a rotação naquele slide.
 
 const map = L.map("map").setView([-22.2, -49.2], 7);
-googleHybrid(map).catch(() => {
+googleHybrid(L, map).catch(() => {
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "© OpenStreetMap",
   }).addTo(map);
