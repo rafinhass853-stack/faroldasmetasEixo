@@ -121,3 +121,22 @@ exports.sincronizarCobli=onSchedule(
   }
  }
 );
+
+// Diagnóstico público da integração Cobli: só contadores e horário da
+// última sincronização/erro. Sem chave, sem placas, sem posições.
+exports.statusCobli=onRequest({region:"us-central1",cors:true,maxInstances:2},async(req,res)=>{
+ try{
+  const snap=await db.collection("integracoes").doc("cobli").get();
+  const d=snap.exists?snap.data():{};
+  const ts=(v)=>v?.toDate?v.toDate().toISOString():null;
+  return res.json({
+   ultimaSincronizacaoEm:ts(d.ultimaSincronizacaoEm),
+   veiculosNaCobli:d.veiculosNaCobli??null,
+   posicoesGravadas:d.posicoesGravadas??null,
+   semPosicao:d.semPosicao??null,
+   erros:d.erros??null,
+   ultimoErroEm:ts(d.ultimoErroEm),
+   ultimoErro:d.ultimoErro??null,
+  });
+ }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
+});
