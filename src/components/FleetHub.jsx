@@ -9,7 +9,7 @@ const MultasGestao = lazy(() => import("./MultasGestao.jsx"));
 const ReservasGestao = lazy(() => import("./ReservasGestao.jsx"));
 const SolicitacoesGestao = lazy(() => import("./SolicitacoesGestao.jsx"));
 const FleetModuleWorkspace = lazy(() => import("./FleetModuleWorkspace.jsx"));
-const VehicleImport = lazy(() => import("./VehicleImport"));
+const VehicleImport = lazy(() => import("./CadastroVeiculosCrlv"));
 const CarregandoModulo = () => <p className="feedback">Carregando módulo…</p>;
 import KpiCards from "./ui/KpiCards.jsx";
 import SlideOverDrawer from "./ui/SlideOverDrawer.jsx";

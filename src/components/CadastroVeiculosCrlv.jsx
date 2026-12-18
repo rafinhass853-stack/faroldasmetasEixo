@@ -1,0 +1,194 @@
+import { Suspense, lazy, useEffect, useState } from "react";
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
+import { getMetadata, ref, uploadBytesResumable } from "firebase/storage";
+import { db, storage } from "../services/firebase";
+import { readCrlvPdf } from "../utils/crlvPdf";
+
+// Cadastro de veículos simplificado (decisão do Rafael): só informações
+// do CRLV. Cadastrar ou atualizar = subir o anexo do CRLV (PDF); o
+// sistema lê placa, RENAVAM, chassi, modelo, anos, cor, combustível,
+// espécie/tipo, categoria, exercício e proprietário direto do documento,
+// preserva o PDF no Storage com histórico de versões e amarra a placa
+// em documentacao_veiculos (base que app/reserva/checklist consultam).
+// Para lote, o importador ZIP de CRLVs continua abaixo.
+
+const CrlvZipImporter = lazy(() => import("./CrlvZipImporter.jsx"));
+const placaId = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+async function sha256(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export default function CadastroVeiculosCrlv({ canEdit }) {
+  const [rows, setRows] = useState([]);
+  const [previa, setPrevia] = useState([]);
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [busca, setBusca] = useState("");
+
+  async function load() {
+    if (!canEdit) return;
+    try {
+      const s = await getDocs(collection(db, "veiculos"));
+      setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(a.placa || a.id).localeCompare(String(b.placa || b.id))));
+    } catch (e) { setInfo(e.message); }
+  }
+  useEffect(() => { load(); }, [canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function analisar(files) {
+    const lista = [...files].filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+    if (!lista.length) { setInfo("Selecione o PDF do CRLV."); return; }
+    setBusy(true); setInfo("Lendo CRLV…");
+    try {
+      const itens = [];
+      for (const file of lista) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const dados = await readCrlvPdf(bytes);
+        itens.push({ file, bytes, dados, existe: rows.some((r) => placaId(r.placa || r.id) === dados.placa) });
+      }
+      setPrevia(itens);
+      setInfo(`${itens.length} CRLV(s) lido(s). Confira e confirme para cadastrar/atualizar.`);
+    } catch (e) {
+      setInfo(`Não consegui ler o CRLV: ${e.message}`);
+    } finally { setBusy(false); }
+  }
+
+  async function confirmar() {
+    if (!canEdit || busy || !previa.length) return;
+    setBusy(true);
+    let salvos = 0;
+    const erros = [];
+    for (const { file, bytes, dados } of previa) {
+      try {
+        if (dados.incompletos?.length) throw new Error(`campos não lidos: ${dados.incompletos.join(", ")}`);
+        const id = dados.placa;
+        const checksum = await sha256(bytes);
+        const storagePath = `veiculos/${id}/crlv/${checksum}.pdf`;
+        const objectRef = ref(storage, storagePath);
+        let jaExiste = false;
+        try { await getMetadata(objectRef); jaExiste = true; }
+        catch (e) { if (e.code !== "storage/object-not-found") throw e; }
+        if (!jaExiste) {
+          const task = uploadBytesResumable(objectRef, bytes, {
+            contentType: "application/pdf",
+            customMetadata: { sha256: checksum, placa: id, exercicio: dados.exercicioCrlv },
+          });
+          await new Promise((ok, fail) => task.on("state_changed", null, fail, ok));
+        }
+        const patch = {
+          placa: id,
+          renavam: dados.renavam, chassi: dados.chassi,
+          modelo: dados.modelo, marca: dados.marca,
+          anoFabricacao: dados.anoFabricacao, anoModelo: dados.anoModelo,
+          cor: dados.cor, combustivel: dados.combustivel,
+          especieTipo: dados.especieTipo, categoria: dados.categoria,
+          carroceria: dados.carroceria, exercicioCrlv: dados.exercicioCrlv,
+          proprietarioCrlv: dados.proprietario, observacoesCrlv: dados.observacoesCrlv,
+          alertasCrlv: dados.alertas || [],
+          statusCrlv: dados.alertas?.length ? "A conferir — alertas" : "Aguardando conferência",
+          dadosCrlv: dados, origemCrlv: "Anexo CRLV", crlvAnexado: true,
+          atualizadoEm: new Date().toISOString(),
+        };
+        await setDoc(doc(db, "veiculos", id), patch, { merge: true });
+        // Base de placas do app/reserva/checklist, só com dados do CRLV.
+        await setDoc(doc(db, "documentacao_veiculos", id), {
+          placa: id, modelo: dados.modelo, marca: dados.marca,
+          combustivel: dados.combustivel, especieTipo: dados.especieTipo,
+          exercicioCrlv: dados.exercicioCrlv,
+          crlv: { storagePath, nome: file.name, sha256: checksum },
+          atualizadoEm: new Date().toISOString(),
+        }, { merge: true });
+        await setDoc(doc(db, "veiculos", id, "documentos", `crlv_${checksum}`), {
+          tipo: "crlv", nome: file.name, path: storagePath, sha256: checksum,
+          referencia: dados.exercicioCrlv, status: "Aguardando conferência",
+          alertas: dados.alertas || [], origem: "Anexo CRLV",
+          criadoEm: serverTimestamp(), criadoEmLocal: Date.now(),
+        }, { merge: true });
+        salvos += 1;
+      } catch (e) {
+        erros.push(`${file.name}: ${e.message}`);
+      }
+    }
+    setPrevia([]);
+    await load();
+    setInfo(`${salvos} veículo(s) cadastrado(s)/atualizado(s) pelo CRLV.${erros.length ? " Erros: " + erros.join(" | ") : ""}`);
+    setBusy(false);
+  }
+
+  if (!canEdit) return <section className="panel" style={{ padding: 20 }}><p>Entre com uma conta ADM.</p></section>;
+  const filtrados = rows.filter((r) =>
+    [r.placa, r.modelo, r.marca, r.renavam].some((v) =>
+      String(v || "").toUpperCase().includes(busca.toUpperCase())));
+
+  return (
+    <section className="panel" style={{ padding: 20 }}>
+      <h2>Cadastro de veículos — CRLV</h2>
+      <p style={{ color: "#475569" }}>
+        Simples assim: suba o <strong>PDF do CRLV</strong> e o veículo é cadastrado ou atualizado
+        com as informações do documento. Nada de preencher formulário.
+      </p>
+      <label className="field">
+        <span>Subir CRLV (PDF, um ou vários)</span>
+        <input type="file" accept=".pdf,application/pdf" multiple disabled={busy}
+          onChange={(e) => { analisar(e.target.files); e.target.value = ""; }} />
+      </label>
+      <p role="status">{info}</p>
+      {previa.length ? (
+        <div style={{ border: "1.5px solid #e2e8f0", borderRadius: 12, padding: 14, marginBottom: 14 }}>
+          {previa.map(({ dados, existe }, i) => (
+            <p key={i} style={{ margin: "4px 0", fontSize: 14 }}>
+              <strong>{dados.placa || "placa não lida"}</strong> · {dados.modelo} · {dados.anoFabricacao}/{dados.anoModelo}
+              {" · "}{dados.combustivel} · exercício {dados.exercicioCrlv}
+              {" · "}{existe ? "atualiza cadastro existente" : "novo cadastro"}
+              {dados.incompletos?.length ? ` · ⚠️ não lido: ${dados.incompletos.join(", ")}` : ""}
+              {dados.alertas?.length ? ` · ⚠️ ${dados.alertas.join("; ")}` : ""}
+            </p>
+          ))}
+          <button className="solid-btn" disabled={busy} onClick={confirmar}>
+            {busy ? "Gravando…" : "Confirmar cadastro pelo CRLV"}
+          </button>
+        </div>
+      ) : null}
+
+      <h3>Veículos cadastrados ({filtrados.length})</h3>
+      <input placeholder="Buscar placa, modelo ou RENAVAM" value={busca}
+        onChange={(e) => setBusca(e.target.value)} style={{ marginBottom: 12 }} />
+      <div className="driver-card-grid">
+        {filtrados.map((r) => (
+          <article className="driver-person-card" key={r.id}>
+            <div className="driver-card-identity">
+              <div className="driver-card-name">
+                <h4>{r.placa || r.id}</h4>
+                <p>{r.modelo || "Modelo não informado"}</p>
+              </div>
+            </div>
+            <div className="driver-card-details">
+              <div><small>EXERCÍCIO CRLV</small><b>{r.exercicioCrlv || "—"}</b></div>
+              <div><small>ANO</small><b>{[r.anoFabricacao, r.anoModelo].filter(Boolean).join("/") || "—"}</b></div>
+              <div><small>COMBUSTÍVEL</small><b>{r.combustivel || "—"}</b></div>
+              <div><small>COR</small><b>{r.cor || "—"}</b></div>
+              <div><small>ESPÉCIE/TIPO</small><b>{r.especieTipo || "—"}</b></div>
+              <div><small>RENAVAM</small><b>{r.renavam || "—"}</b></div>
+            </div>
+            <div className="driver-card-footer">
+              <label style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>
+                Atualizar subindo novo CRLV
+                <input type="file" accept=".pdf,application/pdf" disabled={busy} style={{ display: "none" }}
+                  onChange={(e) => { analisar(e.target.files); e.target.value = ""; }} />
+              </label>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <details style={{ marginTop: 20 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700 }}>Importar vários CRLVs de uma vez (ZIP)</summary>
+        <Suspense fallback={<p className="feedback">Carregando módulo…</p>}>
+          <CrlvZipImporter canEdit={canEdit} onImported={load} />
+        </Suspense>
+      </details>
+    </section>
+  );
+}
