@@ -72,6 +72,8 @@ export default function MapaGeralEixo({ canEdit }) {
   const [cadastroVeiculos, setCadastroVeiculos] = useState({});
   const [cobliStatus, setCobliStatus] = useState(null);
   const [eventosVelocidade, setEventosVelocidade] = useState([]);
+  const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
+  const [historicoVeiculo, setHistoricoVeiculo] = useState([]);
   const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
   const [veiculoSel, setVeiculoSel] = useState("");
@@ -211,12 +213,22 @@ export default function MapaGeralEixo({ canEdit }) {
     }
   }, [ready, veiculoSel, veiculos]);
 
+  useEffect(() => {
+    if (!canEdit || !veiculoSel) { setHistoricoVeiculo([]); return undefined; }
+    const un = onSnapshot(
+      query(collection(db, "posicoes_cobli", veiculoSel, "historico"),
+        orderBy("registradoEm", "desc"), limit(500)),
+      (s) => setHistoricoVeiculo(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => setHistoricoVeiculo([]));
+    return un;
+  }, [canEdit, veiculoSel]);
+
   const agoraDash = Date.now();
   const contadores = useMemo(() => {
     const c = { total: veiculos.length, movimento: 0, paradoLigado: 0, desligado: 0, desatualizado: 0, semPosicao: 0, semMotorista: 0, foraCadastro: 0 };
     for (const v of veiculos) {
       c[statusVeiculo(v, agoraDash)] += 1;
-      if (v.ignicaoLigada && !v.ultimoMotorista) c.semMotorista += 1;
+      if (statusVeiculo(v, agoraDash) === "movimento" && !v.ultimoMotorista) c.semMotorista += 1;
       if (!cadastroVeiculos[v.id]) c.foraCadastro += 1;
     }
     return c;
@@ -325,7 +337,7 @@ export default function MapaGeralEixo({ canEdit }) {
           placeholder="Buscar placa…" aria-label="Buscar placa"
           style={{ padding: "5px 10px", borderRadius: 999, border: "1.5px solid #cbd5e1", fontSize: 13 }} />
         <span style={{ color: "#475569", fontSize: 13, alignSelf: "center" }}>
-          Ligados sem motorista identificado: <strong>{contadores.semMotorista}</strong>
+          Rodando sem identificação: <strong>{contadores.semMotorista}</strong>
           {" · "}Fora do cadastro Farol: <strong>{contadores.foraCadastro}</strong>
           {portes.length ? <>{" · "}Porte: {portes.map(([p, n]) => `${p} (${n})`).join(" · ")}</> : null}
         </span>
@@ -407,10 +419,56 @@ export default function MapaGeralEixo({ canEdit }) {
                 ))}
               </div>
             ) : null}
-            <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 12 }}>
-              Histórico de posições, velocidade e motorista identificado entram neste painel
-              assim que a API Cobli voltar a responder (chamado em andamento).
-            </p>
+            <div style={{ marginTop: 14, borderTop: "1.5px solid #e2e8f0", paddingTop: 12 }}>
+              <label style={{ fontSize: 13.5, fontWeight: 700, color: "#101d42", display: "block", marginBottom: 8 }}>
+                Histórico do dia{" "}
+                <input type="date" value={dataHistorico} onChange={(e) => setDataHistorico(e.target.value)}
+                  style={{ padding: "4px 8px", borderRadius: 8, border: "1.5px solid #cbd5e1" }} />
+              </label>
+              {(() => {
+                const pontos = historicoVeiculo.filter((h) => {
+                  const quando = h.posicaoEm ? new Date(h.posicaoEm)
+                    : h.registradoEm?.toDate ? h.registradoEm.toDate() : null;
+                  return quando && quando.toISOString().slice(0, 10) === dataHistorico;
+                });
+                const eventos = eventosVelocidade.filter((e) =>
+                  e.placaId === detalhe.id && e.eventoEm
+                  && new Date(e.eventoEm).toISOString().slice(0, 10) === dataHistorico);
+                return (<>
+                  <p style={{ fontSize: 13, color: "#475569", margin: "0 0 6px" }}>
+                    Posições/velocidade: <strong>{pontos.length}</strong> registros
+                    {pontos.length ? ` · máx ${Math.round(Math.max(...pontos.map((h) => h.velocidadeKmh || 0)))} km/h` : ""}
+                  </p>
+                  {pontos.length ? (
+                    <ul style={{ margin: "0 0 10px", paddingLeft: 18, fontSize: 12.5, maxHeight: 150, overflowY: "auto" }}>
+                      {pontos.slice(0, 30).map((h) => (
+                        <li key={h.id}>
+                          {h.posicaoEm ? new Date(h.posicaoEm).toLocaleTimeString("pt-BR") : ""}
+                          {Number.isFinite(h.velocidadeKmh) ? ` · ${Math.round(h.velocidadeKmh)} km/h` : ""}
+                          {h.motorista ? ` · ${h.motorista}` : " · sem identificação"}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p style={{ fontSize: 12.5, color: "#64748b", margin: "0 0 10px" }}>
+                    Sem registros nesse dia (histórico grava com o veículo em movimento, assim que a API Cobli responder).</p>}
+                  <p style={{ fontSize: 13, color: "#475569", margin: "0 0 6px" }}>
+                    Eventos de velocidade: <strong>{eventos.length}</strong>
+                  </p>
+                  {eventos.length ? (
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5 }}>
+                      {eventos.map((e) => (
+                        <li key={e.id}>
+                          {new Date(e.eventoEm).toLocaleTimeString("pt-BR")} · {Math.round(e.velocidadeKmh || 0)} km/h
+                          {e.limiteKmh ? ` (limite ${e.limiteKmh})` : ""}
+                          {e.duracaoSegundos ? ` · ${e.duracaoSegundos}s` : ""}
+                          {e.motorista ? ` · ${e.motorista}` : " · sem identificação"}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </>);
+              })()}
+            </div>
           </aside>
         ) : null}
       </div>
