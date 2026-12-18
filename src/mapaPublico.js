@@ -194,10 +194,21 @@ function ligarRotacao() {
   clearInterval(rotacao);
   rotacao = setInterval(() => mostrarSlide(SLIDES[(slideAtual + 1) % SLIDES.length]), 20000);
 }
-document.querySelectorAll(".aba").forEach((a) => a.addEventListener("click", () => {
+let rotacaoAtiva = true;
+document.querySelectorAll(".aba[data-slide]").forEach((a) => a.addEventListener("click", () => {
   mostrarSlide(a.dataset.slide);
-  ligarRotacao();
+  if (rotacaoAtiva) ligarRotacao();
 }));
+document.getElementById("botao-rotacao").addEventListener("click", (e) => {
+  rotacaoAtiva = !rotacaoAtiva;
+  if (rotacaoAtiva) {
+    ligarRotacao();
+    e.target.textContent = "⏸ Pausar slides";
+  } else {
+    clearInterval(rotacao);
+    e.target.textContent = "▶ Ativar slides";
+  }
+});
 document.querySelectorAll(".filtro").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll(".filtro").forEach((x) => x.classList.remove("ativo"));
   b.classList.add("ativo");
