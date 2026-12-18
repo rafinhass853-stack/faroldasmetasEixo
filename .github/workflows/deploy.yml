@@ -60,6 +60,7 @@ jobs:
 
       - name: Grant runtime access to Cobli secret
         run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS"
           project_number=$(gcloud projects describe faroldasmetaseixo --format='value(projectNumber)')
           runtime_service_account="${project_number}-compute@developer.gserviceaccount.com"
           gcloud secrets add-iam-policy-binding COBLI_API_KEY \
