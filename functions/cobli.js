@@ -21,6 +21,7 @@
 // telemetria rodam em lotes pequenos para ficar bem abaixo disso.
 
 const BASE = "https://api.cobli.co";
+const CLIENTE_COBLI_REVISAO = "2026-12-18.2";
 const LIMITE_PAGINA = 2000;
 const LOTE_TELEMETRIA = 10;
 const ESPERA_RETRY_MS = 500;
@@ -231,6 +232,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   await db.collection("integracoes").doc("cobli").set(
     {
       ultimaSincronizacaoEm: FieldValue.serverTimestamp(),
+      clienteCobliRevisao: CLIENTE_COBLI_REVISAO,
       veiculosNaCobli: veiculos.length,
       posicoesGravadas: gravados,
       semPosicao,
