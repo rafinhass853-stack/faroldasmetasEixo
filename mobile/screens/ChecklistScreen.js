@@ -51,6 +51,12 @@ const PERGUNTAS = [
   ["documentos", "Documentos do veículo a bordo?", true],
   ["itensSeguranca", "Itens de segurança presentes (triângulo, extintor, macaco)?", true],
   ["semAvariasNovas", "Veículo sem avarias novas além das fotografadas?", false],
+  ["cintos", "Cintos de segurança funcionando?", true],
+  ["limpador", "Limpador de para-brisa e água do reservatório ok?", false],
+  ["semVazamento", "Sem vazamento visível (óleo, água, combustível)?", true],
+  ["painelSemAlerta", "Painel sem luz de alerta acesa?", true],
+  ["limpeza", "Interior limpo e sem objetos esquecidos?", false],
+  ["estepe", "Estepe presente e em condições de uso?", false],
 ];
 
 function formatarDataHora(data) {
@@ -173,8 +179,8 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
     if (!fotoConfirmacao) {
       setErro(
         tipo === "retirada"
-          ? "Tire a foto de confirmação do check-in (retirada) para concluir."
-          : "Tire a foto de confirmação do check-out (devolução) para concluir."
+          ? "Tire a foto do seu rosto para iniciar/concluir o checklist de retirada."
+          : "Tire a foto do seu rosto para concluir o checklist de devolução."
       );
       return;
     }
