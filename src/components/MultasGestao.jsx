@@ -521,11 +521,20 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       if (chave === "placa") {
         const veiculo = veiculos.find((v) => placaDe(v) === placaNorm(valor));
         if (veiculo) {
-          proximo.modeloVeiculo = veiculo.modelo || "";
-          if (!String(atual.centroCusto || "").trim() && veiculo.centroCusto)
-            proximo.centroCusto = veiculo.centroCusto;
-          if (!String(atual.locadora || "").trim() && veiculo.locadora)
-            proximo.locadora = veiculo.locadora;
+          proximo.modeloVeiculo = veiculo.modelo || veiculo["Modelo Completo"] || "";
+          const cc = veiculo.centroCusto || veiculo["Centro Custo"];
+          if (!String(atual.centroCusto || "").trim() && cc) proximo.centroCusto = cc;
+          const loc = veiculo.locadora || veiculo.Locadora;
+          if (!String(atual.locadora || "").trim() && loc) proximo.locadora = loc;
+          const unidade = veiculo.Unidade || veiculo["Base Operacional"] || veiculo.unidade;
+          if (!String(atual.unidade || "").trim() && unidade) proximo.unidade = unidade;
+          // Condutor vinculado ao veículo já entra como sugestão de infrator.
+          const condutorVinculado = veiculo.Condutor || veiculo.condutor;
+          const matriculaVinculada = veiculo["Matrícula"] || veiculo.matriculaCondutor;
+          if (condutorVinculado && !String(atual.condutor || "").trim()) {
+            proximo.condutor = condutorVinculado;
+            if (matriculaVinculada) proximo.matricula = String(matriculaVinculada).replace(/^'/, "");
+          }
         }
       }
       return sincronizarValores(atual, proximo, chave);

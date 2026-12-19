@@ -1096,3 +1096,47 @@ tr:hover td{background:#f8fbff}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:#c3cede;border-radius:999px;border:2px solid var(--eixo-bg)}
 ::-webkit-scrollbar-track{background:transparent}
+
+/* ===== Farol vibrante — cor sem medo (19/12/2026) ===== */
+body{background:
+  radial-gradient(900px 420px at 85% -10%,rgba(56,189,248,.35),transparent 60%),
+  radial-gradient(800px 400px at -10% 10%,rgba(167,139,250,.28),transparent 60%),
+  radial-gradient(700px 380px at 50% 110%,rgba(52,211,153,.22),transparent 60%),
+  var(--eixo-bg)!important;background-attachment:fixed!important}
+.page-heading .eyebrow{color:#db2777!important;font-weight:900;letter-spacing:1.6px}
+.page-heading .eyebrow i{background:linear-gradient(120deg,#f472b6,#db2777)!important;box-shadow:0 0 0 5px rgba(219,39,119,.16)!important}
+.home-filters button{
+  border-radius:999px!important;padding:11px 20px!important;font-weight:850!important;
+  border:1.5px solid #cbd5e1!important;background:#fff!important;color:#334155!important;
+  transition:all .15s ease;
+}
+.home-filters button:hover{transform:translateY(-1px);border-color:#38bdf8!important}
+.home-filters button.active{
+  background:linear-gradient(120deg,#1d7fd1,#7c3aed)!important;color:#fff!important;
+  border-color:transparent!important;box-shadow:0 10px 24px rgba(99,102,241,.4);
+}
+.menu-section-heading h2,.section-title h3{
+  background:linear-gradient(90deg,#101d42,#1d7fd1 55%,#db2777);
+  -webkit-background-clip:text;background-clip:text;color:transparent!important;
+  font-weight:900!important;
+}
+.menu-module-tile{border-top:5px solid transparent!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+1){border-top-color:#38bdf8!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+2){border-top-color:#f97316!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+3){border-top-color:#10b981!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+4){border-top-color:#ec4899!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+5){border-top-color:#8b5cf6!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+6){border-top-color:#ef4444!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+7){border-top-color:#14b8a6!important}
+.menu-module-grid .menu-module-tile:nth-child(8n+8){border-top-color:#6366f1!important}
+.driver-card-status.active{background:#dcfce7!important;color:#15803d!important}
+.driver-card-status.inactive{background:#fee2e2!important;color:#b42318!important}
+.home-kpis>div{border-radius:18px!important;color:#fff!important;border:0!important;
+  box-shadow:0 12px 28px rgba(16,29,66,.18)}
+.home-kpis>div:nth-child(1){background:linear-gradient(135deg,#38bdf8,#2563eb)!important}
+.home-kpis>div:nth-child(2){background:linear-gradient(135deg,#34d399,#059669)!important}
+.home-kpis>div:nth-child(3){background:linear-gradient(135deg,#fbbf24,#f97316)!important}
+.home-kpis>div:nth-child(4){background:linear-gradient(135deg,#f472b6,#db2777)!important}
+.home-kpis>div:nth-child(5){background:linear-gradient(135deg,#a78bfa,#7c3aed)!important}
+.home-kpis>div:nth-child(6){background:linear-gradient(135deg,#2dd4bf,#0d9488)!important}
+.home-kpis b,.home-kpis span,.home-kpis small{color:#fff!important}
