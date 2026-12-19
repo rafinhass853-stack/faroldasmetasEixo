@@ -210,7 +210,7 @@ export default function MapaGeralEixo({ canEdit }) {
     const layer = layersRef.current.postos;
     layer.clearLayers();
     if (!mostrar.postos) return;
-    const ICONES = { posto: "⛽", oficina: "🔧", borracharia: "🛞", lavador: "🚿", base: "🏢", sau: "🆘", outro: "📍" };
+    const ICONES = { posto: "", oficina: "", borracharia: "", lavador: "", base: "", sau: "", outro: "" };
     for (const posto of postos) {
       const lat = Number(posto.latitude), lng = Number(posto.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
@@ -223,7 +223,7 @@ export default function MapaGeralEixo({ canEdit }) {
       L.marker([lat, lng], { icon: L.divIcon({ className: "",
         html: `<div style="background:#b45309;color:#fff;border:2px solid #fff;border-radius:999px;
           padding:2px 9px;font:800 11px system-ui,sans-serif;white-space:nowrap;
-          box-shadow:0 2px 8px rgba(16,29,66,.5)">${ICONES[posto.tipo] || "📍"} ${escapeHtml(posto.nome || "Parceiro")}</div>`,
+          box-shadow:0 2px 8px rgba(16,29,66,.5)">${ICONES[posto.tipo] || ""} ${escapeHtml(posto.nome || "Parceiro")}</div>`,
         iconSize: [110, 24], iconAnchor: [55, 12] }) })
         .bindPopup(`<strong>${escapeHtml(posto.nome || "Parceiro")}</strong>${posto.cidade ? ` · ${escapeHtml(posto.cidade)}` : ""}`
           + `<br/>${escapeHtml(posto.rodovia || "")} km ${escapeHtml(posto.km || "—")} ${escapeHtml(posto.sentido || "")}`
@@ -520,7 +520,10 @@ export default function MapaGeralEixo({ canEdit }) {
   }
 
   const toggle = (chave, rotulo) => (
-    <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 600 }}>
+    <label style={{ display: "inline-flex", gap: 7, alignItems: "center", fontWeight: 700, fontSize: 13,
+      background: mostrar[chave] ? "#101d42" : "#fff", color: mostrar[chave] ? "#fff" : "#101d42",
+      border: "1px solid #E2E8F0", borderRadius: 999, padding: "7px 14px", cursor: "pointer",
+      boxShadow: "0 1px 2px rgba(16,29,66,.05)" }}>
       <input
         type="checkbox"
         checked={mostrar[chave]}
@@ -534,10 +537,10 @@ export default function MapaGeralEixo({ canEdit }) {
     <section className="panel" style={{ padding: 16 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center",
         background: "linear-gradient(120deg, #101d42 0%, #16295e 70%, #1d7fd1 130%)",
-        borderRadius: 18, padding: "16px 20px", marginBottom: 14, color: "#fff",
+        borderRadius: 14, padding: "10px 16px", marginBottom: 10, color: "#fff",
         boxShadow: "0 10px 28px rgba(16,29,66,.28)" }}>
         <span style={{ background: "#fff", color: "#101d42", borderRadius: 10,
-          padding: "5px 14px", fontWeight: 900, fontSize: 20, letterSpacing: ".5px" }}>
+          padding: "3px 12px", fontWeight: 900, fontSize: 17, letterSpacing: ".5px" }}>
           EIXO<span style={{ color: "#1d7fd1" }}>[SP]</span>
         </span>
         <span style={{ fontSize: 15, fontWeight: 700 }}>Mapa geral da frota</span>
@@ -569,7 +572,7 @@ export default function MapaGeralEixo({ canEdit }) {
             navigator.clipboard?.writeText(link).catch(() => {});
             window.prompt("Link compartilhado do Mapa geral (quem tiver o link vê e filtra):", link);
           }}>
-          🔗 Link compartilhado
+          Link compartilhado
         </button>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
@@ -580,17 +583,18 @@ export default function MapaGeralEixo({ canEdit }) {
           ["desatualizado", `Desatualizados (${contadores.desatualizado})`, STATUS.desatualizado.cor],
         ].map(([chave, rotulo, cor]) => (
           <button key={chave || "todos"} type="button" onClick={() => setFiltroStatus(chave)}
-            style={{ border: `1.5px solid ${cor}`, background: filtroStatus === chave ? cor : "#fff",
-              color: filtroStatus === chave ? "#fff" : cor, borderRadius: 14, padding: "10px 16px",
-              fontWeight: 800, fontSize: 14, cursor: "pointer", flex: "1 1 150px",
-              boxShadow: filtroStatus === chave ? "0 6px 16px rgba(16,29,66,.22)" : "0 2px 8px rgba(16,29,66,.06)",
-              transition: "all .15s ease" }}>
+            style={{ border: "1px solid #E2E8F0", background: filtroStatus === chave ? "#101d42" : "#F8FAFC",
+              color: filtroStatus === chave ? "#fff" : "#101d42", borderRadius: 12, padding: "10px 16px",
+              fontWeight: 700, fontSize: 14, cursor: "pointer", flex: "1 1 150px",
+              display: "inline-flex", alignItems: "center", gap: 8, justifyContent: "center",
+              boxShadow: "0 1px 2px rgba(16,29,66,.06)", transition: "all .15s ease" }}>
+            <span style={{ width: 9, height: 9, borderRadius: 999, background: cor, flexShrink: 0 }} />
             {rotulo}
           </button>
         ))}
         <input value={buscaPlaca} onChange={(e) => setBuscaPlaca(e.target.value)}
           placeholder="Buscar placa ou motorista…" aria-label="Buscar placa ou motorista"
-          style={{ padding: "5px 10px", borderRadius: 999, border: "1.5px solid #cbd5e1", fontSize: 13 }} />
+          style={{ height: 40, padding: "0 14px", borderRadius: 10, border: "1px solid #E2E8F0", fontSize: 13, minWidth: 220 }} />
         {[["semIdentificacao", "Sem identificação"], ["foraCadastro", "Fora do cadastro"],
           ["leve", "Leves"], ["pesado", "Pesados"]].map(([chave, rotulo]) => (
           <button key={chave} type="button"
@@ -610,7 +614,7 @@ export default function MapaGeralEixo({ canEdit }) {
       {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
       <p style={{ color: "#475569", fontSize: 13, margin: "0 0 10px" }}>
         {cobliStatus?.ultimoErro
-          ? <>⚠️ Última tentativa da Cobli falhou: {cobliStatus.ultimoErro}. </>
+          ? <>Última tentativa da Cobli falhou: {cobliStatus.ultimoErro}. </>
           : null}
         {cobliStatus?.ultimaSincronizacaoEm
           ? <>Cobli sincronizado às {cobliStatus.ultimaSincronizacaoEm.toDate
@@ -670,7 +674,7 @@ export default function MapaGeralEixo({ canEdit }) {
                     <dt style={{ color: "#64748b" }}>Parado ligado</dt>
                     <dd style={{ margin: 0, fontWeight: minutos > 15 ? 800 : 400,
                       color: minutos > 15 ? "#b45309" : "inherit" }}>
-                      há {minutos} min{minutos > 15 ? " ⚠️ acima de 15 min" : ""}
+                      há {minutos} min{minutos > 15 ? " acima de 15 min" : ""}
                     </dd>
                   </>) : null}
                 </>);
@@ -686,7 +690,7 @@ export default function MapaGeralEixo({ canEdit }) {
               <dt style={{ color: "#64748b" }}>Cadastro Farol</dt>
               <dd style={{ margin: 0 }}>{detalheCadastro
                 ? [detalheCadastro.Marca, detalheCadastro.Modelo, detalheCadastro["Ano Modelo"] || detalheCadastro.Ano].filter(Boolean).join(" ") || "Cadastrado"
-                : "⚠️ Não cadastrado"}</dd>
+                : "Não cadastrado"}</dd>
               {detalheCadastro?.Unidade || detalheCadastro?.Base ? (<>
                 <dt style={{ color: "#64748b" }}>Unidade/Base</dt>
                 <dd style={{ margin: 0 }}>{detalheCadastro.Unidade || detalheCadastro.Base}</dd>
@@ -819,7 +823,7 @@ export default function MapaGeralEixo({ canEdit }) {
         borderRadius: 14, padding: 14, marginTop: 14 }}>
         <h3 style={{ margin: "0 0 6px", color: "#92400e", fontSize: 15 }}>
           Parados com ignição ligada ({veiculos.filter((v) => statusVeiculo(v) === "paradoLigado").length})
-          {alertasOciosos.length ? ` · ⚠️ ${alertasOciosos.length} acima de 15 min` : ""}
+          {alertasOciosos.length ? ` · ${alertasOciosos.length} acima de 15 min` : ""}
         </h3>
         {veiculos.some((v) => statusVeiculo(v) === "paradoLigado") ? (
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, maxHeight: 180, overflowY: "auto" }}>
@@ -834,7 +838,7 @@ export default function MapaGeralEixo({ canEdit }) {
                       color: minutos > 15 ? "#b45309" : "#92400e", cursor: "pointer", fontSize: 13.5 }}>
                     {v.placa || v.id}
                   </button>
-                  {" "}parado ligado {minutos !== null ? <>há <strong>{minutos} min</strong>{minutos > 15 ? " ⚠️" : ""}</> : "(mensurando…)"}
+                  {" "}parado ligado {minutos !== null ? <>há <strong>{minutos} min</strong>{minutos > 15 ? " " : ""}</> : "(mensurando…)"}
                   {nomeMotorista(v) ? ` · ${nomeMotorista(v)}` : " · sem identificação"}
                 </li>
               ))}
@@ -845,7 +849,7 @@ export default function MapaGeralEixo({ canEdit }) {
         <section role="alert" style={{ border: "2px solid #d97706", background: "#fffbeb",
           borderRadius: 14, padding: 14, marginTop: 14 }}>
           <h3 style={{ margin: "0 0 6px", color: "#92400e", fontSize: 15 }}>
-            ⚠️ Parado com ignição ligada há mais de 15 minutos ({alertasOciosos.length})
+            Parado com ignição ligada há mais de 15 minutos ({alertasOciosos.length})
           </h3>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5 }}>
             {alertasOciosos.slice(0, 20).map(({ v, minutos }) => {
@@ -886,7 +890,7 @@ export default function MapaGeralEixo({ canEdit }) {
                 </li>
               ))}
             </ul>
-          ) : <p style={{ fontSize: 13.5, margin: 0 }}>Todos posicionando nas últimas 48h. ✅</p>}
+          ) : <p style={{ fontSize: 13.5, margin: 0 }}>Todos posicionando nas últimas 48h. </p>}
         </section>
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>Ociosidade acumulada — parado ligado</h3>
@@ -922,7 +926,7 @@ export default function MapaGeralEixo({ canEdit }) {
 
       <section style={{ border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14, marginTop: 14 }}>
         <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>
-          🤝 Parceiros comerciais e pontos de apoio ({postos.length}) — preços do dia
+          Parceiros comerciais e pontos de apoio ({postos.length}) — preços do dia
         </h3>
         <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 10px" }}>
           Cadastre parceiros comerciais: posto, oficina, borracharia, lavador, SAU e outros. Só nome e cidade são obrigatórios; com latitude/longitude, a cerca aparece no mapa. Nos postos, lance os preços diariamente.
@@ -946,13 +950,13 @@ export default function MapaGeralEixo({ canEdit }) {
           setNovoPosto({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
         }} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <select value={novoPosto.tipo} onChange={(e) => setNovoPosto({ ...novoPosto, tipo: e.target.value })}>
-            <option value="posto">⛽ Posto de combustível</option>
-            <option value="oficina">🔧 Oficina</option>
-            <option value="borracharia">🛞 Borracharia</option>
-            <option value="lavador">🚿 Lavador de veículos</option>
-            <option value="sau">🆘 SAU</option>
-            <option value="base">🏢 Base operacional</option>
-            <option value="outro">📍 Outro parceiro</option>
+            <option value="posto">Posto de combustível</option>
+            <option value="oficina">Oficina</option>
+            <option value="borracharia">Borracharia</option>
+            <option value="lavador">Lavador de veículos</option>
+            <option value="sau">SAU</option>
+            <option value="base">Base operacional</option>
+            <option value="outro">Outro parceiro</option>
           </select>
           <input required placeholder="Nome do parceiro *" value={novoPosto.nome}
             onChange={(e) => setNovoPosto({ ...novoPosto, nome: e.target.value })} />
@@ -1038,7 +1042,7 @@ export default function MapaGeralEixo({ canEdit }) {
                 </li>
               ))}
             </ul>
-          ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum veículo em movimento sem identificação agora. ✅</p>}
+          ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum veículo em movimento sem identificação agora. </p>}
         </section>
         {["Leve", "Pesado"].map((classe) => (
           <section key={classe} style={{ flex: "1 1 300px", border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>

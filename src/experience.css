@@ -1204,3 +1204,20 @@ body{background:
 .driver-accordion summary{color:#FACC15!important}
 .driver-read-field span{color:#93a7c9!important}
 .driver-read-field b{color:#eef3ff!important}
+
+/* Mapa geral corporativo limpo */
+.mapa-geral-hero{padding:14px 20px!important;border-radius:16px!important}
+.mapa-geral-hero h2{font-size:22px!important;margin:0!important}
+.mapa-geral-hero p{margin:2px 0 0!important;font-size:13px!important}
+.mapa-geral-contadores button{
+  background:#fff!important;border:1px solid #E2E8F0!important;border-radius:12px!important;
+  box-shadow:0 1px 2px rgba(16,29,66,.06)!important;color:#101d42!important}
+.mapa-geral-contadores button.ativo,.mapa-geral-contadores button.active{
+  background:#101d42!important;color:#fff!important;border-color:#101d42!important}
+.mapa-geral-camadas label{
+  display:inline-flex!important;align-items:center;gap:7px;background:#fff;
+  border:1px solid #E2E8F0;border-radius:999px;padding:7px 14px;cursor:pointer;
+  font-weight:700;font-size:13px;color:#101d42;box-shadow:0 1px 2px rgba(16,29,66,.05)}
+.mapa-geral-camadas label:has(input:checked){background:#101d42;color:#fff;border-color:#101d42}
+.mapa-geral-camadas input[type="checkbox"]{accent-color:#FACC15;width:15px;height:15px}
+.mapa-geral-busca input,.mapa-geral-busca button{height:40px!important;border-radius:10px!important}
