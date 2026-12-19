@@ -109,9 +109,8 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
     return () => { ativo = false; };
   }, [db]);
   const precoDe = (p) => {
-    const precos = p.precos || {};
-    const chave = { Diesel: "dieselS10", Gasolina: "gasolina", Etanol: "etanol" }[combustivel] || "dieselS10";
-    return Number(precos[chave] || p[chave] || 0);
+    const chave = { Diesel: "precoDieselS10", Gasolina: "precoGasolina", Etanol: "precoEtanol" }[combustivel] || "precoDieselS10";
+    return Number(p[chave] || 0);
   };
   const postoSugerido = postos.filter((p) => precoDe(p) > 0).sort((a, b) => precoDe(a) - precoDe(b))[0];
   const autonomiaKm = Math.round((numero(litros) || 0) * 10);
