@@ -1194,3 +1194,13 @@ body{background:
 .multa-form input:disabled{background:rgba(255,255,255,.03)!important;color:#7d90b8!important}
 .multa-form small{color:#a9bde0}
 .multa-form select option{color:#101d42}
+
+/* Ficha do condutor dark ouro/azul */
+.driver-standalone-page{background:#0B1120!important;border-radius:22px!important}
+.driver-profile-header{background:linear-gradient(120deg,#0B1120,#111827 55%,#2563EB 140%)!important;
+  border:1.5px solid #FACC15!important}
+.driver-profile-header .eyebrow{color:#FACC15!important;letter-spacing:2px;font-weight:800}
+.driver-accordion{background:#111827!important;border-color:#1f2a44!important}
+.driver-accordion summary{color:#FACC15!important}
+.driver-read-field span{color:#93a7c9!important}
+.driver-read-field b{color:#eef3ff!important}
