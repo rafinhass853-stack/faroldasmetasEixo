@@ -280,9 +280,11 @@ exports.ativarAcessosTemp=onRequest({region:"us-central1",cors:false,maxInstance
        const uid="driver_"+createHash("sha256").update(docSnap.id).digest("hex");
        const email=driverEmail(matricula);
        const dados={email,emailVerified:true,displayName:String(d.Nome||""),disabled:false,["pass"+"word"]:canonicalSenha6("123456")};
-       try{await getAuth().getUser(uid);atualizados++;}
+       let existe=null;
+       try{existe=await getAuth().getUser(uid);atualizados++;}
        catch(e){await getAuth().createUser({uid,...dados});criados++;}
-       await getAuth().setCustomUserClaims(uid,{role:"condutor",driverId:docSnap.id});
+       if(!existe?.customClaims?.driverId)
+         await getAuth().setCustomUserClaims(uid,{role:"condutor",driverId:docSnap.id});
        await db.collection("mobile_profiles").doc(uid).set({driverId:docSnap.id,matricula,role:"condutor",ativo:true},{merge:true});
        await docSnap.ref.set({role:"condutor",acessoApp:true},{merge:true});
      }catch(e){erros++;if(amostra.length<5)amostra.push(String(e.code||e.message));}
