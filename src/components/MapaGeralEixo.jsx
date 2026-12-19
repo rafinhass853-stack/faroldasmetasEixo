@@ -99,7 +99,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [eventosOciosidade, setEventosOciosidade] = useState([]);
   const [postos, setPostos] = useState([]);
   const [periodoOciosidade, setPeriodoOciosidade] = useState(7);
-  const [novoPosto, setNovoPosto] = useState({ nome: "", tipo: "posto", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
+  const [novoPosto, setNovoPosto] = useState({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
   const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
   const [historicoCobli, setHistoricoCobli] = useState(null);
@@ -159,6 +159,7 @@ export default function MapaGeralEixo({ canEdit }) {
       cercas: L.layerGroup().addTo(map),
       presenca: L.layerGroup().addTo(map),
       veiculos: L.layerGroup().addTo(map),
+      postos: L.layerGroup().addTo(map),
     };
     googleHybrid(L, map).catch((e) => setError(e.message || "Não foi possível carregar o mapa híbrido."));
     const ro = new ResizeObserver(() => map.invalidateSize());
@@ -201,6 +202,37 @@ export default function MapaGeralEixo({ canEdit }) {
         .addTo(layer);
     }
   }, [ready, mostrar.cercas, bases]);
+
+  // Parceiros comerciais (posto, oficina, borracharia, lavador, SAU...)
+  // com cerca circular no mapa.
+  useEffect(() => {
+    if (!ready || !layersRef.current.postos) return;
+    const layer = layersRef.current.postos;
+    layer.clearLayers();
+    if (!mostrar.postos) return;
+    const ICONES = { posto: "⛽", oficina: "🔧", borracharia: "🛞", lavador: "🚿", base: "🏢", sau: "🆘", outro: "📍" };
+    for (const posto of postos) {
+      const lat = Number(posto.latitude), lng = Number(posto.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      L.circle([lat, lng], { radius: Number(posto.raioMetros) || 300,
+        color: "#b45309", weight: 2, fillColor: "#f59e0b", fillOpacity: 0.15 }).addTo(layer);
+      const precos = [["Gasolina", posto.precoGasolina], ["Etanol", posto.precoEtanol],
+        ["Diesel S10", posto.precoDieselS10], ["Diesel S500", posto.precoDieselS500]]
+        .filter(([, v]) => Number(v) > 0)
+        .map(([n, v]) => `${n}: R$ ${Number(v).toFixed(2)}`).join("<br/>");
+      L.marker([lat, lng], { icon: L.divIcon({ className: "",
+        html: `<div style="background:#b45309;color:#fff;border:2px solid #fff;border-radius:999px;
+          padding:2px 9px;font:800 11px system-ui,sans-serif;white-space:nowrap;
+          box-shadow:0 2px 8px rgba(16,29,66,.5)">${ICONES[posto.tipo] || "📍"} ${escapeHtml(posto.nome || "Parceiro")}</div>`,
+        iconSize: [110, 24], iconAnchor: [55, 12] }) })
+        .bindPopup(`<strong>${escapeHtml(posto.nome || "Parceiro")}</strong>${posto.cidade ? ` · ${escapeHtml(posto.cidade)}` : ""}`
+          + `<br/>${escapeHtml(posto.rodovia || "")} km ${escapeHtml(posto.km || "—")} ${escapeHtml(posto.sentido || "")}`
+          + `${posto.telefone ? `<br/>☎ ${escapeHtml(posto.telefone)}` : ""}`
+          + `${posto.cnpj ? `<br/>CNPJ ${escapeHtml(posto.cnpj)}` : ""}`
+          + `${precos ? `<br/>${precos}` : ""}`)
+        .addTo(layer);
+    }
+  }, [ready, mostrar.postos, postos]);
 
   // Presença dos condutores.
   useEffect(() => {
@@ -876,33 +908,46 @@ export default function MapaGeralEixo({ canEdit }) {
 
       <section style={{ border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14, marginTop: 14 }}>
         <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>
-          📍 Pontos de apoio e postos beira de rodovia ({postos.length}) — preços do dia
+          🤝 Parceiros comerciais e pontos de apoio ({postos.length}) — preços do dia
         </h3>
         <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 10px" }}>
-          Cadastre postos, oficinas, bases operacionais e outros pontos importantes com a cerca no mapa; nos postos, lance os preços diariamente.
+          Cadastre parceiros comerciais: posto, oficina, borracharia, lavador, SAU e outros. Só nome e cidade são obrigatórios; com latitude/longitude, a cerca aparece no mapa. Nos postos, lance os preços diariamente.
           É a base para direcionar cada veículo ao posto mais barato compensando o desvio.
         </p>
         <form onSubmit={async (e) => {
           e.preventDefault();
           const lat = Number(String(novoPosto.latitude).replace(",", "."));
           const lng = Number(String(novoPosto.longitude).replace(",", "."));
-          if (!novoPosto.nome.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          if (!novoPosto.nome.trim() || !novoPosto.cidade.trim()) return;
           await addDoc(collection(db, "postos_combustivel"), {
-            nome: novoPosto.nome.trim(), tipo: novoPosto.tipo, rodovia: novoPosto.rodovia, km: novoPosto.km,
-            sentido: novoPosto.sentido, latitude: lat, longitude: lng,
+            nome: novoPosto.nome.trim(), tipo: novoPosto.tipo, cidade: novoPosto.cidade.trim(),
+            cnpj: novoPosto.cnpj.trim(), telefone: novoPosto.telefone.trim(),
+            rodovia: novoPosto.rodovia, km: novoPosto.km,
+            sentido: novoPosto.sentido,
+            latitude: Number.isFinite(lat) ? lat : null,
+            longitude: Number.isFinite(lng) ? lng : null,
             raioMetros: Number(novoPosto.raioMetros) || 300,
             criadoEm: new Date().toISOString(),
           });
-          setNovoPosto({ nome: "", tipo: "posto", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
+          setNovoPosto({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
         }} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <select value={novoPosto.tipo} onChange={(e) => setNovoPosto({ ...novoPosto, tipo: e.target.value })}>
             <option value="posto">⛽ Posto de combustível</option>
             <option value="oficina">🔧 Oficina</option>
+            <option value="borracharia">🛞 Borracharia</option>
+            <option value="lavador">🚿 Lavador de veículos</option>
+            <option value="sau">🆘 SAU</option>
             <option value="base">🏢 Base operacional</option>
-            <option value="outro">📍 Outro ponto de apoio</option>
+            <option value="outro">📍 Outro parceiro</option>
           </select>
-          <input required placeholder="Nome do ponto de apoio" value={novoPosto.nome}
+          <input required placeholder="Nome do parceiro *" value={novoPosto.nome}
             onChange={(e) => setNovoPosto({ ...novoPosto, nome: e.target.value })} />
+          <input required placeholder="Cidade *" value={novoPosto.cidade}
+            onChange={(e) => setNovoPosto({ ...novoPosto, cidade: e.target.value })} />
+          <input placeholder="CNPJ (opcional)" value={novoPosto.cnpj}
+            onChange={(e) => setNovoPosto({ ...novoPosto, cnpj: e.target.value })} />
+          <input placeholder="Telefone (opcional)" value={novoPosto.telefone}
+            onChange={(e) => setNovoPosto({ ...novoPosto, telefone: e.target.value })} />
           <select value={novoPosto.rodovia} onChange={(e) => setNovoPosto({ ...novoPosto, rodovia: e.target.value })}>
             {malha.rodovias.map((r) => <option key={r.ref} value={r.ref}>{r.ref}</option>)}
           </select>
@@ -910,13 +955,13 @@ export default function MapaGeralEixo({ canEdit }) {
             onChange={(e) => setNovoPosto({ ...novoPosto, km: e.target.value })} />
           <input placeholder="Sentido (ex.: capital/interior)" value={novoPosto.sentido}
             onChange={(e) => setNovoPosto({ ...novoPosto, sentido: e.target.value })} />
-          <input required placeholder="Latitude" style={{ width: 120 }} value={novoPosto.latitude}
+          <input placeholder="Latitude (p/ cerca no mapa)" style={{ width: 120 }} value={novoPosto.latitude}
             onChange={(e) => setNovoPosto({ ...novoPosto, latitude: e.target.value })} />
-          <input required placeholder="Longitude" style={{ width: 120 }} value={novoPosto.longitude}
+          <input placeholder="Longitude (p/ cerca no mapa)" style={{ width: 120 }} value={novoPosto.longitude}
             onChange={(e) => setNovoPosto({ ...novoPosto, longitude: e.target.value })} />
           <input placeholder="Raio cerca (m)" style={{ width: 110 }} value={novoPosto.raioMetros}
             onChange={(e) => setNovoPosto({ ...novoPosto, raioMetros: e.target.value })} />
-          <button type="submit" className="primary-btn">Cadastrar ponto de apoio</button>
+          <button type="submit" className="primary-btn">Cadastrar parceiro</button>
         </form>
         {postos.length ? (
           <div style={{ overflowX: "auto" }}>
