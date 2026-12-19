@@ -270,10 +270,10 @@ exports.ativarAcessosTemp=onRequest({region:"us-central1",cors:false,maxInstance
  const hash=createHash("sha256").update(String(req.headers["x-import-token"]||"")).digest("hex");
  if(hash!=="6be3cd2b5e20a2ac295ded14b3da3c7fa94d1a54b9ebf3a2c143fb945f2ba063")return res.status(403).json({error:"negado"});
  const snap=await db.collection("condutores").where("Status","==","ATIVO").get();
- let criados=0,atualizados=0,erros=0;
+ let criados=0,atualizados=0,erros=0;const amostra=[];
  const docs=snap.docs;
- for(let i=0;i<docs.length;i+=20){
-   await Promise.all(docs.slice(i,i+20).map(async(docSnap)=>{
+ for(let i=0;i<docs.length;i+=5){
+   await Promise.all(docs.slice(i,i+5).map(async(docSnap)=>{
      try{
        const d=docSnap.data(),matricula=normalizeMatricula(d["Matrícula"]||d.matricula);
        if(!matricula)return;
@@ -285,7 +285,7 @@ exports.ativarAcessosTemp=onRequest({region:"us-central1",cors:false,maxInstance
        await getAuth().setCustomUserClaims(uid,{role:"condutor",driverId:docSnap.id});
        await db.collection("mobile_profiles").doc(uid).set({driverId:docSnap.id,matricula,role:"condutor",ativo:true},{merge:true});
        await docSnap.ref.set({role:"condutor",acessoApp:true},{merge:true});
-     }catch(e){erros++;}
+     }catch(e){erros++;if(amostra.length<5)amostra.push(String(e.code||e.message));}
    }));
  }
  // Codigo do dispositivo Cobli no cadastro do veiculo.
@@ -302,5 +302,5 @@ exports.ativarAcessosTemp=onRequest({region:"us-central1",cors:false,maxInstance
    }
    await batch.commit();
  }
- return res.json({ok:true,condutores:docs.length,criados,atualizados,erros,dispositivos});
+ return res.json({ok:true,condutores:docs.length,criados,atualizados,erros,amostra,dispositivos});
 });
