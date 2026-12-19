@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Image, Modal, ScrollView, Text, Vibration, View } from "react-native";
-import { collection, limit, onSnapshot, query, where } from "firebase/firestore";
+import { Image, Modal, ScrollView, Text, TextInput, Vibration, View } from "react-native";
+import { collection, doc, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { Botao, Icone, Selo, Texto } from "./ui";
 import { tema } from "../theme";
 import { PADRAO_VIBRACAO_TOQUE, TITULO_ALERTA_PADRAO, alertasPendentes, proximoAlerta } from "../services/acessosLogica";
@@ -23,6 +23,7 @@ export default function AlertaCondutor({ db, driverId, sinalAbrir = 0, aoMudarPe
   const [adiados, setAdiados] = useState(() => new Set());
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  const [resposta, setResposta] = useState("");
 
   useEffect(() => {
     if (!db || !driverId) return undefined;
@@ -153,6 +154,22 @@ export default function AlertaCondutor({ db, driverId, sinalAbrir = 0, aoMudarPe
             </View>
           ) : null}
 
+          <TextInput value={resposta} onChangeText={setResposta} multiline
+            placeholder="Responder ao gestor (opcional)…"
+            style={{ backgroundColor: "#fff", borderRadius: 14, padding: 14, fontSize: 16, minHeight: 56 }} />
+          <Botao icone="mensagem" disabled={ocupado || !resposta.trim()} onPress={async () => {
+            setOcupado(true);
+            try {
+              Vibration.cancel();
+              await updateDoc(doc(db, "alertas_condutor", ativo.id), {
+                resposta: resposta.trim().slice(0, 500),
+                respondidoEm: serverTimestamp(),
+                status: "respondido",
+              });
+              setResposta("");
+            } catch { setErro("Não foi possível enviar a resposta. Verifique a conexão."); }
+            finally { setOcupado(false); }
+          }}>Enviar resposta</Botao>
           <Botao icone="check" disabled={ocupado} onPress={confirmar}>
             {ocupado ? "Registrando…" : "Entendi — vou entrar em contato"}
           </Botao>

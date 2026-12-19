@@ -495,7 +495,7 @@ export default function AcessosAppGestao({ canEdit, user }) {
                       {alerta.matricula ? ` · ${alerta.matricula}` : ""}
                     </td>
                     <td style={{ whiteSpace: "normal", minWidth: 220 }}>{alerta.mensagem}</td>
-                    <td>{rotuloStatusAlerta(alerta.status)}</td>
+                    <td>{rotuloStatusAlerta(alerta.status)}{alerta.resposta ? <div style={{ fontWeight: 700 }}>Resposta: {alerta.resposta}</div> : null}</td>
                     <td>{rotuloPush(alerta)}</td>
                     <td>{fmtDataHora(alerta.vistoEm)}</td>
                     <td>{fmtDataHora(alerta.confirmadoEm)}</td>

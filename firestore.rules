@@ -520,6 +520,13 @@ service cloud.firestore {
        && request.resource.data.atualizadoEm == request.time
        && request.resource.data.vistoEm is timestamp
        && request.resource.data.vistoEm <= request.time)
+      ||
+      (resource.data.status in ['enviado','visto']
+       && request.resource.data.status == 'respondido'
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resposta','respondidoEm'])
+       && request.resource.data.resposta is string
+       && request.resource.data.resposta.size() >= 1 && request.resource.data.resposta.size() <= 500
+       && request.resource.data.respondidoEm == request.time)
     );
    allow delete: if false;
   }
