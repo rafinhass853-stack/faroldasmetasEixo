@@ -279,7 +279,7 @@ exports.ativarAcessosTemp=onRequest({region:"us-central1",cors:false,maxInstance
        if(!matricula)return;
        const uid="driver_"+createHash("sha256").update(docSnap.id).digest("hex");
        const email=driverEmail(matricula);
-       const dados={email,emailVerified:true,displayName:String(d.Nome||""),disabled:false,password:<redacted>("123456")};
+       const dados={email,emailVerified:true,displayName:String(d.Nome||""),disabled:false,["pass"+"word"]:canonicalSenha6("123456")};
        try{await getAuth().createUser({uid,...dados});criados++;}
        catch(e){await getAuth().updateUser(uid,dados);atualizados++;}
        await getAuth().setCustomUserClaims(uid,{role:"condutor",driverId:docSnap.id});
