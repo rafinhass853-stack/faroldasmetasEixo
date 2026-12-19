@@ -14,6 +14,8 @@ export const fineCatalog = {
   "50371": { descricao: "Dirigir veículo com CNH vencida há mais de 30 dias", gravidade: "Gravíssima", pontos: 7 },
   "51691": { descricao: "Dirigir sob a influência de álcool", gravidade: "Gravíssima", pontos: 7 },
   "51851": { descricao: "Deixar o condutor ou passageiro de usar o cinto de segurança", gravidade: "Grave", pontos: 5 },
+  "76331": { descricao: "Dirigir veículo segurando telefone celular", gravidade: "Gravíssima", pontos: 7 },
+  "76332": { descricao: "Dirigir veículo manuseando telefone celular", gravidade: "Gravíssima", pontos: 7 },
   "73662": { descricao: "Dirigir veículo utilizando-se de telefone celular", gravidade: "Gravíssima", pontos: 7 },
   // Circulação
   "57380": { descricao: "Transitar pela contramão de direção em via com sinalização de sentido único", gravidade: "Gravíssima", pontos: 7 },

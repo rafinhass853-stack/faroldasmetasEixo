@@ -614,7 +614,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       // Cópia do termo gerado fica salva no Storage e vinculada à multa:
       // nada se perde, mesmo se a janela de impressão for bloqueada.
       const tipoDoc = tipo === "recusa_nic" ? "termo_gerado_recusa" : "termo_gerado_desconto";
-      const nomeArquivo = `termo-gerado-${tipo}-${Date.now()}.html`;
+      const agora = new Date();
+      const carimbo = agora.toISOString().slice(0, 10).replace(/-/g, "") + "_" +
+        agora.toTimeString().slice(0, 8).replace(/:/g, "");
+      const nomeArquivo = `${tipo === "recusa_nic" ? "termo_de_recusa_multa" : "termo_de_desconto_multa"}_${dados.matricula || "sem-matricula"}_${carimbo}.html`;
       const path = `multas/${row?.id || "sem-id"}/${nomeArquivo}`;
       await uploadBytes(ref(storage, path), new Blob([html], { type: "text/html" }), {
         contentType: "text/html",
@@ -623,6 +626,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       const novos = {
         ...dadosTermo,
         termoGerado: { tipo, em: new Date().toISOString(), por: user?.email || "" },
+        historicoDocumentos: [
+          ...(dados.historicoDocumentos || []),
+          { termo: tipo, arquivo: nomeArquivo, em: new Date().toISOString(), por: user?.email || "" },
+        ],
         documentos: {
           ...(dados.documentos || {}),
           [tipoDoc]: { nome: nomeArquivo, path, enviadoEm: new Date().toISOString(), enviadoPor: user?.email || "" },
@@ -1358,12 +1365,54 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             ))}
           </div>
 
+          {(() => {
+            const abertas = multas.filter((m) => !["Concluída", "Cancelada"].includes(etapaDe(m)));
+            const em7 = abertas.filter((m) => {
+              const p = m.dados?.prazo ? (new Date(m.dados.prazo) - Date.now()) / 86400000 : 99;
+              return p >= 0 && p <= 7;
+            });
+            const semCondutor = abertas.filter((m) => !m.dados?.condutorId && !m.dados?.condutor);
+            const riscoNic = em7.filter((m) => !m.dados?.condutorId && !m.dados?.condutor);
+            const valorAberto = abertas.reduce((s, m) => s + (Number(m.dados?.valorTotal || m.dados?.valor) || 0), 0);
+            const economia = multas.reduce((s, m) => s + Math.max(0, (Number(m.dados?.valor) || 0) - (Number(m.dados?.valorComDesconto ?? m.dados?.valor) || 0)), 0);
+            const cards = [
+              ["Notificações abertas", abertas.length, "#38bdf8"],
+              ["Prazos críticos (7 dias)", em7.length, "#f59e0b"],
+              ["Valor total em aberto", moeda(valorAberto), "#f472b6"],
+              ["Economia com descontos", moeda(economia), "#4ade80"],
+              ["Sem condutor identificado", semCondutor.length, "#f87171"],
+            ];
+            return <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 12 }}>
+                {cards.map(([rotulo, valor, cor]) => (
+                  <article key={rotulo} style={{ background: "#0b1533", borderRadius: 16, padding: 16, borderTop: `4px solid ${cor}` }}>
+                    <small style={{ color: "#a9bde0", fontWeight: 700 }}>{rotulo}</small>
+                    <strong style={{ display: "block", color: "#fff", fontSize: 24 }}>{valor}</strong>
+                  </article>
+                ))}
+              </div>
+              {riscoNic.length > 0 && (
+                <div style={{ background: "#450a0a", border: "2px solid #ef4444", borderRadius: 16, padding: 16, marginBottom: 12, color: "#fecaca", fontWeight: 700 }}>
+                  🚨 RISCO DE MULTA NIC: {riscoNic.length} notificação(ões) sem condutor identificado e com menos de 7 dias para o limite de apresentação: {riscoNic.map((m) => `${m.dados?.placa || "—"} (AIT ${m.dados?.ait || "—"}, limite ${fmtData(m.dados?.prazo)})`).join(" · ")}
+                </div>
+              )}
+            </>;
+          })()}
+
           <div className="panel" style={{ padding: 16, display: "grid", gap: 12 }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <label style={{ ...campo, flex: "1 1 240px" }}>
                 <span><Search size={13} /> Buscar AIT, placa, condutor ou matrícula</span>
                 <input value={busca} onChange={(e) => setBusca(e.target.value)} />
               </label>
+              <button type="button" className="outline-btn" onClick={() => {
+                const linhas = [["Protocolo","Placa","AIT","Etapa","Condutor","Matrícula","Prazo","Valor"],
+                  ...visiveis.map((m) => { const d = m.dados || {}; return [d.protocolo||"", d.placa||"", d.ait||"", etapaDe(m), d.condutor||"", d.matricula||"", d.prazo||"", d.valorTotal||d.valor||""]; })];
+                const csv = linhas.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+                a.download = "infracoes.csv"; a.click(); URL.revokeObjectURL(a.href);
+              }}>⬇ Exportar Excel/CSV</button>
               <label style={campo}>
                 <span>Etapa</span>
                 <select value={filtroEtapa} onChange={(e) => setFiltroEtapa(e.target.value)}>
@@ -1385,7 +1434,14 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                     <span style={{ display: "flex", gap: 8 }}>
                       <span role="button" tabIndex={0} style={{ color: "#2563eb", fontWeight: 800 }}
                         onClick={(e) => { e.stopPropagation(); editarMulta(m); }}>✏️ Abrir e editar</span>
-                      <span style={{ color: "#64748b" }}>clique na linha para ver etapas e arquivos</span>
+                      <span role="button" tabIndex={0} style={{ color: "#0d9488", fontWeight: 700 }}
+                        onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.protocolo || ""); }}>📋 Protocolo</span>
+                      <span role="button" tabIndex={0} style={{ color: "#0d9488", fontWeight: 700 }}
+                        onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.placa || ""); }}>📋 Placa</span>
+                      {(() => { const dias = d.prazo ? Math.ceil((new Date(d.prazo) - Date.now()) / 86400000) : null;
+                        if (dias === null || ["Concluída","Cancelada"].includes(etapaDe(m))) return null;
+                        const [cor, rot] = dias < 0 ? ["#ef4444", "SLA vencido"] : dias <= 5 ? ["#f59e0b", `SLA ${dias}d`] : ["#22c55e", "SLA no prazo"];
+                        return <span style={{ background: cor, color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 800 }}>{rot}</span>; })()}
                     </span>
                     {alerta && (
                       <span style={{ color: alerta.nivel === "vencido" ? "#b3261e" : "#9a6a00", fontWeight: 600 }}>
