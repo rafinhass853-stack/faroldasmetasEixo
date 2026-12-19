@@ -1127,7 +1127,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       {aba === "importar" && <FineBulkImport canEdit={canEdit} user={user} onRefresh={onRefresh} />}
 
       {aba === "nova" && (
-        <form className="panel" style={{ padding: 18, display: "grid", gap: 14 }} onSubmit={salvarRecebimento}>
+        <form className="panel multa-form" style={{ padding: 18, display: "grid", gap: 14 }} onSubmit={salvarRecebimento}>
           <h3 style={{ margin: 0 }}>{editandoId ? "Editar multa" : "Recebimento da multa"}</h3>
 
           <h4 style={{ margin: "6px 0 0" }}>Informação</h4>
@@ -1166,7 +1166,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
           <div style={grade}>
             <label style={campo}><span>Tipo infração</span>
               <select value={draft.tipoInfracao || "NOTIFICAÇÃO"} onChange={(e) => setCampo("tipoInfracao", e.target.value)}>
-                <option>NOTIFICAÇÃO</option><option>MULTA</option><option>NIC</option><option>OUTRA</option>
+                <option>NOTIFICAÇÃO</option><option>MULTA</option><option>MULTA FORA DO PRAZO</option><option>AGRAVO</option><option>NIC</option><option>OUTRA</option>
               </select>
             </label>
             <label style={campo}><span>Número auto infração (AIT)*</span>
@@ -1180,6 +1180,14 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             </label>
             <label style={campo}><span>Data limite apresentar condutor*</span>
               <input type="date" value={String(draft.prazo || "").slice(0, 10)} onChange={(e) => setCampo("prazo", e.target.value)} />
+              {draft.prazo ? (() => {
+                const dias = Math.ceil((new Date(draft.prazo) - Date.now()) / 86400000);
+                return dias < 0
+                  ? <small style={{ color: "#ef4444", fontWeight: 800 }}>⚠️ Prazo vencido há {Math.abs(dias)} dia(s)</small>
+                  : dias <= 7
+                    ? <small style={{ color: "#f59e0b", fontWeight: 800 }}>⏰ Vence em {dias} dia(s)</small>
+                    : <small style={{ color: "#22c55e", fontWeight: 700 }}>✓ {dias} dias restantes</small>;
+              })() : null}
             </label>
             <label style={campo}><span>Expedido em</span>
               <input type="date" value={String(draft.expedidoEm || "").slice(0, 10)} onChange={(e) => setCampo("expedidoEm", e.target.value)} />
@@ -1194,8 +1202,12 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               <input type="date" value={String(draft.dataVencimentoMulta || "").slice(0, 10)} onChange={(e) => setCampo("dataVencimentoMulta", e.target.value)} />
             </label>
             <label style={campo}><span>Código | Infração*</span>
-              <input list="multas-codigos" value={draft.codigo || ""} placeholder="Ex.: 74550"
+              <input list="multas-codigos" value={draft.codigo || ""}
+                disabled={!draft.dataInfracao}
+                placeholder={draft.dataInfracao ? "Ex.: 74550" : "Informe a data da infração para carregar a lista"}
                 onChange={(e) => setCampo("codigo", e.target.value)} />
+              {!draft.dataInfracao ? <small style={{ color: "#f59e0b", fontWeight: 700 }}>
+                Informe a data da infração para carregar a lista de códigos CTB.</small> : null}
               <datalist id="multas-codigos">
                 {Object.entries(fineCatalog).map(([codigo, item]) => (
                   <option key={codigo} value={codigo} label={`${codigo} | ${item.descricao}`} />
@@ -1211,9 +1223,8 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                 onChange={(e) => setCampo("pontos", e.target.value)} />
             </label>
             <label style={campo}><span>Gravidade</span>
-              <input list="multas-gravidades" value={draft.gravidade || ""}
-                placeholder="Automática pelo código"
-                onChange={(e) => setCampo("gravidade", e.target.value)} />
+              <input value={draft.gravidade || ""} disabled
+                placeholder="Automática pelo código" />
               <datalist id="multas-gravidades">
                 {["Leve", "Média", "Grave", "Gravíssima", "Não aplicável"].map((g) => <option key={g} value={g} />)}
               </datalist>
@@ -1225,7 +1236,18 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             <label style={campo}><span>Valor (R$)</span>
               <input type="number" step="any" value={draft.valor || ""} onChange={(e) => setCampo("valor", e.target.value)} />
             </label>
-            <label style={campo}><span>Valor c/ desconto (R$) — 80% automático</span>
+            <label style={campo}><span>Desconto SNE</span>
+              <select value={draft.descontoSne || "20"} onChange={(e) => {
+                setCampo("descontoSne", e.target.value);
+                const v = Number(draft.valor) || 0;
+                if (v) setCampo("valorComDesconto", (v * (1 - Number(e.target.value) / 100)).toFixed(2));
+              }}>
+                <option value="0">Sem desconto</option>
+                <option value="20">20% (pagamento antecipado)</option>
+                <option value="40">40% (SNE)</option>
+              </select>
+            </label>
+            <label style={campo}><span>Valor c/ desconto (R$)</span>
               <input type="number" step="any" value={draft.valorComDesconto ?? ""}
                 placeholder={String(valoresDraft.valorComDesconto)}
                 onChange={(e) => setCampo("valorComDesconto", e.target.value)} />
@@ -1256,7 +1278,15 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               </datalist>
             </label>
             <label style={campo}><span>CNPJ do órgão</span>
-              <input value={draft.cnpjOrgao || ""} onChange={(e) => setCampo("cnpjOrgao", e.target.value)} />
+              <input value={draft.cnpjOrgao || ""} placeholder="00.000.000/0000-00" inputMode="numeric"
+                onChange={(e) => {
+                  const d = e.target.value.replace(/\D/g, "").slice(0, 14);
+                  const m = d.replace(/^(\d{2})(\d)/, "$1.$2")
+                    .replace(/^(\d{2}\.\d{3})(\d)/, "$1.$2")
+                    .replace(/^(\d{2}\.\d{3}\.\d{3})(\d)/, "$1/$2")
+                    .replace(/^(\d{2}\.\d{3}\.\d{3}\/\d{4})(\d)/, "$1-$2");
+                  setCampo("cnpjOrgao", m);
+                }} />
             </label>
             <label style={campo}><span>Limite regulamento (km/h)</span>
               <input type="number" step="any" value={draft.limite || ""} onChange={(e) => setCampo("limite", e.target.value)} />

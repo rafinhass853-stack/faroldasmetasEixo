@@ -1178,3 +1178,19 @@ body{background:
 .driver-count:nth-child(4){background:linear-gradient(135deg,#fbbf24,#f97316)!important}
 .driver-count span,.driver-count strong,.driver-count small{color:#fff!important}
 .driver-count.active{outline:3px solid #101d42;outline-offset:2px}
+
+/* Módulo de infrações — cards escuros alto contraste */
+.multa-form{background:linear-gradient(160deg,#0b1533,#101d42 70%,#17295e)!important;
+  color:#f1f5ff!important;border:0!important;border-radius:22px!important;
+  box-shadow:0 22px 48px rgba(8,18,48,.45)!important}
+.multa-form h3{color:#fff!important;font-size:24px;font-weight:900}
+.multa-form h4{color:#7cc4ff!important;font-size:13px;letter-spacing:1.4px;text-transform:uppercase;
+  border-top:1px solid rgba(124,196,255,.25);padding-top:16px}
+.multa-form label span{color:#c7d7f5!important}
+.multa-form input,.multa-form select,.multa-form textarea{
+  background:rgba(255,255,255,.07)!important;border:1.5px solid rgba(124,196,255,.35)!important;
+  color:#fff!important}
+.multa-form input::placeholder,.multa-form textarea::placeholder{color:#8ea6cf!important}
+.multa-form input:disabled{background:rgba(255,255,255,.03)!important;color:#7d90b8!important}
+.multa-form small{color:#a9bde0}
+.multa-form select option{color:#101d42}
