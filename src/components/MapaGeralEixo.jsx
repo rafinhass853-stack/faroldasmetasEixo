@@ -48,9 +48,9 @@ function iconeVeiculo(v, status, selecionado) {
     ? '<path d="M7 17V8h11v9M18 11h4l3 3v3h-7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="19" r="1.8" fill="#fff"/><circle cx="21" cy="19" r="1.8" fill="#fff"/>'
     : '<path d="M6 17l1.6-5A2 2 0 0 1 9.5 10.5h5A2 2 0 0 1 16.4 12L18 17M5 17h14v2.5h-2M5 19.5h2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.5" cy="19.5" r="1.6" fill="#fff"/><circle cx="15.5" cy="19.5" r="1.6" fill="#fff"/>';
   const desenho = `<svg width="40" height="40" viewBox="0 0 32 32">
-      <path d="M16 30s-10-8.6-10-16a10 10 0 0 1 20 0c0 7.4-10 16-10 16Z" fill="#101d42" stroke="#fff" stroke-width="1.6"/>
+      <path d="M16 30s-10-8.6-10-16a10 10 0 0 1 20 0c0 7.4-10 16-10 16Z" fill="${cor}" stroke="#fff" stroke-width="1.6"/>
       <g transform="translate(4,1) scale(0.78)">${glifo}</g>
-      <circle cx="25" cy="7" r="4" fill="${cor}" stroke="#fff" stroke-width="1.6"/>
+      
     </svg>`;
   return L.divIcon({
     className: "",
