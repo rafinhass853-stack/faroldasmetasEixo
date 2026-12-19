@@ -264,28 +264,3 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 });
 
 
-// TEMPORARIA: importacao unica dos veiculos (remover apos uso).
-exports.importarVeiculosTemp=onRequest({region:"us-central1",cors:false,maxInstances:2},async(req,res)=>{
- if(req.method!=="POST")return res.status(405).end();
- const hash=createHash("sha256").update(String(req.headers["x-import-token"]||"")).digest("hex");
- if(hash!=="9d1acb916f98618e2bcfce7f9f2ebdcb656129bce686312210129a2cdf8cf8e7")return res.status(403).json({error:"negado"});
- const rows=Array.isArray(req.body?.rows)?req.body.rows:[];
- if(!rows.length||rows.length>100)return res.status(400).json({error:"lote invalido"});
- let gravados=0;
- for(let i=0;i<rows.length;i+=25){
-   const batch=db.batch();
-   for(const r of rows.slice(i,i+25)){
-     const placa=String(r.Placa||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-     if(!placa)continue;
-     const base={...r,placa,Placa:placa,marca:r.Marca||"",modelo:r["Modelo Completo"]||r.Modelo||"",
-       combustivel:r["Combustível"]||"",Combustivel:r["Combustível"]||"",
-       origemCadastro:"Planilha 19/12/2026",atualizadoEm:new Date().toISOString(),
-       atualizadoPor:"Importação planilha",dadosOriginais:r};
-     batch.set(db.collection("veiculos").doc(placa),base,{merge:true});
-     batch.set(db.collection("documentacao_veiculos").doc(placa),base,{merge:true});
-     gravados++;
-   }
-   await batch.commit();
- }
- return res.json({ok:true,gravados});
-});
