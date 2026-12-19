@@ -498,7 +498,7 @@ export default function App() {
 
       {user ? (
         <View style={s.bottomBar}>
-          {[["inicio", "Home", "inicio"], ["mais", "Perfil", "usuario"], ["consulta", "Carro", "veiculo"], ["mensagens", "Mensagens", "mensagem"], ["sair", "Sair", "sair"]].map(([id, label, icone]) => {
+          {[["inicio", "Home", "inicio"], ["mais", "Perfil", "usuario"], ["consulta", "Carro", "veiculo"], ["reservas", "Agenda", "calendario"], ["mensagens", "Mensagens", "mensagem"], ["sair", "Sair", "sair"]].map(([id, label, icone]) => {
             const ativo = abaPrincipal === id;
             return (
               <Pressable
