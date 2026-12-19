@@ -2,12 +2,16 @@ import {useEffect,useState} from "react";
 const normalize = value => String(value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 export const pageToSlug = page => String(page || "dashboard").startsWith("condutor:")
   ? "/farol/condutor/" + encodeURIComponent(String(page).slice("condutor:".length))
+  : String(page || "dashboard").startsWith("veiculo:")
+  ? "/farol/veiculo/" + encodeURIComponent(String(page).slice("veiculo:".length))
   : "/farol/" + String(page || "dashboard").split(":").map(part =>
     normalize(part).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
   ).join("/");
 export const slugToPage = pathname => {
   const driverPrefix = "/farol/condutor/";
   if (pathname.startsWith(driverPrefix)) return "condutor:" + decodeURIComponent(pathname.slice(driverPrefix.length));
+  const vehiclePrefix = "/farol/veiculo/";
+  if (pathname.startsWith(vehiclePrefix)) return "veiculo:" + decodeURIComponent(pathname.slice(vehiclePrefix.length));
   const prefix = "/farol/";
   if (!pathname.startsWith(prefix)) return "dashboard";
   return pathname.slice(prefix.length).split("/").filter(Boolean)

@@ -18,6 +18,7 @@ import HomeHub from "./components/HomeHub.jsx";
 // Módulos pesados sob demanda (code splitting): a carga inicial fica leve.
 const FleetHub = lazy(() => import("./components/FleetHub.jsx"));
 const DriversPanel = lazy(() => import("./components/DriversPanel.jsx"));
+const VeiculoFicha = lazy(() => import("./components/VeiculoFicha.jsx"));
 const MonitoramentoTempoReal = lazy(() => import("./components/MonitoramentoTempoReal.jsx"));
 const MapaGeralEixo = lazy(() => import("./components/MapaGeralEixo.jsx"));
 const BasesOperacionais = lazy(() => import("./components/BasesOperacionais.jsx"));
@@ -548,6 +549,7 @@ export default function App() {
         {(page === "condutores" || isDriverProfilePage) && <Suspense fallback={<CarregandoModulo/>}><DriversPanel canEdit={canEdit} user={user} profileId={driverProfileId} onOpenProfile={id=>setPage("condutor:"+id)} onBackToList={()=>setPage("condutores")}/></Suspense>}
         {page === "bases_operacionais" && <Suspense fallback={<CarregandoModulo/>}><BasesOperacionais canEdit={canEdit}/></Suspense>}
         {page === "monitoramento_tempo_real" && <Suspense fallback={<CarregandoModulo/>}><MonitoramentoTempoReal canEdit={canEdit} onNavigate={setPage}/></Suspense>}
+        {page.startsWith("veiculo:") && <Suspense fallback={<CarregandoModulo/>}><VeiculoFicha placa={page.slice("veiculo:".length)} canEdit={canEdit} onBack={()=>setPage("checklist:veiculo")}/></Suspense>}
         {page === "mapa_geral" && <Suspense fallback={<CarregandoModulo/>}><MapaGeralEixo canEdit={canEdit}/></Suspense>}
         {isFleetPage && <Suspense fallback={<CarregandoModulo/>}><FleetHub page={page} canEdit={canEdit} user={user} onLogin={() => setLoginOpen(true)}/></Suspense>}
 
