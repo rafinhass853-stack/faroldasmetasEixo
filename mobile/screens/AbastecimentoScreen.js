@@ -34,21 +34,21 @@ function numero(texto) {
 async function buscarVeiculosPorPlaca(db, termoBruto) {
   const termo = plateId(termoBruto);
   if (termo.length < 3) return [];
-  const snap = await getDocs(
-    query(
-      collection(db, "documentacao_veiculos"),
-      where("placa", ">=", termo),
-      where("placa", "<=", termo + "\uf8ff"),
-      limit(8)
-    )
-  );
-  let lista = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((v) => v.placa && plateId(v.placa).startsWith(termo));
+  const [snapMin, snapCap] = await Promise.all([
+    getDocs(query(collection(db, "documentacao_veiculos"),
+      where("placa", ">=", termo), where("placa", "<=", termo + "\uf8ff"), limit(8))),
+    getDocs(query(collection(db, "documentacao_veiculos"),
+      where("Placa", ">=", termo), where("Placa", "<=", termo + "\uf8ff"), limit(8))),
+  ]);
+  const vistos = new Set();
+  let lista = [...snapMin.docs, ...snapCap.docs]
+    .map((d) => ({ id: d.id, ...d.data(), placa: d.data().placa || d.data().Placa || d.id }))
+    .filter((v) => { if (vistos.has(v.id)) return false; vistos.add(v.id);
+      return plateId(v.placa).startsWith(termo); });
   if (!lista.length || termo.length >= 7) {
     const direto = await getDoc(doc(db, "documentacao_veiculos", termo));
-    if (direto.exists() && direto.data().placa && !lista.some((v) => v.id === direto.id)) {
-      lista = [{ id: direto.id, ...direto.data() }, ...lista].slice(0, 8);
+    if (direto.exists() && !lista.some((v) => v.id === direto.id)) {
+      lista = [{ id: direto.id, ...direto.data(), placa: direto.data().placa || direto.data().Placa || direto.id }, ...lista].slice(0, 8);
     }
   }
   return lista.sort((a, b) => String(a.placa).localeCompare(String(b.placa)));
