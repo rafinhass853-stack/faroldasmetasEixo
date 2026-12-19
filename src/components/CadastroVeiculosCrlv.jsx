@@ -26,6 +26,8 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [busca, setBusca] = useState("");
+  const [ficha, setFicha] = useState(null);
+  const [editando, setEditando] = useState({});
 
   async function load() {
     if (!canEdit) return;
@@ -195,6 +197,10 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
               <div><small>DISPOSITIVO COBLI</small><b>{r.codigoDispositivoCobli || r.cobliDeviceId || "—"}</b></div>
             </div>
             <div className="driver-card-footer">
+              <button type="button" className="outline-btn"
+                onClick={() => { setFicha(r); setEditando({ ...(r.dadosOriginais || r) }); }}>
+                Abrir cadastro
+              </button>
               <label style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>
                 {r.pendenteCrlv && !r.crlvAnexado ? "Anexar o CRLV" : "Atualizar subindo novo CRLV"}
                 <input type="file" accept=".pdf,application/pdf" disabled={busy} style={{ display: "none" }}
@@ -208,6 +214,80 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
         <p style={{ color: "#64748b", fontSize: 13 }}>
           Mostrando 60 de {filtrados.length} — use a busca por placa, modelo ou RENAVAM para achar o veículo.
         </p>
+      ) : null}
+
+      {ficha ? (
+        <div role="dialog" aria-modal="true" aria-label="Ficha do veículo"
+          style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.55)",
+            display: "grid", placeItems: "center", padding: 16 }}>
+          <section style={{ background: "#fff", color: "#172554", borderRadius: 18, width: "min(980px,100%)",
+            maxHeight: "90vh", overflowY: "auto", padding: 24, boxShadow: "0 24px 60px rgba(0,0,0,.35)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 24 }}>{ficha.placa || ficha.Placa || ficha.id}</h3>
+                <p style={{ margin: "4px 0", color: "#64748b" }}>
+                  {[ficha.marca || ficha.Marca, ficha.modelo || ficha["Modelo Completo"]].filter(Boolean).join(" · ")}
+                  {" · "}{ficha.Status || "ATIVO"}
+                  {ficha.motivoInativacao ? ` · Motivo: ${ficha.motivoInativacao}` : ""}
+                </p>
+              </div>
+              <button type="button" className="outline-btn" onClick={() => setFicha(null)}>Fechar</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))",
+              gap: 12, marginTop: 16 }}>
+              {Object.entries(editando)
+                .filter(([k, v]) => !["dadosOriginais", "historicoStatus"].includes(k)
+                  && (typeof v === "string" || typeof v === "number"))
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([k, v]) => (
+                  <label className="field" key={k}>
+                    <span>{k}</span>
+                    <input value={v ?? ""} disabled={k === "Placa" || k === "placa"}
+                      onChange={(e) => setEditando({ ...editando, [k]: e.target.value })} />
+                  </label>
+                ))}
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
+              <button type="button" className="solid-btn" disabled={busy} onClick={async () => {
+                setBusy(true);
+                try {
+                  const id = placaId(ficha.placa || ficha.Placa || ficha.id);
+                  const dados = { ...editando, atualizadoEm: new Date().toISOString() };
+                  await setDoc(doc(db, "veiculos", id), dados, { merge: true });
+                  await setDoc(doc(db, "documentacao_veiculos", id), dados, { merge: true });
+                  setInfo(`Cadastro de ${id} salvo.`);
+                  setFicha(null); await load();
+                } catch (e) { setInfo(e.message); }
+                setBusy(false);
+              }}>Salvar alterações</button>
+              <button type="button" className="outline-btn" disabled={busy} onClick={async () => {
+                const inativo = String(ficha.Status || "").toUpperCase() === "INATIVO";
+                let motivo = "";
+                if (!inativo) {
+                  motivo = window.prompt("Motivo da inativação (ex.: vendido, devolvido à locadora, sinistro, leilão):", "") || "";
+                  if (!motivo.trim()) { setInfo("Informe o motivo para inativar o veículo."); return; }
+                }
+                if (!window.confirm(`${inativo ? "Reativar" : "Inativar"} o veículo ${ficha.placa || ficha.id}?`)) return;
+                setBusy(true);
+                try {
+                  const id = placaId(ficha.placa || ficha.Placa || ficha.id);
+                  const dados = {
+                    Status: inativo ? "ATIVO" : "INATIVO",
+                    motivoInativacao: inativo ? "" : motivo.trim(),
+                    historicoStatus: [...(ficha.historicoStatus || []),
+                      { status: inativo ? "ATIVO" : "INATIVO", motivo: motivo.trim(), em: new Date().toISOString() }],
+                    atualizadoEm: new Date().toISOString(),
+                  };
+                  await setDoc(doc(db, "veiculos", id), dados, { merge: true });
+                  await setDoc(doc(db, "documentacao_veiculos", id), dados, { merge: true });
+                  setInfo(`Veículo ${id} ${inativo ? "reativado" : "inativado"}.`);
+                  setFicha(null); await load();
+                } catch (e) { setInfo(e.message); }
+                setBusy(false);
+              }}>{String(ficha.Status || "").toUpperCase() === "INATIVO" ? "Reativar veículo" : "Inativar veículo"}</button>
+            </div>
+          </section>
+        </div>
       ) : null}
 
       <details style={{ marginTop: 20 }}>
