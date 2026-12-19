@@ -89,6 +89,35 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
       motoristas.filter((m) => m?.id && m?.name)
         .map((m) => [String(m.id), String(m.name)]),
     );
+    // Código do iButton/dispositivo do condutor na Cobli -> cadastro Farol,
+    // amarrado pela matrícula (registry_id). Aceita os nomes de campo
+    // conhecidos; grava também o ID do motorista na Cobli.
+    const codigoIbutton = (m) => String(
+      m.ibutton || m.i_button || m.ibutton_code || m.rfid || m.tag_id
+      || m.identification_code || m.driver_code || m.code || "",
+    ).trim();
+    const comCodigo = motoristas.filter((m) => m?.registry_id && (codigoIbutton(m) || m.id));
+    if (comCodigo.length) {
+      const condSnap = await db.collection("condutores").get();
+      const porMatricula = new Map(condSnap.docs.map((d) => [
+        String(d.data()["Matrícula"] || d.data().matricula || "").replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+        d.ref,
+      ]));
+      let batch = db.batch(); let n = 0;
+      for (const m of comCodigo) {
+        const mat = String(m.registry_id).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+        const ref = porMatricula.get(mat);
+        if (!ref) continue;
+        const patch = { cobliMotoristaId: String(m.id || "") };
+        if (codigoIbutton(m)) {
+          patch.codigoIbuttonCobli = codigoIbutton(m);
+          patch["Número Ibutton"] = codigoIbutton(m);
+        }
+        batch.set(ref, patch, { merge: true });
+        if (++n % 400 === 0) { await batch.commit(); batch = db.batch(); }
+      }
+      if (n % 400) await batch.commit();
+    }
   } catch (e) {
     console.error("Cobli motoristas:", e?.message || e);
   }
