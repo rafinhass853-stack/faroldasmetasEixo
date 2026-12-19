@@ -2,6 +2,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { googleHybrid } from "./services/googleHybrid";
 import malha from "./data/malhaEixo.json";
+import sausEixo from "./data/sausEixo.json";
 
 // Link compartilhado para gestores (somente leitura), estilo Power BI:
 // slides alternando sozinhos a cada 20s — mapa ao vivo, ociosidade da
@@ -84,7 +85,7 @@ function desenharCercas() {
         className: "cerca-rotulo" })
       .addTo(cercasLayer);
   }
-  for (const posto of dados.postos || []) {
+  for (const posto of [...(dados.postos || []), ...sausEixo]) {
     L.circle([posto.latitude, posto.longitude], { radius: posto.raioMetros || 300,
       color: "#b45309", weight: 2, fillColor: "#f59e0b", fillOpacity: 0.15 }).addTo(cercasLayer);
     const precos = [["Gasolina", posto.precoGasolina], ["Etanol", posto.precoEtanol],
@@ -94,7 +95,7 @@ function desenharCercas() {
     L.marker([posto.latitude, posto.longitude], { icon: L.divIcon({ className: "",
       html: `<div style="background:#b45309;color:#fff;border:2px solid #fff;border-radius:999px;
         padding:2px 9px;font:800 11px system-ui,sans-serif;white-space:nowrap;
-        box-shadow:0 2px 8px rgba(16,29,66,.5)">⛽ ${esc(posto.nome || "Posto")}</div>`,
+        box-shadow:0 2px 8px rgba(16,29,66,.5)">${{ posto: "⛽", oficina: "🔧", base: "🏢", sau: "🆘", outro: "📍" }[posto.tipo] || "📍"} ${esc(posto.nome || "Ponto de apoio")}</div>`,
       iconSize: [90, 24], iconAnchor: [45, 12] }) })
       .bindPopup(`<strong>${esc(posto.nome || "Posto")}</strong><br/>${esc(posto.rodovia)} km ${esc(posto.km || "—")} ${esc(posto.sentido || "")}`
         + `${precos ? `<br/>${precos}` : ""}`)
@@ -249,8 +250,8 @@ function desenharMenuCercas() {
     if (vertices.length) itens.push({ rotulo: `🏢 ${base.nome || "Base operacional"}`,
       lat: vertices[0][0], lng: vertices[0][1] });
   }
-  const ICONES = { posto: "⛽", oficina: "🔧", base: "🏢", outro: "📍" };
-  for (const p of dados.postos || []) {
+  const ICONES = { posto: "⛽", oficina: "🔧", base: "🏢", sau: "🆘", outro: "📍" };
+  for (const p of [...(dados.postos || []), ...sausEixo]) {
     itens.push({ rotulo: `${ICONES[p.tipo] || "📍"} ${p.nome} · ${p.rodovia} km ${p.km || "—"}`,
       lat: p.latitude, lng: p.longitude });
   }
