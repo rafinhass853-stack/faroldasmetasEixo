@@ -38,11 +38,43 @@ export default function VeiculoFicha({ placa, canEdit, onBack }) {
         {ficha.motivoInativacao ? ` · Motivo: ${ficha.motivoInativacao}` : ""}
         {ficha.codigoDispositivoCobli ? ` · Dispositivo Cobli: ${ficha.codigoDispositivoCobli}` : ""}
       </p>
+      {(() => {
+        const classe = editando.ClassificacaoAtivo || "Veículo";
+        const diesel = /diesel/i.test(String(editando.Combustivel || editando.combustivel || ""));
+        const crlvOk = Boolean(ficha.crlvAnexado || ficha.pendenteCrlv === false && ficha.origemCadastro !== "Cobli");
+        const fumacaOk = Boolean(editando["Fumaça Preta"] || editando.fumacaPretaAnexada);
+        const badge = (txt, cor) => <span key={txt} style={{ background: cor, color: "#fff", borderRadius: 999, padding: "4px 12px", fontWeight: 800, fontSize: 13 }}>{txt}</span>;
+        return <div style={{ background: "#0B1120", borderRadius: 18, padding: 18, margin: "14px 0", color: "#e5edff" }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <label style={{ fontWeight: 800, color: "#FACC15" }}>Classificação do ativo
+              <select value={classe} style={{ marginLeft: 10, padding: "8px 12px", borderRadius: 10 }}
+                onChange={(e) => setEditando({ ...editando, ClassificacaoAtivo: e.target.value })}>
+                <option>Veículo</option><option>Implemento</option><option>Maquinário</option>
+              </select></label>
+            {classe !== "Maquinário" && (crlvOk ? badge("CRLV OK", "#22c55e") : badge("CRLV Pendente", "#ef4444"))}
+            {diesel && (fumacaOk ? badge("Fumaça Preta OK", "#22c55e") : badge("Fumaça Preta Obrigatória", "#f59e0b"))}
+            {crlvOk && (!diesel || fumacaOk) && badge("Documentação OK", "#2563EB")}
+          </div>
+          <div style={{ marginTop: 12, display: "grid", gap: 4, fontWeight: 600 }}>
+            <span>{classe === "Maquinário" ? "✅ Nº de série/horímetro no lugar da placa" : crlvOk ? "✅ CRLV anexado" : "⏳ CRLV pendente — salve como rascunho até anexar"}</span>
+            {diesel ? <span>{fumacaOk ? "✅ Laudo de fumaça preta registrado" : "⏳ Diesel: laudo de fumaça preta obrigatório (data do teste + validade)"}</span>
+              : <span>✅ Combustível não diesel — fumaça preta não exigida</span>}
+            <span>{classe === "Implemento" ? "ℹ️ Implemento: portas/passageiros/motor ocultos" : classe === "Maquinário" ? "ℹ️ Maquinário: Renavam/portas ocultos, foco em série e horímetro" : "ℹ️ Veículo: identificação completa"}</span>
+          </div>
+        </div>;
+      })()}
       <p role="status">{info}</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,230px),1fr))", gap: 12 }}>
         {Object.entries(editando)
-          .filter(([k, v]) => !["dadosOriginais", "historicoStatus"].includes(k)
-            && (typeof v === "string" || typeof v === "number"))
+          .filter(([k, v]) => {
+            if (["dadosOriginais", "historicoStatus"].includes(k)) return false;
+            if (!(typeof v === "string" || typeof v === "number")) return false;
+            const classe = editando.ClassificacaoAtivo || "Veículo";
+            const ocultos = classe === "Implemento"
+              ? /porta|passageiro|motor|combust/i
+              : classe === "Maquinário" ? /renavam|porta|passageiro/i : null;
+            return !(ocultos && ocultos.test(k));
+          })
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([k, v]) => (
             <label className="field" key={k}>
