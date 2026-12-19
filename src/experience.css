@@ -1017,3 +1017,23 @@ html,body,#root{min-height:100%;background:var(--erp-bg)}
 .global-search input{color:#fff!important;font-size:12.5px}
 .user-pill{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.2)!important;border-radius:999px;color:#fff!important}
 .top-icon-button{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.2)!important;border-radius:999px;color:#fff!important}
+
+/* Ícones coloridos dos módulos — 19/12/2026 */
+.menu-module-tile{border-radius:20px!important}
+.menu-module-tile .module-icon{
+  width:62px;height:62px;border-radius:20px;color:#fff!important;
+  box-shadow:0 10px 22px rgba(15,23,42,.22),inset 0 1px 0 rgba(255,255,255,.45);
+  transition:transform .18s ease;
+}
+.menu-module-tile:hover .module-icon{transform:scale(1.08) rotate(-3deg)}
+.menu-module-tile .module-icon svg{width:30px;height:30px;stroke-width:2.1}
+.menu-module-grid .menu-module-tile:nth-child(8n+1) .module-icon{background:linear-gradient(140deg,#38bdf8,#2563eb)}
+.menu-module-grid .menu-module-tile:nth-child(8n+2) .module-icon{background:linear-gradient(140deg,#fbbf24,#f97316)}
+.menu-module-grid .menu-module-tile:nth-child(8n+3) .module-icon{background:linear-gradient(140deg,#34d399,#059669)}
+.menu-module-grid .menu-module-tile:nth-child(8n+4) .module-icon{background:linear-gradient(140deg,#f472b6,#db2777)}
+.menu-module-grid .menu-module-tile:nth-child(8n+5) .module-icon{background:linear-gradient(140deg,#a78bfa,#7c3aed)}
+.menu-module-grid .menu-module-tile:nth-child(8n+6) .module-icon{background:linear-gradient(140deg,#f87171,#dc2626)}
+.menu-module-grid .menu-module-tile:nth-child(8n+7) .module-icon{background:linear-gradient(140deg,#2dd4bf,#0d9488)}
+.menu-module-grid .menu-module-tile:nth-child(8n+8) .module-icon{background:linear-gradient(140deg,#818cf8,#4f46e5)}
+.menu-module-tile .module-copy b{font-size:13px!important}
+.top-menu-dropdown button svg{color:#7cc4ff}
