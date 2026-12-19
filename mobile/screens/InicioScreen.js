@@ -4,6 +4,7 @@ import { collection, doc, getDoc, getDocs, query, where } from "firebase/firesto
 import { Atalho, AvatarIniciais, Botao, Card, Icone, SecaoTitulo, Selo, Texto, s } from "../components/ui";
 import { tema } from "../theme";
 import { pendenciasCadastro } from "../services/cadastro";
+import MapaCercas from "../components/MapaCercas";
 
 // Tela inicial do condutor: o que importa agora, em linguagem simples —
 // cadastro liberado ou pendente, próxima reserva e atalhos grandes para
@@ -74,6 +75,7 @@ export default function InicioScreen({ db, driverId, profile, irPara, alertasPen
   const liberado = pendencias !== null && pendencias.length === 0;
   return (
     <View style={{ gap: 14 }}>
+      <MapaCercas db={db} textoPrivacidade="Sua localização atual neste aparelho. O envio para a gestão é no máximo a cada 15 minutos, só se você se deslocar." />
       <View style={{ borderRadius: 20, overflow: "hidden", backgroundColor: tema.cores.navy, ...tema.sombra }}>
         <Image
           source={require("../assets/eixo-operacao.jpg")}

@@ -33,6 +33,7 @@ const TRACOS = {
   mais: ["M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
   bases: ["M4 21V8l8-5 8 5v13", "M9.5 21v-6h5v6", "M4 21h16"],
   pendencias: ["M6 4h12v17H6z", "M9 9h6M9 13h6M9 17h4"],
+  mensagem: ["M4 5h16v11H9l-5 4Z", "M8 9.5h8M8 13h5"],
   escudo: ["M12 3 5 5.5v6c0 4.4 3 7.6 7 9.5 4-1.9 7-5.1 7-9.5v-6Z", "m9 12 2.2 2.2L15.5 10"],
 };
 

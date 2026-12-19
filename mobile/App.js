@@ -63,7 +63,7 @@ const TABS = [
   ["manutencao", "Manutenção", "manutencao", "Corretiva e preventiva"],
   ["pendencias", "Pendências", "pendencias", "Rascunhos neste aparelho"],
 ];
-const PRINCIPAIS = ["inicio", "reservas", "checklist", "abastecimento"];
+const PRINCIPAIS = ["inicio", "mais", "consulta"];
 
 function statusLabel(days) {
   if (days === null) return { text: "Sem validade informada", tone: "#64748b" };
@@ -483,7 +483,7 @@ export default function App() {
 
                 <SecaoTitulo>Todas as funções</SecaoTitulo>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-                  {TABS.filter(([id]) => !PRINCIPAIS.includes(id)).map(([id, label, icone, descricao]) => (
+                  {TABS.filter(([id]) => !["inicio", "consulta"].includes(id)).map(([id, label, icone, descricao]) => (
                     <Atalho key={id} icone={icone} titulo={label} descricao={descricao} onPress={() => irPara(id)} />
                   ))}
                 </View>
@@ -498,7 +498,7 @@ export default function App() {
 
       {user ? (
         <View style={s.bottomBar}>
-          {[...TABS.filter(([id]) => PRINCIPAIS.includes(id)), ["mais", "Mais", "mais"]].map(([id, label, icone]) => {
+          {[["inicio", "Home", "inicio"], ["mais", "Perfil", "usuario"], ["consulta", "Carro", "veiculo"], ["mensagens", "Mensagens", "mensagem"], ["sair", "Sair", "sair"]].map(([id, label, icone]) => {
             const ativo = abaPrincipal === id;
             return (
               <Pressable
@@ -506,14 +506,14 @@ export default function App() {
                 accessibilityRole="button"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: ativo }}
-                onPress={() => irPara(id)}
+                onPress={() => id === "sair" ? sair() : id === "mensagens" ? setSinalAbrirAlerta((n) => n + 1) : irPara(id)}
                 style={({ pressed }) => [s.bottomItem, pressed && { opacity: 0.8 }]}
               >
                 <View style={[s.bottomIcone, ativo && s.bottomIconeAtivo]}>
                   <Icone nome={icone} tamanho={24} cor={ativo ? tema.cores.amarelo : "#8aa0b8"} />
                 </View>
                 <Text style={[s.bottomTexto, ativo && s.bottomTextoAtivo]} numberOfLines={1}>
-                  {id === "reservas" ? "Reservas" : label}
+                  {label}{id === "mensagens" && alertasPendentes > 0 ? ` (${alertasPendentes})` : ""}
                 </Text>
               </Pressable>
             );
