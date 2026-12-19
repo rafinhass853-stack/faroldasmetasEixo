@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import {
@@ -158,6 +158,24 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
   const [pendencias, setPendencias] = useState(null);
+  const [cercas, setCercas] = useState([]);
+  useEffect(() => {
+    let ativo = true;
+    (async () => {
+      try {
+        const [bases, parceiros] = await Promise.all([
+          getDocs(collection(db, "bases_operacionais")),
+          getDocs(collection(db, "postos_combustivel")),
+        ]);
+        if (!ativo) return;
+        setCercas([
+          ...bases.docs.map((d) => d.data().nome).filter(Boolean),
+          ...parceiros.docs.map((d) => d.data().nome).filter(Boolean),
+        ]);
+      } catch (e) { /* origem continua digitável */ }
+    })();
+    return () => { ativo = false; };
+  }, [db]);
 
   // Trava: só reserva com cadastro completo e anexos conferidos.
   useEffect(() => {
@@ -448,7 +466,17 @@ export default function ReservasScreen({ db, storage, driverId, profile }) {
           value={horaFim}
           onChangeText={setHoraFim}
         />
-        <Campo label="Local de retirada*" placeholder="Ex.: SEDE / ADMINISTRATIVA" value={localRetirada} onChangeText={setLocalRetirada} />
+        <Campo label="Origem (cerca/base cadastrada)*" placeholder="Toque numa cerca abaixo ou digite" value={localRetirada} onChangeText={setLocalRetirada} />
+        {cercas.length ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {cercas.slice(0, 12).map((nome) => (
+              <Pressable key={nome} onPress={() => setLocalRetirada(nome)}
+                style={{ backgroundColor: localRetirada === nome ? "#101d42" : "#eef3ff", borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 }}>
+                <Text style={{ color: localRetirada === nome ? "#FACC15" : "#101d42", fontWeight: "700", fontSize: 13 }}>{nome}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <Campo label="Categoria" placeholder="Ex.: passeio, utilitário, caminhão" value={categoria} onChangeText={setCategoria} />
         <Campo label="Quantidade de passageiros" placeholder="Ex.: 4" keyboardType="numeric" value={passageiros} onChangeText={setPassageiros} />
         <Campo label="Destino" placeholder="Para onde você vai" value={destino} onChangeText={setDestino} />

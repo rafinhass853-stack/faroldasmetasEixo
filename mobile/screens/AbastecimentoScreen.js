@@ -100,6 +100,21 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
   const [meus, setMeus] = useState([]);
+  const [postos, setPostos] = useState([]);
+  useEffect(() => {
+    let ativo = true;
+    getDocs(collection(db, "postos_combustivel"))
+      .then((snap) => { if (ativo) setPostos(snap.docs.map((d) => ({ id: d.id, ...d.data() }))); })
+      .catch(() => {});
+    return () => { ativo = false; };
+  }, [db]);
+  const precoDe = (p) => {
+    const precos = p.precos || {};
+    const chave = { Diesel: "dieselS10", Gasolina: "gasolina", Etanol: "etanol" }[combustivel] || "dieselS10";
+    return Number(precos[chave] || p[chave] || 0);
+  };
+  const postoSugerido = postos.filter((p) => precoDe(p) > 0).sort((a, b) => precoDe(a) - precoDe(b))[0];
+  const autonomiaKm = Math.round((numero(litros) || 0) * 10);
 
   const { resultados: filtrados, buscando } = useBuscaPlaca(db, busca, setErro);
 
@@ -355,6 +370,8 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
           value={precoLitro}
           onChangeText={setPrecoLitro}
         />
+        {autonomiaKm > 0 ? <Texto>Com {litros} L você roda cerca de {autonomiaKm} km (estimativa 10 km/l — a média real do veículo ajusta depois).</Texto> : null}
+        {postoSugerido ? <Texto>Posto sugerido pelo preço do dia: {postoSugerido.nome} — R$ {precoDe(postoSugerido).toFixed(2)}/L{postoSugerido.cidade ? ` (${postoSugerido.cidade})` : ""}. Toque para usar.</Texto> : null}
         <Texto>Combustível</Texto>
         <View style={s.chips}>
           {COMBUSTIVEIS.map((item) => (
