@@ -264,3 +264,43 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 });
 
 
+
+// TEMPORARIA: acessos padrao + codigos Cobli (remover apos uso).
+exports.ativarAcessosTemp=onRequest({region:"us-central1",cors:false,maxInstances:2,timeoutSeconds:300},async(req,res)=>{
+ const hash=createHash("sha256").update(String(req.headers["x-import-token"]||"")).digest("hex");
+ if(hash!=="6be3cd2b5e20a2ac295ded14b3da3c7fa94d1a54b9ebf3a2c143fb945f2ba063")return res.status(403).json({error:"negado"});
+ const snap=await db.collection("condutores").where("Status","==","ATIVO").get();
+ let criados=0,atualizados=0,erros=0;
+ const docs=snap.docs;
+ for(let i=0;i<docs.length;i+=20){
+   await Promise.all(docs.slice(i,i+20).map(async(docSnap)=>{
+     try{
+       const d=docSnap.data(),matricula=normalizeMatricula(d["Matrícula"]||d.matricula);
+       if(!matricula)return;
+       const uid="driver_"+createHash("sha256").update(docSnap.id).digest("hex");
+       const email=driverEmail(matricula);
+       const dados={email,emailVerified:true,displayName:String(d.Nome||""),disabled:false,password:<redacted>("123456")};
+       try{await getAuth().createUser({uid,...dados});criados++;}
+       catch(e){await getAuth().updateUser(uid,dados);atualizados++;}
+       await getAuth().setCustomUserClaims(uid,{role:"condutor",driverId:docSnap.id});
+       await db.collection("mobile_profiles").doc(uid).set({driverId:docSnap.id,matricula,role:"condutor",ativo:true},{merge:true});
+       await docSnap.ref.set({role:"condutor",acessoApp:true},{merge:true});
+     }catch(e){erros++;}
+   }));
+ }
+ // Codigo do dispositivo Cobli no cadastro do veiculo.
+ const pos=await db.collection("posicoes_cobli").get();
+ let dispositivos=0;
+ for(let i=0;i<pos.docs.length;i+=200){
+   const batch=db.batch();
+   for(const p of pos.docs.slice(i,i+200)){
+     const dev=p.data().cobliDeviceId;
+     if(!dev)continue;
+     batch.set(db.collection("veiculos").doc(p.id),{cobliDeviceId:dev,codigoDispositivoCobli:dev},{merge:true});
+     batch.set(db.collection("documentacao_veiculos").doc(p.id),{cobliDeviceId:dev,codigoDispositivoCobli:dev},{merge:true});
+     dispositivos++;
+   }
+   await batch.commit();
+ }
+ return res.json({ok:true,condutores:docs.length,criados,atualizados,erros,dispositivos});
+});
