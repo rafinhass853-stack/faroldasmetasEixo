@@ -29,7 +29,7 @@ const rotinaDoDia = [
   ["Condutores e pendências", "condutores", Users, "Cadastro, CNH, documentos e quem está liberado ou bloqueado para pegar carro."],
   ["Veículos e CRLV", "checklist:veiculo", CarFront, "Cadastro dos veículos, documento (CRLV) e vencimentos."],
   ["Abastecimento", "abastecimento:paineis:painel_abastecimento", Fuel, "Quanto foi abastecido, valores, transações do cartão e média de consumo."],
-  ["Auditoria — quem fez o quê", "auditoria", History, "Ver quem fez cada alteração no sistema, com o login de quem fez e quando."],
+  ["Auditoria", "auditoria", History, "Ver quem fez cada alteração no sistema, com o login de quem fez e quando."],
   ["Quem está no app / tocar condutor", "acessos_app", BellRing, "Ver quem está no app agora, histórico de logins e enviar uma chamada personalizada que toca no celular do condutor."],
 ];
 
@@ -46,9 +46,9 @@ const groups = [
       ["Veículos", "checklist:veiculo", CarFront, "Cadastrar veículos e cuidar do CRLV e dos vencimentos.", "veiculo carro frota crlv documento licenciamento placa"],
       ["Multas", "checklist:multas", ShieldAlert, "Receber multas, achar o infrator, coletar assinaturas e acompanhar o desconto.", "multa infracao ait nic desconto folha rh boleto pontos"],
       ["Condutores", "condutores", Users, "Cadastro dos motoristas, CNH, documentos e pendências.", "condutor motorista cnh documento cadastro matricula ibutton pontos"],
-      ["Bases Operacionais EIXO", "bases_operacionais", MapPin, "Cadastrar bases e cercas geográficas no mapa.", "base bases cerca geofence mapa localizacao"],
+      ["Bases Operacionais", "bases_operacionais", MapPin, "Cadastrar bases e cercas geográficas no mapa.", "base bases cerca geofence mapa localizacao"],
       ["Mapa geral", "mapa_geral", Radar, "Malha Eixo, todos os veículos Cobli ao vivo, cercas das bases e condutores — controle total da frota.", "mapa geral malha eixo rodovia trecho concessao sp-225 sp-310 cerca satelite"],
-      ["Auditoria — quem fez o quê", "auditoria", History, "Consultar quem fez cada alteração, com login, data e hora.", "auditoria historico quem fez login alteracao registro trilha"],
+      ["Auditoria", "auditoria", History, "Consultar quem fez cada alteração, com login, data e hora.", "auditoria historico quem fez login alteracao registro trilha"],
       ["Acessos ao app", "acessos_app", BellRing, "Quem está online no app, histórico de logins e toque personalizado para o condutor.", "app acesso login online condutor toque notificacao chamada alerta celular telefone"],
     ],
   },
@@ -145,6 +145,15 @@ export default function HomeHub({ onNavigate }) {
       </section>
 
 
+      <nav aria-label="Acesso rápido" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "4px 0 12px", alignItems: "center" }}>
+        <strong style={{ fontSize: 13, color: "#101d42" }}>Favoritos</strong>
+        {[["Mapa geral", "mapa_geral"], ["Multas", "multas"], ["Condutores", "condutores"], ["Veículos", "veiculos"], ["Reservas", "reservas"]].map(([rotulo, rota]) => (
+          <button key={rota} type="button" onClick={() => onNavigate(rota)}
+            style={{ background: "#101d42", color: "#FACC15", border: 0, borderRadius: 999, padding: "7px 16px", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+            {rotulo}
+          </button>
+        ))}
+      </nav>
       <nav className="home-filters" aria-label="Filtrar módulos">
         <button
           type="button"

@@ -1221,3 +1221,10 @@ body{background:
 .mapa-geral-camadas label:has(input:checked){background:#101d42;color:#fff;border-color:#101d42}
 .mapa-geral-camadas input[type="checkbox"]{accent-color:#FACC15;width:15px;height:15px}
 .mapa-geral-busca input,.mapa-geral-busca button{height:40px!important;border-radius:10px!important}
+
+/* Central: sem truncamento e grid equilibrado */
+.home-module-card p,.home-module-item p{display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;white-space:normal!important}
+.home-module-grid{columns:2;column-gap:18px}
+.home-module-section{break-inside:avoid;margin-bottom:18px}
+@media(max-width:900px){.home-module-grid{columns:1}}
