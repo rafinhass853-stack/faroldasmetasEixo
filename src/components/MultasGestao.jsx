@@ -1382,6 +1382,11 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                     onClick={() => setSelecionadaId(m.id === selecionadaId ? null : m.id)}>
                     <span><b>{d.placa || "—"}</b> · AIT {d.ait || "—"}{d.protocolo ? ` · protocolo ${d.protocolo}` : ""} · {fmtDataHora(dataHoraInfracao(d))} · {moeda(d.valorBoleto || d.valor)}</span>
                     <span>{etapaDe(m)} · infrator: {d.condutor ? `${d.condutor} (matrícula ${d.matricula || "—"})` : "não identificado"} · prazo apresentação {fmtData(d.prazo)}{d.escolhaCondutor === "recusa_nic" ? " · Recusa de indicação — NIC" : ""}</span>
+                    <span style={{ display: "flex", gap: 8 }}>
+                      <span role="button" tabIndex={0} style={{ color: "#2563eb", fontWeight: 800 }}
+                        onClick={(e) => { e.stopPropagation(); editarMulta(m); }}>✏️ Abrir e editar</span>
+                      <span style={{ color: "#64748b" }}>clique na linha para ver etapas e arquivos</span>
+                    </span>
                     {alerta && (
                       <span style={{ color: alerta.nivel === "vencido" ? "#b3261e" : "#9a6a00", fontWeight: 600 }}>
                         <AlertTriangle size={13} /> {alerta.texto}
@@ -1424,6 +1429,25 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                   );
                 })}
               </ol>
+
+              <div style={{ background: "#0b1533", borderRadius: 16, padding: 16, color: "#e8efff" }}>
+                <b style={{ color: "#7cc4ff" }}>🔒 Arquivos que destravam cada etapa</b>
+                <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+                  {DOCUMENTOS.filter(([tipo, , obrig, opcional]) => !opcional && (obrig(dadosSel) || temDoc(dadosSel, tipo))).map(([tipo, rotulo]) => {
+                    const tem = temDoc(dadosSel, tipo);
+                    return <span key={tipo} style={{ fontWeight: 600, color: tem ? "#4ade80" : "#fbbf24" }}>
+                      {tem ? "✅" : "⏳"} {rotulo}{tem ? "" : " — pendente, trava a evolução"}
+                    </span>;
+                  })}
+                </div>
+                {proximaEtapa
+                  ? <small style={{ display: "block", marginTop: 10, color: faltasProxima.length ? "#fca5a5" : "#4ade80", fontWeight: 700 }}>
+                      {faltasProxima.length
+                        ? `Para avançar para “${proximaEtapa}” falta: ${faltasProxima.join("; ")}.`
+                        : `Tudo certo para avançar para “${proximaEtapa}”.`}
+                    </small>
+                  : null}
+              </div>
 
               <p style={{ margin: 0 }}>
                 Infração {fmtDataHora(dataHoraInfracao(selecionada.dados))} · código {selecionada.dados?.codigo || "—"}
