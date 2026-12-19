@@ -262,3 +262,32 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     geradoEm:new Date().toISOString()});
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });
+
+// TEMPORARIA: importacao unica dos condutores ativos (remover apos uso).
+exports.importarCondutoresTemp=onRequest({region:"us-central1",cors:false,maxInstances:2},async(req,res)=>{
+ if(req.method!=="POST")return res.status(405).end();
+ const token=String(req.headers["x-import-token"]||"");
+ const hash=createHash("sha256").update(token).digest("hex");
+ if(hash!=="57bc53712f904fc34dbd748da68aa3d5aa0b9282630c4aa42e3851fc6496f7bc")return res.status(403).json({error:"negado"});
+ const rows=Array.isArray(req.body?.rows)?req.body.rows:[];
+ if(!rows.length||rows.length>150)return res.status(400).json({error:"lote invalido"});
+ let gravados=0;
+ for(let i=0;i<rows.length;i+=50){
+   const batch=db.batch();
+   for(const r of rows.slice(i,i+50)){
+     const id=String(r.id||"").trim();
+     if(!id||id.includes("/"))continue;
+     batch.set(db.collection("condutores").doc(id),{
+       ...r,id,idExterno:id,idOrigem:id,
+       nome:r.Nome||"",matricula:String(r["Matrícula"]||"").replace(/^'/,""),
+       telefone:r.Telefone||"",email:r.Email||"",
+       numeroIbutton:r["Número Ibutton"]||"",
+       atualizadoEm:new Date().toISOString(),atualizadoPor:"Importação planilha 19/12/2026",
+       origemImportacao:"planilha",dadosOriginais:r,
+     },{merge:true});
+     gravados++;
+   }
+   await batch.commit();
+ }
+ return res.json({ok:true,gravados});
+});
