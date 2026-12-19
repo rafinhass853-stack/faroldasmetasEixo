@@ -144,29 +144,6 @@ export default function HomeHub({ onNavigate }) {
         </label>
       </section>
 
-      {!buscando && (
-        <section className="home-quick-panel" aria-label="Rotina do dia">
-          <div>
-            <span className="home-section-kicker">ROTINA DO DIA</span>
-            <h2>Acesso rápido</h2>
-          </div>
-          <div className="home-quick-grid">
-            {rotinaDoDia.map(([name, route, Icon, description]) => (
-              <button
-                key={route + name}
-                type="button"
-                onClick={() => onNavigate(route)}
-                aria-label={`${name}. ${description}`}
-              >
-                <span aria-hidden="true"><Icon size={17} /></span>
-                <b>{name}</b>
-                <small>{description}</small>
-                <ArrowRight size={15} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       <nav className="home-filters" aria-label="Filtrar módulos">
         <button
