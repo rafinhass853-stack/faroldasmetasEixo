@@ -43,6 +43,7 @@ const MOTIVOS = [
 ];
 
 // [chave, pergunta, critica] — "Não" em pergunta crítica bloqueia a liberação.
+const SO_DEVOLUCAO = ["limpador", "limpeza", "estepe", "fluidos"];
 const PERGUNTAS = [
   ["pneus", "Pneus em bom estado e calibrados?", true],
   ["iluminacao", "Iluminação e sinalização funcionando?", true],
@@ -190,7 +191,7 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
       return;
     }
     if (!respostas.estadoGeral) { setErro("Informe o estado geral do veículo."); return; }
-    const perguntaFaltando = PERGUNTAS.find(([chave]) => !respostas[chave]);
+    const perguntaFaltando = PERGUNTAS.filter(([chave]) => tipo === "devolucao" || !SO_DEVOLUCAO.includes(chave)).find(([chave]) => !respostas[chave]);
     if (perguntaFaltando) {
       setErro("Responda todas as perguntas. Falta: " + perguntaFaltando[1]);
       return;
@@ -402,7 +403,7 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
             ))}
 
             <Titulo>Perguntas</Titulo>
-            {PERGUNTAS.map(([chave, pergunta, critica]) => (
+            {PERGUNTAS.filter(([chave]) => tipo === "devolucao" || !SO_DEVOLUCAO.includes(chave)).map(([chave, pergunta, critica]) => (
               <View key={chave} style={{ gap: 8 }}>
                 <Texto>
                   {pergunta}
