@@ -1228,3 +1228,9 @@ body{background:
 .home-module-grid{columns:2;column-gap:18px}
 .home-module-section{break-inside:avoid;margin-bottom:18px}
 @media(max-width:900px){.home-module-grid{columns:1}}
+
+/* Elegância descargo na web: preto profundo + ouro */
+.topbar, header.topbar { background: linear-gradient(120deg,#05070d,#0a0f1e 55%,#111827) !important; border-bottom: 2px solid #FFD700; }
+.module-card, .hub-card { border-radius: 22px !important; }
+.solid-btn { background: linear-gradient(120deg,#0a0f1e,#111827) !important; color:#FFD700 !important; border:1px solid #FFD700 !important; border-radius:999px !important; }
+h1, h2 { letter-spacing:.2px; }
