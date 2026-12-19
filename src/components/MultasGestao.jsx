@@ -366,6 +366,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
   const [aba, setAba] = useState("lista");
   const [busca, setBusca] = useState("");
   const [filtroEtapa, setFiltroEtapa] = useState("");
+  const [filtroPrazo, setFiltroPrazo] = useState("");
   const [selecionadaId, setSelecionadaId] = useState(null);
   const [busy, setBusy] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -978,6 +979,12 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
   const visiveis = multas.filter((m) => {
     const d = m.dados || {};
     if (filtroEtapa && etapaDe(m) !== filtroEtapa) return false;
+    if (filtroPrazo) {
+      const dias = m.dados?.prazo ? (new Date(m.dados.prazo) - Date.now()) / 86400000 : null;
+      if (filtroPrazo === "vencido" && !(dias !== null && dias < 0)) return false;
+      if (filtroPrazo === "7dias" && !(dias !== null && dias >= 0 && dias <= 7)) return false;
+      if (filtroPrazo === "semCondutor" && (m.dados?.condutorId || m.dados?.condutor)) return false;
+    }
     if (!busca) return true;
     const termo = norm(busca);
     return [d.ait, d.placa, d.condutor, d.matricula, d.protocolo].some((v) => norm(v).includes(termo));
@@ -1190,9 +1197,9 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               {draft.prazo ? (() => {
                 const dias = Math.ceil((new Date(draft.prazo) - Date.now()) / 86400000);
                 return dias < 0
-                  ? <small style={{ color: "#ef4444", fontWeight: 800 }}>⚠️ Prazo vencido há {Math.abs(dias)} dia(s)</small>
+                  ? <small style={{ color: "#ef4444", fontWeight: 800 }}>Prazo vencido há {Math.abs(dias)} dia(s)</small>
                   : dias <= 7
-                    ? <small style={{ color: "#f59e0b", fontWeight: 800 }}>⏰ Vence em {dias} dia(s)</small>
+                    ? <small style={{ color: "#f59e0b", fontWeight: 800 }}>Vence em {dias} dia(s)</small>
                     : <small style={{ color: "#22c55e", fontWeight: 700 }}>✓ {dias} dias restantes</small>;
               })() : null}
             </label>
@@ -1393,7 +1400,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               </div>
               {riscoNic.length > 0 && (
                 <div style={{ background: "#450a0a", border: "2px solid #ef4444", borderRadius: 16, padding: 16, marginBottom: 12, color: "#fecaca", fontWeight: 700 }}>
-                  🚨 RISCO DE MULTA NIC: {riscoNic.length} notificação(ões) sem condutor identificado e com menos de 7 dias para o limite de apresentação: {riscoNic.map((m) => `${m.dados?.placa || "—"} (AIT ${m.dados?.ait || "—"}, limite ${fmtData(m.dados?.prazo)})`).join(" · ")}
+                  RISCO DE MULTA NIC: {riscoNic.length} notificação(ões) sem condutor identificado e com menos de 7 dias para o limite de apresentação: {riscoNic.map((m) => `${m.dados?.placa || "—"} (AIT ${m.dados?.ait || "—"}, limite ${fmtData(m.dados?.prazo)})`).join(" · ")}
                 </div>
               )}
             </>;
@@ -1412,7 +1419,16 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                 const a = document.createElement("a");
                 a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
                 a.download = "infracoes.csv"; a.click(); URL.revokeObjectURL(a.href);
-              }}>⬇ Exportar Excel/CSV</button>
+              }}>Exportar Excel/CSV</button>
+              <label style={campo}>
+                <span>Prazo de indicação</span>
+                <select value={filtroPrazo} onChange={(e) => setFiltroPrazo(e.target.value)}>
+                  <option value="">Todos</option>
+                  <option value="vencido">Prazo vencido</option>
+                  <option value="7dias">Vence em até 7 dias</option>
+                  <option value="semCondutor">Sem condutor identificado</option>
+                </select>
+              </label>
               <label style={campo}>
                 <span>Etapa</span>
                 <select value={filtroEtapa} onChange={(e) => setFiltroEtapa(e.target.value)}>
@@ -1433,11 +1449,11 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                     <span>{etapaDe(m)} · infrator: {d.condutor ? `${d.condutor} (matrícula ${d.matricula || "—"})` : "não identificado"} · prazo apresentação {fmtData(d.prazo)}{d.escolhaCondutor === "recusa_nic" ? " · Recusa de indicação — NIC" : ""}</span>
                     <span style={{ display: "flex", gap: 8 }}>
                       <span role="button" tabIndex={0} style={{ color: "#2563eb", fontWeight: 800 }}
-                        onClick={(e) => { e.stopPropagation(); editarMulta(m); }}>✏️ Abrir e editar</span>
+                        onClick={(e) => { e.stopPropagation(); editarMulta(m); }}>Abrir e editar</span>
                       <span role="button" tabIndex={0} style={{ color: "#0d9488", fontWeight: 700 }}
-                        onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.protocolo || ""); }}>📋 Protocolo</span>
+                        onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.protocolo || ""); }}>Protocolo</span>
                       <span role="button" tabIndex={0} style={{ color: "#0d9488", fontWeight: 700 }}
-                        onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.placa || ""); }}>📋 Placa</span>
+                        onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.placa || ""); }}>Placa</span>
                       {(() => { const dias = d.prazo ? Math.ceil((new Date(d.prazo) - Date.now()) / 86400000) : null;
                         if (dias === null || ["Concluída","Cancelada"].includes(etapaDe(m))) return null;
                         const [cor, rot] = dias < 0 ? ["#ef4444", "SLA vencido"] : dias <= 5 ? ["#f59e0b", `SLA ${dias}d`] : ["#22c55e", "SLA no prazo"];
@@ -1487,7 +1503,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               </ol>
 
               <div style={{ background: "#0b1533", borderRadius: 16, padding: 16, color: "#e8efff" }}>
-                <b style={{ color: "#7cc4ff" }}>🔒 Arquivos que destravam cada etapa</b>
+                <b style={{ color: "#7cc4ff" }}>Arquivos que destravam cada etapa</b>
                 <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
                   {DOCUMENTOS.filter(([tipo, , obrig, opcional]) => !opcional && (obrig(dadosSel) || temDoc(dadosSel, tipo))).map(([tipo, rotulo]) => {
                     const tem = temDoc(dadosSel, tipo);
