@@ -532,7 +532,22 @@ export default function MapaGeralEixo({ canEdit }) {
 
   return (
     <section className="panel" style={{ padding: 16 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", marginBottom: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center",
+        background: "linear-gradient(120deg, #101d42 0%, #16295e 70%, #1d7fd1 130%)",
+        borderRadius: 18, padding: "16px 20px", marginBottom: 14, color: "#fff",
+        boxShadow: "0 10px 28px rgba(16,29,66,.28)" }}>
+        <span style={{ background: "#fff", color: "#101d42", borderRadius: 10,
+          padding: "5px 14px", fontWeight: 900, fontSize: 20, letterSpacing: ".5px" }}>
+          EIXO<span style={{ color: "#1d7fd1" }}>[SP]</span>
+        </span>
+        <span style={{ fontSize: 15, fontWeight: 700 }}>Mapa geral da frota</span>
+        <span style={{ fontSize: 13, opacity: .85 }}>
+          Malha Piracicaba–Panorama · 1.273 km · 12 rodovias
+        </span>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", marginBottom: 12,
+        background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: "10px 16px",
+        boxShadow: "0 2px 10px rgba(16,29,66,.06)" }}>
         {toggle("trechos", "Trechos da Eixo")}
         {toggle("cercas", `Cercas das bases (${cercasValidas})`)}
         {toggle("presenca", `Condutores (${presenca.length})`)}
@@ -548,9 +563,6 @@ export default function MapaGeralEixo({ canEdit }) {
             <option key={r.ref} value={r.ref}>{r.ref} — {r.nome}</option>
           ))}
         </select>
-        <span style={{ color: "#64748b", fontSize: 13 }}>
-          Malha Piracicaba–Panorama · 1.273 km · 12 rodovias
-        </span>
         <button type="button" className="outline-btn"
           onClick={() => {
             const link = `${window.location.origin}/mapa-publico.html`;
@@ -568,9 +580,11 @@ export default function MapaGeralEixo({ canEdit }) {
           ["desatualizado", `Desatualizados (${contadores.desatualizado})`, STATUS.desatualizado.cor],
         ].map(([chave, rotulo, cor]) => (
           <button key={chave || "todos"} type="button" onClick={() => setFiltroStatus(chave)}
-            style={{ border: `2px solid ${cor}`, background: filtroStatus === chave ? cor : "#fff",
-              color: filtroStatus === chave ? "#fff" : cor, borderRadius: 999, padding: "4px 12px",
-              fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            style={{ border: `1.5px solid ${cor}`, background: filtroStatus === chave ? cor : "#fff",
+              color: filtroStatus === chave ? "#fff" : cor, borderRadius: 14, padding: "10px 16px",
+              fontWeight: 800, fontSize: 14, cursor: "pointer", flex: "1 1 150px",
+              boxShadow: filtroStatus === chave ? "0 6px 16px rgba(16,29,66,.22)" : "0 2px 8px rgba(16,29,66,.06)",
+              transition: "all .15s ease" }}>
             {rotulo}
           </button>
         ))}
@@ -613,9 +627,9 @@ export default function MapaGeralEixo({ canEdit }) {
           : null}
       </p>
       <div style={{ display: "flex", gap: 12, alignItems: "stretch", flexWrap: "wrap" }}>
-        <div ref={hostRef} style={{ flex: "1 1 560px", height: "72vh", minHeight: 480, borderRadius: 14, overflow: "hidden" }} />
+        <div ref={hostRef} style={{ flex: "1 1 560px", height: "72vh", minHeight: 480, borderRadius: 18, overflow: "hidden", boxShadow: "0 12px 32px rgba(16,29,66,.22)", border: "1px solid #e2e8f0" }} />
         {detalhe ? (
-          <aside style={{ flex: "0 1 320px", minWidth: 270, border: "1.5px solid #e2e8f0", borderRadius: 14, padding: 16, background: "#f8fafc" }}>
+          <aside style={{ flex: "0 1 320px", minWidth: 270, border: "1px solid #e2e8f0", borderRadius: 18, padding: 18, background: "#fff", boxShadow: "0 10px 28px rgba(16,29,66,.14)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
               <div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: "#101d42" }}>{detalhe.placa || detalhe.id}</div>
@@ -854,7 +868,7 @@ export default function MapaGeralEixo({ canEdit }) {
         </section>
       ) : null}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
-        <section style={{ flex: "1 1 340px", border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 14, padding: 14 }}>
+        <section style={{ flex: "1 1 340px", border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#101d42", fontSize: 15 }}>
             Sem posicionar há mais de 48 horas ({semPosicionar48h.length})
           </h3>
@@ -874,7 +888,7 @@ export default function MapaGeralEixo({ canEdit }) {
             </ul>
           ) : <p style={{ fontSize: 13.5, margin: 0 }}>Todos posicionando nas últimas 48h. ✅</p>}
         </section>
-        <section style={{ flex: "1 1 340px", border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14 }}>
+        <section style={{ flex: "1 1 340px", border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>Ociosidade acumulada — parado ligado</h3>
           <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 8px" }}>
             Histórico para relatório: minutos amarrados no veículo e no condutor.
@@ -1004,7 +1018,7 @@ export default function MapaGeralEixo({ canEdit }) {
         ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum posto cadastrado ainda — cadastre o primeiro acima (latitude/longitude pelo Google Maps: botão direito no ponto).</p>}
       </section>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
-        <section style={{ flex: "1 1 340px", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 14, padding: 14 }}>
+        <section style={{ flex: "1 1 340px", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#991b1b", fontSize: 15 }}>
             Rodando sem identificação de motorista ({semIdentificacao.length})
           </h3>
@@ -1027,7 +1041,7 @@ export default function MapaGeralEixo({ canEdit }) {
           ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum veículo em movimento sem identificação agora. ✅</p>}
         </section>
         {["Leve", "Pesado"].map((classe) => (
-          <section key={classe} style={{ flex: "1 1 300px", border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 14, padding: 14 }}>
+          <section key={classe} style={{ flex: "1 1 300px", border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
             <h3 style={{ margin: "0 0 4px", color: "#101d42", fontSize: 15 }}>
               Top 10 infratores — {classe === "Leve" ? "leves (110 km/h)" : "pesados (90 km/h)"}
             </h3>
