@@ -44,37 +44,25 @@ const STATUS = {
 function iconeVeiculo(v, status, selecionado) {
   const cor = STATUS[status].cor;
   const pesado = /pesad|caminh/i.test(`${v.porteCobli || ""} ${v.tipoVeiculo || ""}`);
-  const desenho = (pesado ? `<svg width="64" height="32" viewBox="0 0 64 32">
-        <rect x="2" y="13" width="34" height="3.4" fill="#1d7fd1" stroke="#101d42" stroke-width="1.2"/>
-        <path d="M36 16.4 L36 4 Q36 2.4 37.8 2.4 L46 2.4 L46 16.4 Z" fill="#1d7fd1" stroke="#101d42" stroke-width="1.4"/>
-        <path d="M46 16.4 L46 5.4 Q46 4 47.4 3.8 L54 3.2 Q56.4 3 57.8 5 L61 10.4 Q62 12 62 14 L62 16.4 Z" fill="#ffffff" stroke="#101d42" stroke-width="1.4"/>
-        <path d="M48 5.4 L53.6 5 L56.8 9.6 L48 9.6 Z" fill="#bfe3f7" stroke="#101d42" stroke-width=".8"/>
-        <text x="53.6" y="14.6" font-size="4.6" font-weight="900" fill="#101d42" text-anchor="middle">EIXO</text>
-        <g stroke="#d92323" stroke-width="2"><path d="M4 20 l3-3 M9 20 l3-3 M14 20 l3-3 M19 20 l3-3 M24 20 l3-3 M29 20 l3-3 M48 20 l3-3 M53 20 l3-3 M58 20 l3-3"/></g>
-        <circle cx="12" cy="23" r="4.2" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="12" cy="23" r="1.7" fill="#d1d5db"/>
-        <circle cx="52" cy="23" r="4.2" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="52" cy="23" r="1.7" fill="#d1d5db"/>
-        <circle cx="60" cy="3.4" r="3.6" fill="COR" stroke="#fff" stroke-width="1.6"/>
-      </svg>` : `<svg width="54" height="30" viewBox="0 0 54 30">
-        <path d="M6 20 L9 12 Q10 9 14 8.6 L20 3.4 Q21 2.4 23 2.4 L34 2.4 Q36 2.4 37.4 3.8 L42 8.6 Q48 9.4 49.4 13 L50 20 Z" fill="#ffffff" stroke="#101d42" stroke-width="1.6"/>
-        <path d="M6 20 L9 12 Q10 9 14 8.6 L17 5.8 L17 20 Z" fill="#1d7fd1"/>
-        <path d="M21 4.6 L26.5 4.6 L26.5 8.4 L18.6 8.4 Z M28.5 4.6 L33.6 4.6 L37.6 8.4 L28.5 8.4 Z" fill="#bfe3f7" stroke="#101d42" stroke-width=".8"/>
-        <text x="27" y="15.5" font-size="5.2" font-weight="900" fill="#101d42" text-anchor="middle">EIXO</text>
-        <g stroke="#d92323" stroke-width="2"><path d="M7 21.5 l3-3 M12 21.5 l3-3 M17 21.5 l3-3 M22 21.5 l3-3 M27 21.5 l3-3 M32 21.5 l3-3 M37 21.5 l3-3 M42 21.5 l3-3"/></g>
-        <circle cx="15" cy="23" r="4" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="15" cy="23" r="1.6" fill="#d1d5db"/>
-        <circle cx="41" cy="23" r="4" fill="#1f2937" stroke="#fff" stroke-width="1.4"/><circle cx="41" cy="23" r="1.6" fill="#d1d5db"/>
-        <circle cx="50" cy="4" r="4" fill="COR" stroke="#fff" stroke-width="1.6"/>
-      </svg>`).replace("COR", cor);
+  const glifo = pesado
+    ? '<path d="M7 17V8h11v9M18 11h4l3 3v3h-7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="19" r="1.8" fill="#fff"/><circle cx="21" cy="19" r="1.8" fill="#fff"/>'
+    : '<path d="M6 17l1.6-5A2 2 0 0 1 9.5 10.5h5A2 2 0 0 1 16.4 12L18 17M5 17h14v2.5h-2M5 19.5h2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.5" cy="19.5" r="1.6" fill="#fff"/><circle cx="15.5" cy="19.5" r="1.6" fill="#fff"/>';
+  const desenho = `<svg width="40" height="40" viewBox="0 0 32 32">
+      <path d="M16 30s-10-8.6-10-16a10 10 0 0 1 20 0c0 7.4-10 16-10 16Z" fill="#101d42" stroke="#fff" stroke-width="1.6"/>
+      <g transform="translate(4,1) scale(0.78)">${glifo}</g>
+      <circle cx="25" cy="7" r="4" fill="${cor}" stroke="#fff" stroke-width="1.6"/>
+    </svg>`;
   return L.divIcon({
     className: "",
-    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;
+    html: `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;
       ${selecionado ? "filter:drop-shadow(0 0 5px #facc15)" : ""}">
       ${desenho}
       <div style="background:rgba(16,29,66,.95);color:#fff;border:1.5px solid #fff;
         border-radius:999px;padding:1px 8px;font:800 11px system-ui,sans-serif;white-space:nowrap;
         letter-spacing:.4px">${escapeHtml(v.placa || v.id)}</div>
     </div>`,
-    iconSize: [72, 52],
-    iconAnchor: [36, 34],
+    iconSize: [72, 58],
+    iconAnchor: [36, 40],
   });
 }
 
