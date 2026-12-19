@@ -200,7 +200,7 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
               <button type="button" className="outline-btn"
                 onClick={() => {
                   window.history.pushState({}, "", `/farol/veiculo/${placaId(r.placa || r.Placa || r.id)}`);
-                  window.dispatchEvent(new PopStateEvent("popstate"));
+                  window.dispatchEvent(new window.PopStateEvent("popstate"));
                 }}>
                 Abrir cadastro
               </button>

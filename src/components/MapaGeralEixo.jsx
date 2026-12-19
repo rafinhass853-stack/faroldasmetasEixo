@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
+import { AlertTriangle } from "lucide-react";
 import malha from "../data/malhaEixo.json";
 
 // Mapa geral da operação Eixo SP: Google Satélite híbrido (satélite com
@@ -77,6 +78,21 @@ function iconeVeiculo(v, status, selecionado) {
   });
 }
 
+
+// Erro da Cobli nunca aparece em HTML bruto: o banner mostra só o código
+// HTTP e o significado; o log técnico fica atrás de "Ver detalhes".
+function resumoErroCobli(erro) {
+  const texto = String(erro || "");
+  const codigo = (texto.match(/\b(4\d\d|5\d\d)\b/) || [])[1] || "";
+  const significado = {
+    "401": "Não autorizado",
+    "403": "Acesso negado",
+    "404": "Recurso não encontrado",
+    "429": "Limite de requisições",
+  }[codigo] || (codigo.startsWith("5") ? "Instabilidade no servidor da Cobli" : "");
+  return { codigo, significado };
+}
+
 function fencePoints(base) {
   return (Array.isArray(base?.vertices) ? base.vertices : [])
     .filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))
@@ -112,6 +128,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [filtroStatus, setFiltroStatus] = useState("");
   const [buscaPlaca, setBuscaPlaca] = useState("");
   const [filtroGestao, setFiltroGestao] = useState("");
+  const [mostrarDetalheErroCobli, setMostrarDetalheErroCobli] = useState(false);
 
   useEffect(() => {
     if (!canEdit) return undefined;
@@ -612,10 +629,41 @@ export default function MapaGeralEixo({ canEdit }) {
         </span>
       </div>
       {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
+      {cobliStatus?.ultimoErro ? (() => {
+        const { codigo, significado } = resumoErroCobli(cobliStatus.ultimoErro);
+        const ultimaOk = cobliStatus.ultimaSincronizacaoEm?.toDate
+          ? cobliStatus.ultimaSincronizacaoEm.toDate().toLocaleTimeString("pt-BR")
+          : "";
+        return (
+          <div role="alert" style={{ display: "flex", gap: 10, alignItems: "flex-start",
+            background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 12,
+            padding: "10px 14px", margin: "0 0 10px", boxShadow: "0 1px 2px rgba(16,29,66,.06)" }}>
+            <AlertTriangle size={18} strokeWidth={1.75} color="#b45309" style={{ flexShrink: 0, marginTop: 1 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5, color: "#92400e" }}>
+                Falha na sincronização com a Cobli{codigo ? ` (Erro ${codigo}${significado ? ` — ${significado}` : ""})` : ""}
+              </div>
+              <div style={{ fontSize: 12.5, color: "#78350f", marginTop: 2 }}>
+                {ultimaOk ? <>Última sincronização bem-sucedida às {ultimaOk} · </> : null}
+                {cobliStatus.posicoesGravadas ?? 0} de {cobliStatus.veiculosNaCobli ?? 0} veículos com posição
+              </div>
+              {mostrarDetalheErroCobli ? (
+                <pre style={{ margin: "8px 0 0", padding: "8px 10px", background: "#fff",
+                  border: "1px solid #fde68a", borderRadius: 8, fontSize: 11.5, color: "#475569",
+                  whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 160, overflow: "auto" }}>
+                  {String(cobliStatus.ultimoErro)}
+                </pre>
+              ) : null}
+            </div>
+            <button type="button" onClick={() => setMostrarDetalheErroCobli(!mostrarDetalheErroCobli)}
+              style={{ flexShrink: 0, background: "#fff", border: "1px solid #f59e0b", color: "#92400e",
+                borderRadius: 999, padding: "5px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>
+              {mostrarDetalheErroCobli ? "Ocultar detalhes" : "Ver detalhes"}
+            </button>
+          </div>
+        );
+      })() : null}
       <p style={{ color: "#475569", fontSize: 13, margin: "0 0 10px" }}>
-        {cobliStatus?.ultimoErro
-          ? <>Última tentativa da Cobli falhou: {cobliStatus.ultimoErro}. </>
-          : null}
         {cobliStatus?.ultimaSincronizacaoEm
           ? <>Cobli sincronizado às {cobliStatus.ultimaSincronizacaoEm.toDate
               ? cobliStatus.ultimaSincronizacaoEm.toDate().toLocaleTimeString("pt-BR")
