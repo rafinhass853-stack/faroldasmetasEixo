@@ -5,7 +5,6 @@ import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, 
 import { auth, db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
 import malha from "../data/malhaEixo.json";
-import sausEixo from "../data/sausEixo.json";
 
 // Mapa geral da operação Eixo SP: Google Satélite híbrido (satélite com
 // nomes de ruas, cidades e rodovias) com as linhas dos trechos das 12
