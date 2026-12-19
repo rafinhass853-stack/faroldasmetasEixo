@@ -174,12 +174,12 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
       <input placeholder="Buscar placa, modelo ou RENAVAM" value={busca}
         onChange={(e) => setBusca(e.target.value)} style={{ marginBottom: 12 }} />
       <div className="driver-card-grid">
-        {filtrados.map((r) => (
+        {filtrados.slice(0, 60).map((r) => (
           <article className="driver-person-card" key={r.id}>
             <div className="driver-card-identity">
               <div className="driver-card-name">
-                <h4>{r.placa || r.id}</h4>
-                <p>{r.modelo || "Modelo não informado"}</p>
+                <h4 style={{ fontSize: 20, letterSpacing: ".5px" }}>{r.placa || r.Placa || r.id}</h4>
+                <p>{[r.marca || r.Marca, r.modelo || r["Modelo Completo"] || r.Modelo].filter(Boolean).join(" · ") || "Modelo não informado"}</p>
                 {r.pendenteCrlv && !r.crlvAnexado
                   ? <p style={{ color: "#b45309", fontWeight: 800, fontSize: 12.5 }}>
                       ⏳ Pendente: anexar o CRLV{r.origemCadastro === "Cobli" ? " (veículo da Cobli)" : ""}
@@ -187,12 +187,12 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
               </div>
             </div>
             <div className="driver-card-details">
-              <div><small>EXERCÍCIO CRLV</small><b>{r.exercicioCrlv || "—"}</b></div>
-              <div><small>ANO</small><b>{[r.anoFabricacao, r.anoModelo].filter(Boolean).join("/") || "—"}</b></div>
-              <div><small>COMBUSTÍVEL</small><b>{r.combustivel || "—"}</b></div>
-              <div><small>COR</small><b>{r.cor || "—"}</b></div>
-              <div><small>ESPÉCIE/TIPO</small><b>{r.especieTipo || "—"}</b></div>
-              <div><small>RENAVAM</small><b>{r.renavam || "—"}</b></div>
+              <div><small>STATUS</small><b>{r.Status || r.status || "ATIVO"}</b></div>
+              <div><small>ANO</small><b>{[r.anoFabricacao || r["Ano Fabricação"], r.anoModelo || r["Ano Modelo"]].filter(Boolean).join("/") || "—"}</b></div>
+              <div><small>COMBUSTÍVEL</small><b>{r.combustivel || r["Combustível"] || "—"}</b></div>
+              <div><small>BASE / UNIDADE</small><b>{r["Base Operacional"] || r.Unidade || r.cor || r.Cor || "—"}</b></div>
+              <div><small>TIPO</small><b>{r["Tipo Veículo"] || r.especieTipo || "—"}</b></div>
+              <div><small>DISPOSITIVO COBLI</small><b>{r.codigoDispositivoCobli || r.cobliDeviceId || "—"}</b></div>
             </div>
             <div className="driver-card-footer">
               <label style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>
@@ -204,6 +204,11 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
           </article>
         ))}
       </div>
+      {filtrados.length > 60 ? (
+        <p style={{ color: "#64748b", fontSize: 13 }}>
+          Mostrando 60 de {filtrados.length} — use a busca por placa, modelo ou RENAVAM para achar o veículo.
+        </p>
+      ) : null}
 
       <details style={{ marginTop: 20 }}>
         <summary style={{ cursor: "pointer", fontWeight: 700 }}>Importar vários CRLVs de uma vez (ZIP)</summary>
