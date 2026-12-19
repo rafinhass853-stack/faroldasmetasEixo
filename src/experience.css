@@ -1037,3 +1037,62 @@ html,body,#root{min-height:100%;background:var(--erp-bg)}
 .menu-module-grid .menu-module-tile:nth-child(8n+8) .module-icon{background:linear-gradient(140deg,#818cf8,#4f46e5)}
 .menu-module-tile .module-copy b{font-size:13px!important}
 .top-menu-dropdown button svg{color:#7cc4ff}
+
+/* ===== Sistema visual Farol — robusto e consistente (19/12/2026) ===== */
+:root{
+  --eixo-navy:#101d42; --eixo-blue:#1d7fd1; --eixo-sky:#38bdf8;
+  --eixo-bg:#f1f5fb; --eixo-card:#ffffff; --eixo-line:#e2e8f0;
+  --eixo-text:#16233f; --eixo-muted:#64748b;
+  --eixo-radius:18px; --eixo-shadow:0 4px 18px rgba(16,29,66,.07);
+  --eixo-shadow-hover:0 14px 34px rgba(16,29,66,.14);
+}
+html,body,#root{background:var(--eixo-bg)!important;color:var(--eixo-text)!important}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
+.content-area{max-width:1440px;margin:0 auto;padding:28px clamp(16px,3vw,40px) 48px}
+.page-heading h1{font-size:clamp(26px,3vw,36px)!important;font-weight:900;letter-spacing:-.5px;color:var(--eixo-navy)!important}
+.page-heading p{font-size:14.5px;color:var(--eixo-muted)!important}
+.panel,.home-quick-panel,.drivers-table-panel{
+  background:var(--eixo-card)!important;border:1px solid var(--eixo-line)!important;
+  border-radius:var(--eixo-radius)!important;box-shadow:var(--eixo-shadow)!important;
+}
+.solid-btn,.primary-btn{
+  background:linear-gradient(120deg,var(--eixo-blue),#2563eb)!important;color:#fff!important;
+  border:0!important;border-radius:999px!important;padding:11px 22px!important;
+  font-weight:800!important;font-size:13.5px!important;cursor:pointer;
+  box-shadow:0 8px 20px rgba(29,127,209,.35);transition:all .15s ease;
+}
+.solid-btn:hover,.primary-btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(29,127,209,.45)}
+.outline-btn{
+  background:#fff!important;color:var(--eixo-navy)!important;
+  border:1.5px solid #cbd5e1!important;border-radius:999px!important;
+  padding:10px 20px!important;font-weight:800!important;font-size:13.5px!important;cursor:pointer;
+  transition:all .15s ease;
+}
+.outline-btn:hover{border-color:var(--eixo-blue)!important;color:var(--eixo-blue)!important}
+input,select,textarea{
+  border:1.5px solid #cbd5e1!important;border-radius:12px!important;
+  padding:11px 14px!important;font-size:14px!important;background:#fff!important;color:var(--eixo-text)!important;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+input:focus,select:focus,textarea:focus{
+  outline:none;border-color:var(--eixo-blue)!important;
+  box-shadow:0 0 0 4px rgba(29,127,209,.15)!important;
+}
+.field span{font-size:11px!important;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--eixo-muted)!important}
+.driver-person-card{
+  background:#fff!important;border:1px solid var(--eixo-line)!important;
+  border-radius:var(--eixo-radius)!important;box-shadow:var(--eixo-shadow)!important;
+  transition:all .16s ease;
+}
+.driver-person-card:hover{transform:translateY(-3px);box-shadow:var(--eixo-shadow-hover)!important;border-color:#bfdbfe!important}
+.driver-card-name h4{color:var(--eixo-navy)!important;font-weight:900}
+.driver-card-details small{color:var(--eixo-muted)!important;letter-spacing:.5px}
+.driver-card-details b{color:var(--eixo-text)!important}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th{background:#f8fafc!important;color:var(--eixo-muted)!important;font-size:11px!important;
+  letter-spacing:.6px;text-transform:uppercase;padding:12px 14px!important;text-align:left}
+td{padding:12px 14px!important;border-top:1px solid #eef2f7!important;font-size:13.5px}
+tr:hover td{background:#f8fbff}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#c3cede;border-radius:999px;border:2px solid var(--eixo-bg)}
+::-webkit-scrollbar-track{background:transparent}
