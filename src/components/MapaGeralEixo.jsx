@@ -376,14 +376,13 @@ export default function MapaGeralEixo({ canEdit }) {
 
   const consolidadoSemanal = useMemo(() => {
     const hoje = new Date(); hoje.setHours(0,0,0,0);
-    const diaSemana = (hoje.getDay() + 6) % 7; // segunda=0
-    const segundaAtual = hoje.getTime() - diaSemana * 86400000;
-    const inicio = segundaAtual - 7 * 86400000;
-    const fim = segundaAtual - 86400000;
+    const domingoAtual = hoje.getTime() - hoje.getDay() * 86400000;
+    const inicio = domingoAtual - 7 * 86400000; // domingo passado (13/12)
+    const fim = domingoAtual - 86400000; // sábado (19/12)
     const porCondutor = {};
     for (const e of eventosVelocidade) {
       const quando = e.eventoEm ? new Date(e.eventoEm).getTime() : NaN;
-      if (!Number.isFinite(quando) || quando < inicio || quando >= segundaAtual) continue;
+      if (!Number.isFinite(quando) || quando < inicio || quando >= domingoAtual) continue;
       if (Number.isFinite(e.duracaoSegundos) && e.duracaoSegundos < 30) continue;
       const nome = e.motorista || "Sem identificação";
       const classe = Number.isFinite(e.limiteKmh) && e.limiteKmh <= 90 ? "Pesado" : "Leve";
