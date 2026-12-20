@@ -577,7 +577,15 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
         const escolhido = cobrindo[0] || trajetos
           .filter((x) => x.motorista)
           .sort((a, b) => Math.abs(new Date(a.inicio) - quando) - Math.abs(new Date(b.inicio) - quando))[0];
-        const cidadeCobli = escolhido?.chegada?.cidade || escolhido?.saida?.cidade || "";
+        const extrairCidade = (loc) => {
+          if (loc?.cidade) return loc.cidade;
+          const end = String(loc?.endereco || "");
+          const partes = end.split(",").map((x) => x.trim()).filter(Boolean);
+          const comUf = partes.find((x) => /\s-\s[A-Z]{2}$/.test(x));
+          if (comUf) return comUf;
+          return partes.length >= 2 ? partes[partes.length - 2] : "";
+        };
+        const cidadeCobli = extrairCidade(escolhido?.chegada) || extrairCidade(escolhido?.saida);
         if (cidadeCobli && !dadosBase.municipio) {
           if (dadosBase === draft) setDraft((a) => ({ ...a, municipio: cidadeCobli }));
           else setDetalhe((a) => ({ ...a, municipio: cidadeCobli }));
