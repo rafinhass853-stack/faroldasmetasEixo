@@ -936,7 +936,7 @@ export default function MapaGeralEixo({ canEdit }) {
             Sem posicionar há mais de 48 horas ({semPosicionar48h.length})
           </h3>
           <p style={{ color: "#64748b", fontSize: 12.5, margin: "0 0 8px" }}>
-            Ação: verificar se está tudo ok com o veículo e o dispositivo, e fazer a troca se precisar.
+            Ação: verificar veículo e dispositivo e agendar manutenção ou troca. O mapa mostra só veículos com dispositivo Cobli; implementos sem rastreador ficam só no cadastro.
           </p>
           {semPosicionar48h.length ? (
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, maxHeight: 180, overflowY: "auto" }}>
@@ -946,6 +946,21 @@ export default function MapaGeralEixo({ canEdit }) {
                   {" · "}{Number.isFinite(posicaoEm)
                     ? `última posição ${new Date(posicaoEm).toLocaleString("pt-BR")}`
                     : "nunca posicionou"}
+                  {" "}
+                  <button type="button" className="outline-btn" style={{ padding: "2px 10px", fontSize: 12 }}
+                    onClick={async () => {
+                      const tipo = window.prompt("Ação: manutenção ou troca do dispositivo?", "manutenção");
+                      if (!tipo) return;
+                      await addDoc(collection(db, "fleet_operacoes"), {
+                        tipo: "manutencao_dispositivo", modulo: "mapa_geral",
+                        titulo: `Dispositivo Cobli ${v.placa || v.id}`,
+                        status: "Agendada",
+                        dados: { placa: v.placa || v.id, dispositivo: v.codigoDispositivoCobli || v.cobliDeviceId || "",
+                          acao: tipo, ultimaPosicao: Number.isFinite(posicaoEm) ? new Date(posicaoEm).toISOString() : "" },
+                        criadoEm: new Date().toISOString(),
+                      });
+                      window.alert(`Ação "${tipo}" agendada para ${v.placa || v.id}.`);
+                    }}>Agendar manutenção/troca</button>
                 </li>
               ))}
             </ul>
