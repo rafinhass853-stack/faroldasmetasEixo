@@ -386,15 +386,20 @@ export default function MapaGeralEixo({ canEdit }) {
       if (!Number.isFinite(quando) || quando < inicio || quando >= segundaAtual) continue;
       if (Number.isFinite(e.duracaoSegundos) && e.duracaoSegundos < 30) continue;
       const nome = e.motorista || "Sem identificação";
-      const item = porCondutor[nome] || (porCondutor[nome] = { nome, eventos: 0, maiorVelocidade: 0, placas: new Set(), limite: e.limiteKmh || 110 });
+      const classe = Number.isFinite(e.limiteKmh) && e.limiteKmh <= 90 ? "Pesado" : "Leve";
+      const chave = `${classe}|${nome}`;
+      const item = porCondutor[chave] || (porCondutor[chave] = { nome, classe, eventos: 0, maiorVelocidade: 0, placas: new Set(), limite: e.limiteKmh || 110, listaEventos: [] });
+      item.listaEventos.push(e);
       item.eventos += 1;
       if (e.placa) item.placas.add(e.placa);
       if (Number.isFinite(e.velocidadeKmh)) item.maiorVelocidade = Math.max(item.maiorVelocidade, e.velocidadeKmh);
     }
     const fmt = (ms) => new Date(ms).toLocaleDateString("pt-BR");
-    return { inicio: fmt(inicio), fim: fmt(fim),
-      lista: Object.values(porCondutor).sort((a,b)=>b.eventos-a.eventos).slice(0,10)
-        .map((i)=>({ ...i, placas: [...i.placas] })) };
+    const topClasse = (classe) => Object.values(porCondutor)
+      .filter((i) => i.classe === classe)
+      .sort((a,b)=>b.eventos-a.eventos).slice(0,10)
+      .map((i)=>({ ...i, placas: [...i.placas] }));
+    return { inicio: fmt(inicio), fim: fmt(fim), Leve: topClasse("Leve"), Pesado: topClasse("Pesado") };
   }, [eventosVelocidade]);
 
   const buscarHistoricoCobli = async () => {
@@ -1026,103 +1031,6 @@ export default function MapaGeralEixo({ canEdit }) {
         </section>
       </div>
 
-      <section style={{ border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14, marginTop: 14 }}>
-        <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>
-          Parceiros comerciais e pontos de apoio ({postos.length}) — preços do dia
-        </h3>
-        <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 10px" }}>
-          Cadastre parceiros comerciais: posto, oficina, borracharia, lavador, SAU e outros. Só nome e cidade são obrigatórios; com latitude/longitude, a cerca aparece no mapa. Nos postos, lance os preços diariamente.
-          É a base para direcionar cada veículo ao posto mais barato compensando o desvio.
-        </p>
-        <form onSubmit={async (e) => {
-          e.preventDefault();
-          const lat = Number(String(novoPosto.latitude).replace(",", "."));
-          const lng = Number(String(novoPosto.longitude).replace(",", "."));
-          if (!novoPosto.nome.trim() || !novoPosto.cidade.trim()) return;
-          await addDoc(collection(db, "postos_combustivel"), {
-            nome: novoPosto.nome.trim(), tipo: novoPosto.tipo, cidade: novoPosto.cidade.trim(),
-            cnpj: novoPosto.cnpj.trim(), telefone: novoPosto.telefone.trim(),
-            rodovia: novoPosto.rodovia, km: novoPosto.km,
-            sentido: novoPosto.sentido,
-            latitude: Number.isFinite(lat) ? lat : null,
-            longitude: Number.isFinite(lng) ? lng : null,
-            raioMetros: Number(novoPosto.raioMetros) || 300,
-            criadoEm: new Date().toISOString(),
-          });
-          setNovoPosto({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
-        }} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-          <select value={novoPosto.tipo} onChange={(e) => setNovoPosto({ ...novoPosto, tipo: e.target.value })}>
-            <option value="posto">Posto de combustível</option>
-            <option value="oficina">Oficina</option>
-            <option value="borracharia">Borracharia</option>
-            <option value="lavador">Lavador de veículos</option>
-            <option value="sau">SAU</option>
-            <option value="base">Base operacional</option>
-            <option value="outro">Outro parceiro</option>
-          </select>
-          <input required placeholder="Nome do parceiro *" value={novoPosto.nome}
-            onChange={(e) => setNovoPosto({ ...novoPosto, nome: e.target.value })} />
-          <input required placeholder="Cidade *" value={novoPosto.cidade}
-            onChange={(e) => setNovoPosto({ ...novoPosto, cidade: e.target.value })} />
-          <input placeholder="CNPJ (opcional)" value={novoPosto.cnpj}
-            onChange={(e) => setNovoPosto({ ...novoPosto, cnpj: e.target.value })} />
-          <input placeholder="Telefone (opcional)" value={novoPosto.telefone}
-            onChange={(e) => setNovoPosto({ ...novoPosto, telefone: e.target.value })} />
-          <select value={novoPosto.rodovia} onChange={(e) => setNovoPosto({ ...novoPosto, rodovia: e.target.value })}>
-            {malha.rodovias.map((r) => <option key={r.ref} value={r.ref}>{r.ref}</option>)}
-          </select>
-          <input placeholder="km" style={{ width: 70 }} value={novoPosto.km}
-            onChange={(e) => setNovoPosto({ ...novoPosto, km: e.target.value })} />
-          <input placeholder="Sentido (ex.: capital/interior)" value={novoPosto.sentido}
-            onChange={(e) => setNovoPosto({ ...novoPosto, sentido: e.target.value })} />
-          <input placeholder="Latitude (p/ cerca no mapa)" style={{ width: 120 }} value={novoPosto.latitude}
-            onChange={(e) => setNovoPosto({ ...novoPosto, latitude: e.target.value })} />
-          <input placeholder="Longitude (p/ cerca no mapa)" style={{ width: 120 }} value={novoPosto.longitude}
-            onChange={(e) => setNovoPosto({ ...novoPosto, longitude: e.target.value })} />
-          <input placeholder="Raio cerca (m)" style={{ width: 110 }} value={novoPosto.raioMetros}
-            onChange={(e) => setNovoPosto({ ...novoPosto, raioMetros: e.target.value })} />
-          <button type="submit" className="primary-btn">Cadastrar parceiro</button>
-        </form>
-        {postos.length ? (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ borderCollapse: "collapse", fontSize: 13, minWidth: 760 }}>
-              <thead><tr>
-                {["Posto", "Trecho", "Gasolina", "Etanol", "Diesel S10", "Diesel S500", "Preço de", ""].map((h) => (
-                  <th key={h} style={{ textAlign: "left", padding: "4px 8px", color: "#92400e" }}>{h}</th>))}
-              </tr></thead>
-              <tbody>
-                {[...postos].sort((a, b) => `${a.rodovia}${a.km}`.localeCompare(`${b.rodovia}${b.km}`)).map((posto) => (
-                  <tr key={posto.id}>
-                    <td style={{ padding: "4px 8px", fontWeight: 700 }}>{posto.nome}</td>
-                    <td style={{ padding: "4px 8px" }}>{posto.rodovia} km {posto.km || "—"} {posto.sentido || ""}</td>
-                    {[["precoGasolina"], ["precoEtanol"], ["precoDieselS10"], ["precoDieselS500"]].map(([campo]) => (
-                      <td key={campo} style={{ padding: "4px 8px" }}>
-                        <input style={{ width: 78 }} inputMode="decimal" placeholder="0,00"
-                          defaultValue={posto[campo] ? String(posto[campo]).replace(".", ",") : ""}
-                          onBlur={async (e) => {
-                            const valor = Number(e.target.value.replace(",", "."));
-                            if (!Number.isFinite(valor) || valor === Number(posto[campo])) return;
-                            await updateDoc(doc(db, "postos_combustivel", posto.id), {
-                              [campo]: valor,
-                              precoAtualizadoEm: new Date().toLocaleDateString("pt-BR"),
-                            });
-                          }} />
-                      </td>
-                    ))}
-                    <td style={{ padding: "4px 8px" }}>{posto.precoAtualizadoEm || "—"}</td>
-                    <td style={{ padding: "4px 8px" }}>
-                      <button type="button" className="outline-btn"
-                        onClick={() => { if (window.confirm(`Excluir o posto ${posto.nome}?`)) deleteDoc(doc(db, "postos_combustivel", posto.id)); }}>
-                        Excluir
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum posto cadastrado ainda — cadastre o primeiro acima (latitude/longitude pelo Google Maps: botão direito no ponto).</p>}
-      </section>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fecaca", background: "#fef2f2", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#991b1b", fontSize: 15 }}>
@@ -1174,9 +1082,29 @@ export default function MapaGeralEixo({ canEdit }) {
             Consolidado semanal — top 10 condutores ({consolidadoSemanal.inicio} a {consolidadoSemanal.fim})
           </summary>
           <p style={{ color: "#64748b", fontSize: 12.5 }}>Toda segunda-feira: copie a mensagem de cada condutor e envie.</p>
-          {consolidadoSemanal.lista.length ? consolidadoSemanal.lista.map((i) => (
+          {["Leve", "Pesado"].map((classe) => (
+            <div key={classe}>
+              <h4 style={{ margin: "14px 0 4px", color: "#101d42" }}>
+                Top 10 motoristas — {classe === "Leve" ? "leves (110 km/h)" : "pesados (90 km/h)"}
+              </h4>
+              {consolidadoSemanal[classe].length ? consolidadoSemanal[classe].map((i) => (
             <div key={i.nome} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid #e2e8f0", fontSize: 13.5 }}>
               <span><strong>{i.nome}</strong> · {i.eventos} evento(s) · máx {Math.round(i.maiorVelocidade)} km/h · {i.placas.join(", ")}</span>
+              <span style={{ display: "flex", gap: 6 }}>
+              <button type="button" className="outline-btn" onClick={() => {
+                const linhas = [["Motorista","Placa","Data","Hora","Velocidade km/h","Limite km/h","Duração s","Latitude","Longitude","Localização"]];
+                for (const e of i.listaEventos) {
+                  const d = e.eventoEm ? new Date(e.eventoEm) : null;
+                  linhas.push([i.nome, e.placa || "", d ? d.toLocaleDateString("pt-BR") : "", d ? d.toLocaleTimeString("pt-BR") : "",
+                    e.velocidadeKmh ?? "", e.limiteKmh ?? "", e.duracaoSegundos ?? "", e.latitude ?? "", e.longitude ?? "",
+                    e.latitude && e.longitude ? `https://www.google.com/maps?q=${e.latitude},${e.longitude}` : ""]);
+                }
+                const csv = linhas.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+                const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+                const a = document.createElement("a");
+                a.href = url; a.download = `eventos-velocidade-${i.nome.replace(/\s+/g, "-")}.csv`; a.click();
+                URL.revokeObjectURL(url);
+              }}>Baixar planilha</button>
               <button type="button" className="outline-btn" onClick={() => {
                 const limite = i.limite <= 90 ? 90 : 110;
                 const tipo = limite === 90 ? "pesados" : "leves";
@@ -1189,8 +1117,11 @@ Reforçamos que a velocidade máxima permitida para veículos ${tipo} na frota �
 
 Contamos com sua atenção e comprometimento.`);
               }}>Copiar mensagem</button>
+              </span>
             </div>
-          )) : <p style={{ fontSize: 13.5 }}>Sem eventos no consolidado da semana passada.</p>}
+              )) : <p style={{ fontSize: 13.5 }}>Sem eventos de {classe === "Leve" ? "leves" : "pesados"} no consolidado.</p>}
+            </div>
+          ))}
         </details>
       </section>
       <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 10 }}>
