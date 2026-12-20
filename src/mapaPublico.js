@@ -35,6 +35,17 @@ const statusDe = (v) => {
 const CORES = { movimento: "#16a34a", paradoLigado: "#d97706", desligado: "#475569", desatualizado: "#94a3b8" };
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+const formatarDuracao = (minutos) => {
+  const total = Math.max(0, Math.floor(Number(minutos) || 0));
+  const dias = Math.floor(total / 1440);
+  const horas = Math.floor((total % 1440) / 60);
+  const min = total % 60;
+  const partes = [];
+  if (dias) partes.push(`${dias} ${dias === 1 ? "dia" : "dias"}`);
+  if (horas) partes.push(`${horas} ${horas === 1 ? "hora" : "horas"}`);
+  if (min || !partes.length) partes.push(`${min} min`);
+  return partes.join(" ");
+};
 function iconeVeiculo(v, status) {
   const cor = CORES[status];
   const pesado = /pesad|caminh/i.test(`${v.porteCobli || ""} ${v.tipoVeiculo || ""}`);
@@ -132,7 +143,7 @@ function desenharPaineis() {
     `<h2>Ociosidade da frota — alerta</h2><p>${dados.ociosos.length} veículo(s) parados com ignição ligada há mais de 15 min · ligar para o motorista e verificar</p>`
     + (dados.ociosos.length
       ? dados.ociosos.map((o, i) => cartao(i + 1, o.placa,
-          o.motorista || "Sem identificação", `${o.minutos} min${o.minutos > 15 ? " ⚠️" : ""}`, o.minutos > 15)).join("")
+          o.motorista || "Sem identificação", `${formatarDuracao(o.minutos)}${o.minutos > 15 ? " ⚠️" : ""}`, o.minutos > 15)).join("")
 
       : `<div class="vazio">Ninguém acima de 15 minutos parado ligado. ✅</div>`);
 

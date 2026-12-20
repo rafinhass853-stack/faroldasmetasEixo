@@ -67,6 +67,17 @@ function iconeVeiculo(v, status, selecionado) {
 }
 
 
+const formatarDuracao = (minutos) => {
+  const total = Math.max(0, Math.floor(Number(minutos) || 0));
+  const dias = Math.floor(total / 1440);
+  const horas = Math.floor((total % 1440) / 60);
+  const min = total % 60;
+  const partes = [];
+  if (dias) partes.push(`${dias} ${dias === 1 ? "dia" : "dias"}`);
+  if (horas) partes.push(`${horas} ${horas === 1 ? "hora" : "horas"}`);
+  if (min || !partes.length) partes.push(`${min} min`);
+  return partes.join(" ");
+};
 // Erro da Cobli nunca aparece em HTML bruto: o banner mostra só o código
 // HTTP e o significado; o log técnico fica atrás de "Ver detalhes".
 function resumoErroCobli(erro) {
@@ -710,7 +721,7 @@ export default function MapaGeralEixo({ canEdit }) {
                     <dt style={{ color: "#64748b" }}>Parado ligado</dt>
                     <dd style={{ margin: 0, fontWeight: minutos > 15 ? 800 : 400,
                       color: minutos > 15 ? "#b45309" : "inherit" }}>
-                      há {minutos} min{minutos > 15 ? " acima de 15 min" : ""}
+                      há {formatarDuracao(minutos)}{minutos > 15 ? " (acima de 15 min)" : ""}
                     </dd>
                   </>) : null}
                 </>);
@@ -874,7 +885,7 @@ export default function MapaGeralEixo({ canEdit }) {
                       color: minutos > 15 ? "#b45309" : "#92400e", cursor: "pointer", fontSize: 13.5 }}>
                     {v.placa || v.id}
                   </button>
-                  {" "}parado ligado {minutos !== null ? <>há <strong>{minutos} min</strong>{minutos > 15 ? " " : ""}</> : "(mensurando…)"}
+                  {" "}parado ligado {minutos !== null ? <>há <strong>{formatarDuracao(minutos)}</strong>{minutos > 15 ? " " : ""}</> : "(mensurando…)"}
                   {nomeMotorista(v) ? ` · ${nomeMotorista(v)}` : " · sem identificação"}
                 </li>
               ))}
@@ -898,7 +909,7 @@ export default function MapaGeralEixo({ canEdit }) {
                       color: "#92400e", cursor: "pointer", fontSize: 13.5 }}>
                     {v.placa || v.id}
                   </button>
-                  {" "}parado ligado há <strong>{minutos} min</strong>
+                  {" "}parado ligado há <strong>{formatarDuracao(minutos)}</strong>
                   {nomeMotorista(v) ? ` · ${nomeMotorista(v)}` : " · sem identificação"}
                   {telefone ? <> · <a href={`tel:${String(telefone).replace(/\D/g, "")}`}>{telefone}</a></> : null}
                 </li>
@@ -946,13 +957,13 @@ export default function MapaGeralEixo({ canEdit }) {
             <div>
               <strong>Por veículo</strong>
               <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
-                {ociosidade.veiculos.map(([placa, min]) => <li key={placa}>{placa} · {min} min</li>)}
+                {ociosidade.veiculos.map(([placa, min]) => <li key={placa}>{placa} · {formatarDuracao(min)}</li>)}
               </ol>
             </div>
             <div>
               <strong>Por condutor</strong>
               <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
-                {ociosidade.condutores.map(([nome, min]) => <li key={nome}>{nome} · {min} min</li>)}
+                {ociosidade.condutores.map(([nome, min]) => <li key={nome}>{nome} · {formatarDuracao(min)}</li>)}
               </ol>
             </div>
           </div>
