@@ -20,4 +20,4 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm install
       - name: Build APK on EAS
-        run: eas build --platform android --profile preview --non-interactive
+        run: eas build --platform android --profile preview --non-interactive --local --output ./eixo.apk
