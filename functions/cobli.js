@@ -135,6 +135,16 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
     return typeof ld === "object" ? String(ld.id || "") : String(ld);
   };
   const comDispositivo = veiculos.filter((v) => v?.device_id && placaId(v.license_plate));
+  // Código curto do dispositivo (ex.: RWMD) vem da lista de devices.
+  const codigoDispositivo = {};
+  try {
+    const devices = await listarTudo(apiKey, "/public/v1/devices");
+    for (const d of devices) {
+      const codigo = d.code || d.device_code || d.short_code || d.name || d.label || "";
+      if (d.id && codigo) codigoDispositivo[String(d.id)] = String(codigo);
+      if (d.imei && codigo) codigoDispositivo[String(d.imei)] = String(codigo);
+    }
+  } catch (e) { console.error("Cobli devices:", e?.message || e); }
 
   // Veículo cadastrado na Cobli já entra no cadastro de veículos do
   // Farol, pendente apenas de anexar o CRLV. Não sobrescreve dados do
@@ -218,6 +228,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           marca: String(veiculo.brand || ""),
           cobliVehicleId: String(veiculo.id || ""),
           cobliDeviceId: String(veiculo.device_id || ""),
+          codigoDispositivoCobli: codigoDispositivo[String(veiculo.device_id || "")] || "",
           ultimoMotorista: nomeMotorista(veiculo),
           motoristaMatricula: matriculaPorMotorista[idMotorista(veiculo)] || "",
           semPosicaoAtual: true,
@@ -237,6 +248,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           marca: String(veiculo.brand || ""),
           cobliVehicleId: String(veiculo.id || ""),
           cobliDeviceId: String(veiculo.device_id || ""),
+          codigoDispositivoCobli: codigoDispositivo[String(veiculo.device_id || "")] || "",
           ultimoMotorista: nomeMotorista(veiculo),
           motoristaIdentificado: Boolean(idMotorista(veiculo)),
           motoristaMatricula: matriculaPorMotorista[idMotorista(veiculo)] || "",

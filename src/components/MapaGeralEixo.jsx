@@ -752,7 +752,7 @@ export default function MapaGeralEixo({ canEdit }) {
               </>) : null}
               <dt style={{ color: "#64748b" }}>Dispositivo Cobli</dt>
               <dd style={{ margin: 0, fontWeight: 700 }}>
-                {detalheCadastro?.cobliDeviceId || detalheCadastro?.codigoDispositivoCobli || detalhe.cobliDeviceId || "—"}
+                {[detalhe.codigoDispositivoCobli, detalhe.cobliDeviceId || detalheCadastro?.cobliDeviceId].filter(Boolean).join(" · ") || "—"}
               </dd>
               {detalhe.porteCobli || detalhe.tipoVeiculo ? (<>
                 <dt style={{ color: "#64748b" }}>Porte/Tipo</dt>
