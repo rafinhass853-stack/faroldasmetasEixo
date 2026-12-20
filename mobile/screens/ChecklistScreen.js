@@ -4,6 +4,9 @@ import * as ImagePicker from "expo-image-picker";
 import {
   collection,
   doc,
+  getDoc,
+  getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -87,6 +90,7 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
   const [reservas, setReservas] = useState([]);
   const [reservaId, setReservaId] = useState("");
   const [placaAvulsa, setPlacaAvulsa] = useState("");
+  const [sugestoesPlaca, setSugestoesPlaca] = useState([]);
   const [tipo, setTipo] = useState("retirada");
   const [motivoChecklist, setMotivoChecklist] = useState("RECEBIMENTO VEÍCULO PELO CONDUTOR");
   const [fotos, setFotos] = useState({});
@@ -308,9 +312,36 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
           Escolha a placa de qualquer veículo do banco de dados e faça o checklist.
           Se tiver reserva aprovada, pode selecionar abaixo.
         </Texto>
-        <Campo label="Placa do veículo" value={placaAvulsa}
-          onChangeText={(v) => setPlacaAvulsa(v.toUpperCase())}
-          placeholder="Ex.: ABC1D23" autoCapitalize="characters" />
+        <Campo label="Pesquisar placa do veículo" value={placaAvulsa}
+          onChangeText={async (v) => {
+            const termo = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+            setPlacaAvulsa(termo);
+            if (termo.length < 3) { setSugestoesPlaca([]); return; }
+            try {
+              const [a, b] = await Promise.all([
+                getDocs(query(collection(db, "documentacao_veiculos"),
+                  where("placa", ">=", termo), where("placa", "<=", termo + "\uf8ff"), limit(8))),
+                getDocs(query(collection(db, "documentacao_veiculos"),
+                  where("Placa", ">=", termo), where("Placa", "<=", termo + "\uf8ff"), limit(8))),
+              ]);
+              const vistos = new Set();
+              setSugestoesPlaca([...a.docs, ...b.docs]
+                .map((d) => ({ id: d.id, placa: d.data().placa || d.data().Placa || d.id,
+                  modelo: d.data().modelo || d.data().Modelo || d.data()["Modelo Completo"] || "" }))
+                .filter((x) => !vistos.has(x.id) && vistos.add(x.id)));
+            } catch (e) { setSugestoesPlaca([]); }
+          }}
+          placeholder="Digite 3 letras/números da placa" autoCapitalize="characters" />
+        {sugestoesPlaca.length ? (
+          <View style={s.chips}>
+            {sugestoesPlaca.map((v) => (
+              <Chip key={v.id} ativo={placaAvulsa === v.id}
+                onPress={() => { setPlacaAvulsa(v.id); setSugestoesPlaca([]); }}>
+                {v.placa}{v.modelo ? ` · ${v.modelo}` : ""}
+              </Chip>
+            ))}
+          </View>
+        ) : null}
         {reservas.length === 0 ? (
           <Texto>Nenhuma reserva aprovada no momento. Solicite e aguarde a aprovação na aba Reservas.</Texto>
         ) : (
