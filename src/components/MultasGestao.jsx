@@ -1358,8 +1358,13 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               <input list="multas-orgaos" value={draft.orgao || ""} placeholder="Ex.: 126200 | DER-SP"
                 onChange={(e) => setCampo("orgao", e.target.value)} />
               <datalist id="multas-orgaos">
-                {ORGAOS_AUTUADORES.map((o) => <option key={o} value={o} />)}
+                {[...new Set([
+                  ...(draft.municipio ? [`Prefeitura de ${String(draft.municipio).split(" - ")[0]}`] : []),
+                  ...records.map((r) => r.dados?.orgao).filter(Boolean),
+                  ...ORGAOS_AUTUADORES,
+                ])].map((o) => <option key={o} value={o} />)}
               </datalist>
+              <small>Não achou? Digite o órgão novo (ex.: Prefeitura de Bauru) e salve a multa — ele passa a aparecer nas sugestões das próximas.</small>
             </label>
             <label style={campo}><span>CNPJ do órgão</span>
               <input value={draft.cnpjOrgao || ""} placeholder="00.000.000/0000-00" inputMode="numeric"
