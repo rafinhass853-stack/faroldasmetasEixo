@@ -2,6 +2,8 @@ import {useEffect,useState} from "react";
 const normalize = value => String(value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 export const pageToSlug = page => String(page || "dashboard").startsWith("condutor:")
   ? "/farol/condutor/" + encodeURIComponent(String(page).slice("condutor:".length))
+  : String(page || "dashboard").startsWith("multa:")
+  ? "/farol/multa/" + encodeURIComponent(String(page).slice("multa:".length))
   : String(page || "dashboard").startsWith("veiculo:")
   ? "/farol/veiculo/" + encodeURIComponent(String(page).slice("veiculo:".length))
   : "/farol/" + String(page || "dashboard").split(":").map(part =>
@@ -10,6 +12,8 @@ export const pageToSlug = page => String(page || "dashboard").startsWith("condut
 export const slugToPage = pathname => {
   const driverPrefix = "/farol/condutor/";
   if (pathname.startsWith(driverPrefix)) return "condutor:" + decodeURIComponent(pathname.slice(driverPrefix.length));
+  const multaPrefix = "/farol/multa/";
+  if (pathname.startsWith(multaPrefix)) return "multa:" + decodeURIComponent(pathname.slice(multaPrefix.length));
   const vehiclePrefix = "/farol/veiculo/";
   if (pathname.startsWith(vehiclePrefix)) return "veiculo:" + decodeURIComponent(pathname.slice(vehiclePrefix.length));
   const prefix = "/farol/";

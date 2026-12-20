@@ -1525,6 +1525,11 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                     <span style={{ display: "flex", gap: 8 }}>
                       <span role="button" tabIndex={0} style={{ color: "#2563eb", fontWeight: 800 }}
                         onClick={(e) => { e.stopPropagation(); editarMulta(m); }}>Abrir e editar</span>
+                      {" · "}
+                      <span role="button" tabIndex={0} style={{ cursor: "pointer", fontWeight: 800 }}
+                        onClick={(e) => { e.stopPropagation();
+                          window.history.pushState({}, "", `/farol/multa/${encodeURIComponent(m.dados?.ait || "")}`);
+                          window.dispatchEvent(new window.PopStateEvent("popstate")); }}>Página da multa</span>
                       <span role="button" tabIndex={0} style={{ color: "#0d9488", fontWeight: 700 }}
                         onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.protocolo || ""); }}>Protocolo</span>
                       <span role="button" tabIndex={0} style={{ color: "#0d9488", fontWeight: 700 }}
