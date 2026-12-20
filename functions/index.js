@@ -303,7 +303,6 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 exports.tempMultasEtapa=onRequest({region:"us-central1",cors:true,maxInstances:1},async(req,res)=>{
  const crypto=require("crypto");
  if(crypto.createHash("sha256").update(String(req.body?.token||"")).digest("hex")!=="601304c00929d6c156f7cdd6de2cc290cde73ea51db8a357a362cf87bf46b978"){res.status(403).json({erro:"token"});return;}
- const db=admin.firestore();
  const snap=await db.collection("fleet_operacoes").where("tipo","==","modulo_multas").get();
  const contagem={};let corrigidas=0;
  for(const doc of snap.docs){const v=doc.data();const st=v.status||"(sem status)";contagem[st]=(contagem[st]||0)+1;
