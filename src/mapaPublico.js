@@ -116,6 +116,7 @@ function desenharMapa() {
     if (busca && !`${v.placa} ${v.motorista}`.toUpperCase().includes(busca)) continue;
     mostrados += 1;
     L.marker([v.latitude, v.longitude], { icon: iconeVeiculo(v, status) })
+      .on("click", () => map.flyTo([v.latitude, v.longitude], 16))
       .bindPopup(`<div style="min-width:230px;font-size:13px">
         <strong style="font-size:16px">${esc(v.placa)}</strong>
         ${esc([v.marca, v.modelo, v.anoModelo].filter(Boolean).join(" "))}<br/>
@@ -161,6 +162,7 @@ function desenharPaineis() {
     const v = (dados.veiculos || []).find((x) => x.placa === o.placa);
     if (v && Number.isFinite(v.latitude) && Number.isFinite(v.longitude)) {
       L.marker([v.latitude, v.longitude], { icon: iconeVeiculo(v, "paradoLigado") })
+        .on("click", () => mapOciosidade.flyTo([v.latitude, v.longitude], 16))
         .bindPopup(`<b>${esc(v.placa)}</b><br>${esc(o.motorista || "Sem identificação")}`)
         .addTo(layerOciosidade);
       pontosOciosos.push([v.latitude, v.longitude]);
