@@ -229,7 +229,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   const evSnap=await db.collection("eventos_velocidade_cobli").get().catch(()=>({docs:[]}));
   const _hoje=new Date();_hoje.setHours(0,0,0,0);
   const _domingo=_hoje.getTime()-_hoje.getDay()*86400000;
-  const semanaInicio=_domingo, semanaFim=Date.now()+86400000;
+  const semanaInicio=_hoje.getTime(), semanaFim=Date.now()+86400000;
   const naSemana=(e)=>{const q=e.eventoEm?new Date(e.eventoEm).getTime():NaN;
     return Number.isFinite(q)&&q>=semanaInicio&&q<semanaFim;};
   const porPlaca={};
