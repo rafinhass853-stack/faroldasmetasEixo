@@ -116,7 +116,8 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
         const patch = { cobliMotoristaId: String(m.id || "") };
         if (codigoIbutton(m)) {
           patch.codigoIbuttonCobli = codigoIbutton(m);
-          patch["Número Ibutton"] = codigoIbutton(m);
+          // Não sobrescreve o Número Ibutton do cadastro (identificador
+          // físico tipo S5G4, que a API pública não expõe).
         }
         batch.set(ref, patch, { merge: true });
         if (++n % 400 === 0) { await batch.commit(); batch = db.batch(); }

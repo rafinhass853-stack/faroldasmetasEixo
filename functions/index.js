@@ -302,11 +302,3 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 
 
 
-exports.tempCobliId=onRequest({region:"us-central1",cors:true,maxInstances:1,secrets:[cobliApiKey]},async(req,res)=>{
- const crypto=require("crypto");
- if(crypto.createHash("sha256").update(String(req.body?.token||"")).digest("hex")!=="687f4b0fe542295c57825c23849ad1d31b644ae78d9825f00e35b85e8c0fece4"){res.status(403).json({erro:"token"});return;}
- const key=cobliApiKey.value();const out={};
- for(const caminho of ["/public/v1/identifiers","/public/v1/driver-identifiers","/public/v1/tags","/public/v1/ibuttons","/public/v1/driver-tags","/public/v1/identification-tags"]){
-  try{const r=await fetch("https://api.cobli.co"+caminho,{headers:{"cobli-api-key":key,accept:"application/json"}});
-   const txt=(await r.text()).slice(0,600);out[caminho]={status:r.status,amostra:txt};}catch(e){out[caminho]={erro:e.message};}}
- res.json(out);});
