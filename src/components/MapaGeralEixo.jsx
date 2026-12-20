@@ -539,14 +539,7 @@ export default function MapaGeralEixo({ canEdit }) {
     for (const e of eventosOciosidade) {
       if (e.inicio && new Date(e.inicio).getTime() < corte) continue;
       somar(porVeiculo, e.placa || e.placaId, e.minutos || 0);
-      somar(porCondutor, e.motorista || "Sem identificação", e.minutos || 0);
-    }
-    for (const v of veiculos) {
-      const minutos = minutosParadoLigado(v);
-      if (minutos) {
-        somar(porVeiculo, v.placa || v.id, minutos);
-        somar(porCondutor, nomeMotorista(v) || "Sem identificação", minutos);
-      }
+      if (e.motorista) somar(porCondutor, e.motorista, e.minutos || 0);
     }
     const top = (m) => Object.entries(m)
       .sort((a, b) => b[1].eventos - a[1].eventos || b[1].minutos - a[1].minutos)

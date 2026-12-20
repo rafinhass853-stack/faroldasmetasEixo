@@ -280,8 +280,8 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
       if((e.minutos||0)<15)continue;
       const placa=e.placa||e.placaId;
       if(placa){pv[placa]=pv[placa]||{eventos:0,minutos:0};pv[placa].eventos++;pv[placa].minutos+=(e.minutos||0);}
-      const mot=e.motorista||"Sem identificação";
-      pc[mot]=pc[mot]||{eventos:0,minutos:0};pc[mot].eventos++;pc[mot].minutos+=(e.minutos||0);
+      if(e.motorista){const mot=e.motorista;
+      pc[mot]=pc[mot]||{eventos:0,minutos:0};pc[mot].eventos++;pc[mot].minutos+=(e.minutos||0);}
     }
     const top=(o)=>Object.entries(o).sort((a,b)=>b[1].eventos-a[1].eventos||b[1].minutos-a[1].minutos).slice(0,10)
       .map(([nome,v])=>({nome,eventos:v.eventos,minutos:v.minutos}));
