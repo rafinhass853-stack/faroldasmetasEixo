@@ -280,9 +280,14 @@ function pendenciasParaEtapa(dados, alvo) {
     if (!recusaAssinada) {
     if (!apresentado && !String(dados.justificativaNaoApresentado || "").trim())
       faltas.push("apresentar o condutor ao órgão (com data/protocolo) ou registrar a justificativa");
-    if (apresentado && !dados.dataApresentacao) faltas.push("informar a data de apresentação ao órgão");
-    if (apresentado && !String(dados.protocoloOrgao || "").trim())
+    if (apresentado && !dados.dataApresentacao) faltas.push("informar a data de apresentação/envio");
+    const canal = dados.canalIndicacao || "PROTOCOLO_OFICIAL";
+    if (apresentado && canal === "PROTOCOLO_OFICIAL" && !String(dados.protocoloOrgao || "").trim())
       faltas.push("informar o protocolo de apresentação ao órgão");
+    if (apresentado && canal === "PORTAL_LW" && !temDoc(dados, "comprovante_portal_lw"))
+      faltas.push("anexar print/comprovante do Portal LW");
+    if (apresentado && canal === "LOCADORA_CDT" && !temDoc(dados, "evidencia_locadora_cdt"))
+      faltas.push("anexar evidência da locadora (CDT)");
     }
   }
   return faltas;
@@ -536,7 +541,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
         const veiculo = veiculos.find((v) => placaDe(v) === placaNorm(valor));
         if (veiculo) {
           proximo.modeloVeiculo = veiculo.modelo || veiculo["Modelo Completo"] || "";
-          const cc = veiculo.centroCusto || veiculo["Centro Custo"];
+          const cc = String(veiculo.centroCusto || veiculo["Centro Custo"] || "").replace(/^[\'"]+/, "");
           if (!String(atual.centroCusto || "").trim() && cc) proximo.centroCusto = cc;
           const loc = veiculo.locadora || veiculo.Locadora;
           if (loc) { proximo.locadora = loc; proximo.veiculoLocadora = "Sim"; }
@@ -1555,9 +1560,12 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
 
           {selecionada && (
             <div className="panel" style={{ padding: 18, display: "grid", gap: 14, marginTop: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap",
+                position: "sticky", top: 0, zIndex: 5, background: "#0B1120", color: "#fff",
+                borderRadius: 14, padding: "12px 16px" }}>
                 <h3 style={{ margin: 0 }}>
                   {selecionada.dados?.placa} · AIT {selecionada.dados?.ait} · {etapaAtual}
+                  {selecionada.dados?.prazo ? ` · prazo ${fmtData(selecionada.dados.prazo)} (${Math.ceil((new Date(selecionada.dados.prazo) - Date.now()) / 86400000)} dias)` : ""}
                 </h3>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="button" className="outline-btn" disabled={!canEdit} onClick={() => editarMulta(selecionada)}>Editar dados</button>
@@ -1937,7 +1945,15 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                     <input type="date" value={String(detalhe.dataApresentacao || "").slice(0, 10)}
                       onChange={(e) => setDetalhe((a) => ({ ...a, dataApresentacao: e.target.value }))} />
                   </label>
-                  <label style={campo}><span>Protocolo do órgão</span>
+                  <label style={campo}><span>Canal de indicação/envio</span>
+                    <select value={detalhe.canalIndicacao || "PROTOCOLO_OFICIAL"}
+                      onChange={(e) => setDetalhe((a) => ({ ...a, canalIndicacao: e.target.value }))}>
+                      <option value="PROTOCOLO_OFICIAL">Protocolo oficial</option>
+                      <option value="PORTAL_LW">Portal LW (sem protocolo)</option>
+                      <option value="LOCADORA_CDT">Locadora / Carteira Digital (CDT)</option>
+                    </select>
+                  </label>
+                  <label style={campo}><span>Protocolo do órgão {detalhe.canalIndicacao && detalhe.canalIndicacao !== "PROTOCOLO_OFICIAL" ? "(dispensado neste canal)" : ""}</span>
                     <input value={detalhe.protocoloOrgao || ""} onChange={(e) => setDetalhe((a) => ({ ...a, protocoloOrgao: e.target.value }))} />
                   </label>
                   <label style={campo}><span>Justificativa se não apresentado</span>
