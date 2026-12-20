@@ -86,6 +86,7 @@ function janela(reserva, tipo, agora) {
 export default function ChecklistScreen({ db, storage, driverId, profile }) {
   const [reservas, setReservas] = useState([]);
   const [reservaId, setReservaId] = useState("");
+  const [placaAvulsa, setPlacaAvulsa] = useState("");
   const [tipo, setTipo] = useState("retirada");
   const [motivoChecklist, setMotivoChecklist] = useState("RECEBIMENTO VEÍCULO PELO CONDUTOR");
   const [fotos, setFotos] = useState({});
@@ -163,11 +164,12 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
   async function enviar() {
     setMensagem("");
     setErro("");
-    if (!reserva) {
-      setErro("Selecione a reserva aprovada.");
+    const placaChecklist = reserva?.placa || placaAvulsa.trim().toUpperCase();
+    if (!placaChecklist) {
+      setErro("Informe a placa do veículo.");
       return;
     }
-    if (!janelaAtual.aberta) {
+    if (reserva && !janelaAtual.aberta) {
       setErro(
         "Checklist fora da janela permitida. Libera em " +
           formatarDataHora(janelaAtual.libera) +
@@ -210,21 +212,21 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
     setBusy(true);
     try {
       // Só carros cadastrados: a placa da reserva precisa existir na base.
-      const veiculo = await verificarVeiculoCadastrado(db, reserva.placa);
+      const veiculo = await verificarVeiculoCadastrado(db, placaChecklist);
       const localizacao = await capturarLocalizacaoExata();
       const carimbo = Date.now();
       const fotosPaths = {};
       for (const [chave] of FOTOS) {
         if (!fotos[chave]) continue;
         const path =
-          "checklists/" + driverId + "/" + reserva.id + "/" + chave + "/" + carimbo + ".jpg";
+          "checklists/" + driverId + "/" + (reserva?.id || "avulso") + "/" + chave + "/" + carimbo + ".jpg";
         const blob = await (await fetch(fotos[chave])).blob();
         await uploadBytes(ref(storage, path), blob, { contentType: "image/jpeg" });
         fotosPaths[chave] = path;
       }
       const tipoConfirmacao = tipo === "retirada" ? "checkin" : "checkout";
       const fotoConfirmacaoPath =
-        "checklists/" + driverId + "/" + reserva.id + "/" +
+        "checklists/" + driverId + "/" + (reserva?.id || "avulso") + "/" +
         (tipo === "retirada" ? "confirmacaoCheckin" : "confirmacaoCheckout") +
         "/" + carimbo + ".jpg";
       const blobConfirmacao = await (await fetch(fotoConfirmacao)).blob();
@@ -232,11 +234,11 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
       const checklistRef = doc(collection(db, "checklists_reserva"));
       const batch = writeBatch(db);
       batch.set(checklistRef, {
-        reservaId: reserva.id,
+        reservaId: reserva?.id || "",
         driverId,
         matricula: String(profile?.matricula || ""),
-        placa: reserva.placa,
-        placaId: veiculo.id || plateId(reserva.placa),
+        placa: placaChecklist,
+        placaId: veiculo.id || plateId(placaChecklist),
         fotoConfirmacaoPath,
         fotoConfirmacaoTipo: tipoConfirmacao,
         fotoConfirmacaoEmLocal: carimbo,
@@ -257,7 +259,7 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
       // Confirmação ligada à reserva: a web mostra a foto e só marca
       // em uso/devolvida com ela presente (checklist antigo, sem foto,
       // continua válido com selo de anterior).
-      batch.update(doc(db, "reservas", reserva.id), {
+      if (reserva) batch.update(doc(db, "reservas", reserva.id), {
         [tipo === "retirada" ? "confirmacaoCheckin" : "confirmacaoCheckout"]: {
           fotoPath: fotoConfirmacaoPath,
           checklistId: checklistRef.id,
@@ -303,9 +305,12 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
       <Card>
         <Titulo>Checklist do carro</Titulo>
         <Texto>
-          Disponível para reserva aprovada: a retirada libera 2 horas antes do início e a
-          devolução pode ser feita até 12 horas depois do término.
+          Escolha a placa de qualquer veículo do banco de dados e faça o checklist.
+          Se tiver reserva aprovada, pode selecionar abaixo.
         </Texto>
+        <Campo label="Placa do veículo" value={placaAvulsa}
+          onChangeText={(v) => setPlacaAvulsa(v.toUpperCase())}
+          placeholder="Ex.: ABC1D23" autoCapitalize="characters" />
         {reservas.length === 0 ? (
           <Texto>Nenhuma reserva aprovada no momento. Solicite e aguarde a aprovação na aba Reservas.</Texto>
         ) : (
@@ -321,7 +326,7 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
             ))}
           </View>
         )}
-        {reserva ? (
+        {(reserva || placaAvulsa.trim().length >= 7) ? (
           <View style={{ gap: 12 }}>
             <View style={s.chips}>
               <Chip ativo={tipo === "retirada"} onPress={() => { setTipo("retirada"); setFotoConfirmacao(""); setMotivoChecklist("RECEBIMENTO VEÍCULO PELO CONDUTOR"); }}>
