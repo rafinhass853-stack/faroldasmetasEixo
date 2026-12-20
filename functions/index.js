@@ -272,11 +272,14 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     for(const d of ocSnap.docs){const e=d.data();
       const fim=e.fim?.toDate?e.fim.toDate().getTime():new Date(e.fim||0).getTime();
       if(!Number.isFinite(fim)||fim<corte)continue;
-      const placa=e.placa||e.placaId; if(placa)pv[placa]=(pv[placa]||0)+(e.minutos||0);
-      const mot=e.motorista||"Sem identificação"; pc[mot]=(pc[mot]||0)+(e.minutos||0);
+      if((e.minutos||0)<=15)continue;
+      const placa=e.placa||e.placaId;
+      if(placa){pv[placa]=pv[placa]||{eventos:0,minutos:0};pv[placa].eventos++;pv[placa].minutos+=(e.minutos||0);}
+      const mot=e.motorista||"Sem identificação";
+      pc[mot]=pc[mot]||{eventos:0,minutos:0};pc[mot].eventos++;pc[mot].minutos+=(e.minutos||0);
     }
-    const top=(o)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,10)
-      .map(([nome,minutos])=>({nome,minutos}));
+    const top=(o)=>Object.entries(o).sort((a,b)=>b[1].eventos-a[1].eventos||b[1].minutos-a[1].minutos).slice(0,10)
+      .map(([nome,v])=>({nome,eventos:v.eventos,minutos:v.minutos}));
     ociosidadePeriodos[dias]={veiculos:top(pv),condutores:top(pc)};
   }
   const basesSnap=await db.collection("bases_operacionais").get().catch(()=>({docs:[]}));

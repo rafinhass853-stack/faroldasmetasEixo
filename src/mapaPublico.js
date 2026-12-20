@@ -158,9 +158,9 @@ function desenharPaineis() {
         const per=(dados.ociosidadePeriodos||{})[dias]||{veiculos:[],condutores:[]};
         return `<h2 style="margin-top:22px">Top 10 ociosidade — ${rotulo}</h2>`
           + `<p>Por veículo</p>`
-          + (per.veiculos.length?per.veiculos.map((x,i)=>cartao(i+1,x.nome,"ociosidade acumulada",formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`)
+          + (per.veiculos.length?per.veiculos.map((x,i)=>cartao(i+1,x.nome,`${x.eventos||0} evento(s) acima de 15 min`,formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`)
           + `<p>Por condutor</p>`
-          + (per.condutores.length?per.condutores.map((x,i)=>cartao(i+1,x.nome,"ociosidade acumulada",formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`);
+          + (per.condutores.length?per.condutores.map((x,i)=>cartao(i+1,x.nome,`${x.eventos||0} evento(s) acima de 15 min`,formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`);
       }).join("");
 
   layerOciosidade.clearLayers();
