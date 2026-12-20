@@ -246,6 +246,15 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
         continue;
       }
       const id = placaId(veiculo.license_plate);
+      const ant = anteriorPorPlaca[id];
+      const semMudanca = ant
+        && ant.posicaoEm === (telemetria.updated_at || null)
+        && ant.latitude === telemetria.latitude
+        && ant.longitude === telemetria.longitude
+        && ant.ignicaoLigada === (telemetria.ignition_on === true)
+        && ant.velocidadeKmh === (Number.isFinite(telemetria.speed) ? telemetria.speed : null)
+        && (ant.ultimoMotorista || "") === nomeMotorista(veiculo);
+      if (semMudanca) { gravados += 1; continue; }
       batch.set(
         db.collection("posicoes_cobli").doc(id),
         {
