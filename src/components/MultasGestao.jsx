@@ -1057,7 +1057,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     }
     if (!busca) return true;
     const termo = norm(busca);
-    return [d.ait, d.placa, d.condutor, d.matricula, d.protocolo].some((v) => norm(v).includes(termo));
+    return [d.ait, d.placa, d.condutor, d.matricula, d.protocolo, d.unidade, d.gerencia, d.regiao, d.orgao, d.locadora, d.gravidade, d.municipio, etapaDe(m)].some((v) => norm(v).includes(termo));
   });
   const emAberto = multas.filter((m) => !["Concluída", "Cancelada"].includes(etapaDe(m)));
   const kpis = [
