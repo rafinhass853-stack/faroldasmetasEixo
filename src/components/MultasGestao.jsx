@@ -531,7 +531,8 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
           const cc = veiculo.centroCusto || veiculo["Centro Custo"];
           if (!String(atual.centroCusto || "").trim() && cc) proximo.centroCusto = cc;
           const loc = veiculo.locadora || veiculo.Locadora;
-          if (!String(atual.locadora || "").trim() && loc) proximo.locadora = loc;
+          if (loc) { proximo.locadora = loc; proximo.veiculoLocadora = "Sim"; }
+          else { proximo.veiculoLocadora = "Não"; }
           const unidade = veiculo.Unidade || veiculo["Base Operacional"] || veiculo.unidade;
           if (!String(atual.unidade || "").trim() && unidade) proximo.unidade = unidade;
           // Condutor vinculado ao veículo já entra como sugestão de infrator.
