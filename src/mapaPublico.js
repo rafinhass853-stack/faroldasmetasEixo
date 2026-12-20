@@ -207,6 +207,8 @@ let slideAtual = 0;
 let rotacao = null;
 function mostrarSlide(nome) {
   slideAtual = SLIDES.indexOf(nome);
+  if (nome === "ociosidade") setTimeout(() => mapOciosidade.invalidateSize(), 100);
+  if (nome === "mapa") setTimeout(() => map.invalidateSize(), 100);
   document.querySelectorAll(".slide").forEach((s) => s.classList.toggle("ativo", s.id === `slide-${nome}`));
   document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", a.dataset.slide === nome));
   document.getElementById("filtros").style.display = nome === "mapa" ? "" : "none";
