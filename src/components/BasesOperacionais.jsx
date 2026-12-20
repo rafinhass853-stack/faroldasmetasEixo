@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import {collection,onSnapshot,doc,setDoc,deleteDoc} from "firebase/firestore";
 import {db} from "../services/firebase";
 import "./BasesOperacionais.css";
+import malha from "../data/malhaEixo.json";
 const blank=()=>({nome:"",cidade:"",bairro:"",endereco:"",tipo:"base",telefone:"",cnpj:"",rodovia:"",km:"",sentido:"",vertices:[]});
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const points=b=>(b?.vertices||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)).map(p=>[p.lat,p.lng]);
@@ -14,7 +15,9 @@ export default function BasesOperacionais({canEdit}){
  useEffect(()=>{if(!db||!canEdit)return;return onSnapshot(collection(db,"bases_operacionais"),s=>setRows(s.docs.map(d=>({...d.data(),id:d.id}))),e=>setMessage(e.message));},[canEdit]);
  useEffect(()=>{const m=L.map(host.current).setView([-22.1,-48.1],7);map.current=m;
  googleHybrid(L,m).catch(e=>setMessage(e.message));
- layer.current=L.layerGroup().addTo(m);draftLayer.current=L.layerGroup().addTo(m);
+ for(const rodovia of malha.rodovias){const cor=["SP-225","SP-310"].includes(rodovia.ref)?"#facc15":"#a855f7";
+for(const trecho of rodovia.trechos)L.polyline(trecho,{color:cor,weight:3,opacity:.85}).addTo(m);}
+layer.current=L.layerGroup().addTo(m);draftLayer.current=L.layerGroup().addTo(m);
  const ro=new ResizeObserver(()=>m.invalidateSize());ro.observe(host.current);return()=>{ro.disconnect();m.remove();map.current=null;};},[]);
  function focus(b){const p=points(b);if(p.length)map.current?.fitBounds(L.latLngBounds(p),{padding:[35,35],maxZoom:18});}
  function choose(b){setSelected(b.id);setDraft(null);setDrawing(false);focus(b);}
