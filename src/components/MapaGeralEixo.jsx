@@ -930,6 +930,7 @@ export default function MapaGeralEixo({ canEdit }) {
                   </button>
                   {" "}parado ligado {minutos !== null ? <>há <strong>{formatarDuracao(minutos)}</strong>{minutos > 15 ? " " : ""}</> : "(mensurando…)"}
                   {nomeMotorista(v) ? ` · ${nomeMotorista(v)}` : " · sem identificação"}
+                  {minutos > 240 && !nomeMotorista(v) ? <strong style={{ color: "#b91c1c" }}> · SUSPEITO — verificar dispositivo/veículo esquecido ligado</strong> : null}
                 </li>
               ))}
           </ul>

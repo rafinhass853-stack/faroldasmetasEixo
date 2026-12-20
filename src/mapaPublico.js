@@ -150,7 +150,7 @@ function desenharPaineis() {
     `<h2>Ociosidade da frota — alerta</h2><p>${dados.ociosos.length} veículo(s) parados com ignição ligada há mais de 15 min · ligar para o motorista e verificar</p>`
     + (dados.ociosos.length
       ? dados.ociosos.map((o, i) => cartao(i + 1, o.placa,
-          o.motorista || "Sem identificação", `${formatarDuracao(o.minutos)}${o.minutos > 15 ? " ⚠️" : ""}`, o.minutos > 15)).join("")
+          (o.motorista || "Sem identificação") + (o.minutos > 240 && !o.motorista ? " · SUSPEITO — verificar dispositivo/veículo esquecido ligado" : ""), formatarDuracao(o.minutos), o.minutos > 15)).join("")
 
       : `<div class="vazio">Ninguém acima de 15 minutos parado ligado. ✅</div>`)
     + [1,7,15,30].map((dias)=>{
