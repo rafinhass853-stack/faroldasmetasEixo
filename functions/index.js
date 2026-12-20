@@ -227,9 +227,14 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
       longitude:Number.isFinite(v.longitude)?v.longitude:null}))
     .sort((a,b)=>b.velocidadeKmh-a.velocidadeKmh);
   const evSnap=await db.collection("eventos_velocidade_cobli").get().catch(()=>({docs:[]}));
+  const _hoje=new Date();_hoje.setHours(0,0,0,0);
+  const _domingo=_hoje.getTime()-_hoje.getDay()*86400000;
+  const semanaInicio=_domingo-7*86400000, semanaFim=_domingo;
+  const naSemana=(e)=>{const q=e.eventoEm?new Date(e.eventoEm).getTime():NaN;
+    return Number.isFinite(q)&&q>=semanaInicio&&q<semanaFim;};
   const porPlaca={};
   for(const d of evSnap.docs){const e=d.data();
-    if((e.duracaoSegundos||0)<30)continue;
+    if((e.duracaoSegundos||0)<30||!naSemana(e))continue;
     const chave=e.placa||e.placaId;if(!chave)continue;
     porPlaca[chave]=porPlaca[chave]||{placa:chave,eventos:0,maxima:0,motorista:e.motorista||"",limite:e.limiteKmh||0};
     porPlaca[chave].eventos+=1;
@@ -240,7 +245,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
   const porCondutor={};
   for(const d of evSnap.docs){const e=d.data();
-    if((e.duracaoSegundos||0)<30||!e.motorista)continue;
+    if((e.duracaoSegundos||0)<30||!e.motorista||!naSemana(e))continue;
     porCondutor[e.motorista]=porCondutor[e.motorista]||{motorista:e.motorista,eventos:0,maxima:0};
     porCondutor[e.motorista].eventos+=1;
     porCondutor[e.motorista].maxima=Math.max(porCondutor[e.motorista].maxima,e.velocidadeKmh||0);
@@ -252,7 +257,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     const limiteClasse=classe==="Leve"?110:90;
     const pv={}; const pc={};
     for(const d of evSnap.docs){const e=d.data();
-      if((e.duracaoSegundos||0)<30)continue;
+      if((e.duracaoSegundos||0)<30||!naSemana(e))continue;
       if((e.limiteKmh||limiteClasse)!==limiteClasse)continue;
       const placa=e.placa||e.placaId;
       if(placa){pv[placa]=pv[placa]||{placa,motorista:e.motorista||"",eventos:0,maxima:0};
