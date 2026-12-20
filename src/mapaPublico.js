@@ -291,3 +291,5 @@ document.getElementById("botao-cercas").addEventListener("click", () => {
   else map.removeLayer(cercasLayer);
 });
 
+
+// link tempo real
