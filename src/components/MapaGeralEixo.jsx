@@ -1134,7 +1134,7 @@ Contamos com sua atenção e comprometimento.`);
               {eventosModal.eventos} evento(s) · máx {Math.round(eventosModal.maiorVelocidade)} km/h · {consolidadoSemanal.inicio} a {consolidadoSemanal.fim}
             </p>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
-              <thead><tr>{["Data", "Hora", "Veículo", "Velocidade", "Limite", "Localização"].map((h) => (
+              <thead><tr>{["Data", "Hora", "Veículo", "Velocidade", "Limite", "Duração", "Localização"].map((h) => (
                 <th key={h} style={{ textAlign: "left", padding: "8px 6px", borderBottom: "2px solid #e2e8f0" }}>{h}</th>))}</tr></thead>
               <tbody>
                 {[...eventosModal.listaEventos]
@@ -1148,6 +1148,7 @@ Contamos com sua atenção e comprometimento.`);
                         <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0", fontWeight: 800 }}>{e.placa || "—"}</td>
                         <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{Math.round(e.velocidadeKmh || 0)} km/h</td>
                         <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{e.limiteKmh || "—"} km/h</td>
+                        <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{e.duracaoSegundos ? `${Math.round(e.duracaoSegundos)}s` : "—"}</td>
                         <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>
                           {e.latitude && e.longitude
                             ? <a href={`https://www.google.com/maps?q=${e.latitude},${e.longitude}`} target="_blank" rel="noreferrer">Ver no mapa</a>
