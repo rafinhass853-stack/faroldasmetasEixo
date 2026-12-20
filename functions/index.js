@@ -309,7 +309,12 @@ exports.atualizarDadosCrlvTemp=onRequest({region:"us-central1",cors:true,maxInst
    const placaId=String(item.placa||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
    const dados={exercicioCrlv:item.exercicioCrlv,modelo:item.modelo,Modelo:item.modelo,
      combustivel:item.combustivel,Combustivel:item.combustivel,
-     anoFabricacao:item.anoFabricacao,anoModelo:item.anoModelo,renavam:item.renavam,Renavam:item.renavam};
+     anoFabricacao:item.anoFabricacao,"Ano Fabricação":item.anoFabricacao,
+     anoModelo:item.anoModelo,"Ano Modelo":item.anoModelo,
+     renavam:item.renavam,Renavam:item.renavam,chassi:item.chassi,Chassi:item.chassi,
+     numeroCrv:item.numeroCrv,especieTipo:item.especieTipo,"Espécie/Tipo":item.especieTipo,
+     cor:item.cor,Cor:item.cor,categoria:item.categoria,Categoria:item.categoria,
+     proprietario:item.proprietario,Proprietario:item.proprietario};
    await db.collection("veiculos").doc(placaId).set(dados,{merge:true});
    await db.collection("documentacao_veiculos").doc(placaId).set(dados,{merge:true});
    ok+=1;
