@@ -21,6 +21,13 @@ for (const rodovia of malha.rodovias) {
   }
 }
 const layer = L.layerGroup().addTo(map);
+const mapOciosidade = L.map("map-ociosidade").setView([-22.2, -49.2], 7);
+googleHybrid(L, mapOciosidade).catch(() => {
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "© OpenStreetMap",
+  }).addTo(mapOciosidade);
+});
+const layerOciosidade = L.layerGroup().addTo(mapOciosidade);
 const cercasLayer = L.layerGroup().addTo(map);
 let dados = { veiculos: [], ociosos: [], semPosicao: [], semIdentificacao: [], topVelocidade: [] };
 let filtro = "";
@@ -156,6 +163,23 @@ function desenharPaineis() {
           + (per.condutores.length?per.condutores.map((x,i)=>cartao(i+1,x.nome,"ociosidade acumulada",formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`);
       }).join("");
 
+  layerOciosidade.clearLayers();
+  const pontosOciosos = [];
+  for (const o of dados.ociosos || []) {
+    const v = (dados.veiculos || []).find((x) => x.placa === o.placa);
+    if (v && Number.isFinite(v.latitude) && Number.isFinite(v.longitude)) {
+      L.marker([v.latitude, v.longitude], { icon: iconeVeiculo(v, "paradoLigado") })
+        .bindPopup(`<b>${esc(v.placa)}</b><br>${esc(o.motorista || "Sem identificação")}`)
+        .addTo(layerOciosidade);
+      pontosOciosos.push([v.latitude, v.longitude]);
+    }
+  }
+  if (pontosOciosos.length) {
+    setTimeout(() => {
+      mapOciosidade.invalidateSize();
+      mapOciosidade.fitBounds(pontosOciosos, { padding: [40, 40], maxZoom: 11 });
+    }, 300);
+  }
   document.getElementById("painel-semposicao").innerHTML =
     `<h2>Sem posicionar há mais de 48 horas</h2><p>${dados.semPosicao.length} veículo(s) · ação: verificar veículo/dispositivo e fazer a troca</p>`
     + (dados.semPosicao.length
