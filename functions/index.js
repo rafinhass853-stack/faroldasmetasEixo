@@ -247,6 +247,20 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   }
   const topVelocidadeCondutores=Object.values(porCondutor)
     .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
+  const ocSnap=await db.collection("eventos_ociosidade").get().catch(()=>({docs:[]}));
+  const ociosidadePeriodos={};
+  for(const dias of [1,7,15,30]){
+    const corte=agora-dias*24*3600*1000; const pv={}; const pc={};
+    for(const d of ocSnap.docs){const e=d.data();
+      const fim=e.fim?.toDate?e.fim.toDate().getTime():new Date(e.fim||0).getTime();
+      if(!Number.isFinite(fim)||fim<corte)continue;
+      const placa=e.placa||e.placaId; if(placa)pv[placa]=(pv[placa]||0)+(e.minutos||0);
+      const mot=e.motorista||"Sem identificação"; pc[mot]=(pc[mot]||0)+(e.minutos||0);
+    }
+    const top=(o)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,10)
+      .map(([nome,minutos])=>({nome,minutos}));
+    ociosidadePeriodos[dias]={veiculos:top(pv),condutores:top(pc)};
+  }
   const basesSnap=await db.collection("bases_operacionais").get().catch(()=>({docs:[]}));
   const bases=basesSnap.docs.map(d=>{const b=d.data();return{nome:b.nome||"",vertices:b.vertices||[]};});
   const postosSnap=await db.collection("postos_combustivel").get().catch(()=>({docs:[]}));
@@ -258,7 +272,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     precoDieselS10:p.precoDieselS10||null,precoDieselS500:p.precoDieselS500||null,
     precoAtualizadoEm:p.precoAtualizadoEm||null};})
     .filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
-  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,bases,postos,
+  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,ociosidadePeriodos,bases,postos,
     geradoEm:new Date().toISOString()});
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });

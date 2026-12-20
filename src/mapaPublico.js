@@ -145,7 +145,16 @@ function desenharPaineis() {
       ? dados.ociosos.map((o, i) => cartao(i + 1, o.placa,
           o.motorista || "Sem identificação", `${formatarDuracao(o.minutos)}${o.minutos > 15 ? " ⚠️" : ""}`, o.minutos > 15)).join("")
 
-      : `<div class="vazio">Ninguém acima de 15 minutos parado ligado. ✅</div>`);
+      : `<div class="vazio">Ninguém acima de 15 minutos parado ligado. ✅</div>`)
+    + [1,7,15,30].map((dias)=>{
+        const rotulo={1:"Hoje",7:"Semanal",15:"Quinzenal",30:"Mensal"}[dias];
+        const per=(dados.ociosidadePeriodos||{})[dias]||{veiculos:[],condutores:[]};
+        return `<h2 style="margin-top:22px">Top 10 ociosidade — ${rotulo}</h2>`
+          + `<p>Por veículo</p>`
+          + (per.veiculos.length?per.veiculos.map((x,i)=>cartao(i+1,x.nome,"ociosidade acumulada",formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`)
+          + `<p>Por condutor</p>`
+          + (per.condutores.length?per.condutores.map((x,i)=>cartao(i+1,x.nome,"ociosidade acumulada",formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`);
+      }).join("");
 
   document.getElementById("painel-semposicao").innerHTML =
     `<h2>Sem posicionar há mais de 48 horas</h2><p>${dados.semPosicao.length} veículo(s) · ação: verificar veículo/dispositivo e fazer a troca</p>`
