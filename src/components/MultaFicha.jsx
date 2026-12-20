@@ -37,6 +37,10 @@ export default function MultaFicha({ ait, canEdit, onBack }) {
   return (
     <section className="panel" style={{ padding: 20 }}>
       <button type="button" className="outline-btn" onClick={onBack}>← Voltar às multas</button>
+      <button type="button" className="solid-btn" style={{ marginLeft: 10 }}
+        onClick={() => { sessionStorage.setItem("editarMultaAit", ait); onBack(); }}>
+        Editar esta multa
+      </button>
       <h2 style={{ fontSize: 30, margin: "14px 0 4px" }}>Multa {d.ait || ait}</h2>
       <p style={{ color: "#64748b" }}>{d.placa} · {d.descricao || ""}</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,230px),1fr))", gap: 12 }}>

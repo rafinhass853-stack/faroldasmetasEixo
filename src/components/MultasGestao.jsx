@@ -402,6 +402,13 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
   const selecionada = multas.find((m) => m.id === selecionadaId) || null;
 
   useEffect(() => {
+    const ait = sessionStorage.getItem("editarMultaAit");
+    if (ait && multas.length) {
+      const achada = multas.find((m) => String(m.dados?.ait || "") === ait);
+      if (achada) { sessionStorage.removeItem("editarMultaAit"); editarMulta(achada); }
+    }
+  }, [multas.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     fetch("https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome")
       .then((r) => r.json())
       .then((lista) => setMunicipios((lista || []).map((m) =>
@@ -1536,7 +1543,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
                       {" · "}
                       <span role="button" tabIndex={0} style={{ cursor: "pointer", fontWeight: 800 }}
                         onClick={(e) => { e.stopPropagation();
-                          window.history.pushState({}, "", `/farol/multa/${encodeURIComponent(m.dados?.ait || "")}`);
+                          window.history.pushState({}, "", `/farol/checklist/multas/${encodeURIComponent(m.dados?.ait || "")}`);
                           window.dispatchEvent(new window.PopStateEvent("popstate")); }}>Página da multa</span>
                       <span role="button" tabIndex={0} style={{ color: "#0d9488", fontWeight: 700 }}
                         onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(d.protocolo || ""); }}>Protocolo</span>

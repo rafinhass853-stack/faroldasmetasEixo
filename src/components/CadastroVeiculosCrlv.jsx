@@ -29,6 +29,7 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
   const [filtroDash, setFiltroDash] = useState("");
   const [ficha, setFicha] = useState(null);
   const [editando, setEditando] = useState({});
+  const [manual, setManual] = useState(null);
 
   async function load() {
     if (!canEdit) return;
@@ -161,8 +162,42 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
       <h2>Cadastro de veículos — CRLV</h2>
       <p style={{ color: "#475569" }}>
         Simples assim: suba o <strong>PDF do CRLV</strong> e o veículo é cadastrado ou atualizado
-        com as informações do documento. Nada de preencher formulário.
+        com as informações do documento. Se precisar, cadastre manual.
       </p>
+      <button type="button" className="solid-btn" onClick={() => setManual(manual ? null : {})}>
+        {manual ? "Fechar cadastro manual" : "Cadastrar veículo manual"}
+      </button>
+      {manual && (
+        <form style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12, margin: "16px 0",
+          background: "#0B1120", borderRadius: 18, padding: 18, color: "#e5edff" }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const id = placaId(manual.placa);
+            if (id.length < 7) { setInfo("Informe a placa completa."); return; }
+            setBusy(true);
+            try {
+              const dados = { ...manual, placa: id, Placa: id, Status: "ATIVO",
+                pendenteCrlv: true, origemCadastro: "Manual",
+                atualizadoEm: new Date().toISOString() };
+              await setDoc(doc(db, "veiculos", id), dados, { merge: true });
+              await setDoc(doc(db, "documentacao_veiculos", id), dados, { merge: true });
+              setInfo(`Veículo ${id} cadastrado. Anexe o CRLV quando tiver.`);
+              setManual(null); await load();
+            } catch (err) { setInfo(err.message); }
+            setBusy(false);
+          }}>
+          {[["placa", "Placa*"], ["marca", "Marca"], ["modelo", "Modelo"], ["anoModelo", "Ano modelo"],
+            ["combustivel", "Combustível"], ["locadora", "Locadora (vazio = próprio)"],
+            ["unidade", "Unidade/base"], ["centroCusto", "Centro de custo"],
+            ["renavam", "Renavam"], ["chassi", "Chassi"]].map(([k, rotulo]) => (
+            <label key={k} style={{ display: "grid", gap: 4, fontWeight: 700 }}>{rotulo}
+              <input value={manual[k] || ""} style={{ height: 42, borderRadius: 10, padding: "0 12px" }}
+                onChange={(e) => setManual({ ...manual, [k]: e.target.value })} />
+            </label>
+          ))}
+          <button type="submit" className="solid-btn" disabled={busy}>Salvar veículo</button>
+        </form>
+      )}
       {(() => {
         const porLocadora = {};
         for (const r of rows) {
