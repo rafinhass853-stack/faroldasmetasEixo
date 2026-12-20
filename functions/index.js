@@ -233,8 +233,11 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     .sort((a,b)=>b.velocidadeKmh-a.velocidadeKmh);
   const evSnap=await db.collection("eventos_velocidade_cobli").get().catch(()=>({docs:[]}));
   const _hoje=new Date();_hoje.setHours(0,0,0,0);
-  const _domingo=_hoje.getTime()-_hoje.getDay()*86400000;
-  const semanaInicio=_hoje.getTime(), semanaFim=Date.now()+86400000;
+  // A visão é semanal: começa na segunda-feira local e inclui o momento atual.
+  // Antes, semanaInicio apontava para meia-noite do dia atual, ocultando os
+  // eventos dos dias anteriores e exibindo "sem eventos" mesmo com registros.
+  const diasDesdeSegunda=(_hoje.getDay()+6)%7;
+  const semanaInicio=_hoje.getTime()-diasDesdeSegunda*86400000, semanaFim=Date.now()+86400000;
   const naSemana=(e)=>{const q=e.eventoEm?new Date(e.eventoEm).getTime():NaN;
     return Number.isFinite(q)&&q>=semanaInicio&&q<semanaFim;};
   const porPlaca={};
@@ -313,7 +316,6 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     geradoEm:new Date().toISOString()});
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });
-
 
 
 
