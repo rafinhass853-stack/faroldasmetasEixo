@@ -78,12 +78,17 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   // Condutores da Cobli são cadastrados pela matrícula (registry_id):
   // mapa id -> matrícula para amarrar o veículo ao condutor do app.
   let matriculaPorMotorista = {};
+  let codigoCurtoPorMotorista = {};
   let nomePorMotorista = {};
   try {
     const motoristas = await listarTudo(apiKey, "/public/v1/drivers");
     matriculaPorMotorista = Object.fromEntries(
       motoristas.filter((m) => m?.id && m?.registry_id)
         .map((m) => [String(m.id), String(m.registry_id).replace(/^0+(?=\d)/, "")]),
+    );
+    codigoCurtoPorMotorista = Object.fromEntries(
+      motoristas.filter((m) => m?.id && (m.code || m.driver_code || m.short_code))
+        .map((m) => [String(m.id), String(m.code || m.driver_code || m.short_code)]),
     );
     nomePorMotorista = Object.fromEntries(
       motoristas.filter((m) => m?.id && m?.name)
@@ -231,6 +236,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           codigoDispositivoCobli: codigoDispositivo[String(veiculo.device_id || "")] || "",
           ultimoMotorista: nomeMotorista(veiculo),
           motoristaMatricula: matriculaPorMotorista[idMotorista(veiculo)] || "",
+          codigoCurtoMotorista: codigoCurtoPorMotorista[idMotorista(veiculo)] || "",
           semPosicaoAtual: true,
           ultimaTentativaEm: FieldValue.serverTimestamp(),
           origem: "cobli",
@@ -252,6 +258,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
           ultimoMotorista: nomeMotorista(veiculo),
           motoristaIdentificado: Boolean(idMotorista(veiculo)),
           motoristaMatricula: matriculaPorMotorista[idMotorista(veiculo)] || "",
+          codigoCurtoMotorista: codigoCurtoPorMotorista[idMotorista(veiculo)] || "",
           porteCobli: String(veiculo.size || ""),
           tipoVeiculo: String(veiculo.vehicle_type || ""),
           limiteVelocidadeKmh: Number.isFinite(veiculo.speed_limit_in_kmh)

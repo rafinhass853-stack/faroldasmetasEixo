@@ -710,7 +710,7 @@ export default function MapaGeralEixo({ canEdit }) {
                 return (<>
                   <dt style={{ color: "#64748b" }}>iButton do motorista</dt>
                   <dd style={{ margin: 0, fontWeight: 700 }}>
-                    {contato?.codigoIbuttonCobli || contato?.["Número Ibutton"] || contato?.ibutton || "—"}
+                    {[detalhe.codigoCurtoMotorista, contato?.codigoIbuttonCobli || contato?.["Número Ibutton"] || contato?.ibutton].filter(Boolean).join(" · ") || "—"}
                   </dd>
                   {telefone ? (<>
                     <dt style={{ color: "#64748b" }}>Telefone</dt>
