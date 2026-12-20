@@ -375,6 +375,13 @@ export default function MapaGeralEixo({ canEdit }) {
     return { Leve: top(grupos.Leve), Pesado: top(grupos.Pesado) };
   }, [eventosVelocidade, cadastroVeiculos]);
 
+
+  const telefoneCondutor = (nome) => {
+    const alvo = String(nome || "").trim().toUpperCase();
+    const c = condutores.find((x) => String(x.nome || x.Nome || "").trim().toUpperCase() === alvo);
+    const tel = String(c?.telefone || c?.celular || c?.Telefone || "").replace(/\D/g, "");
+    return tel.length >= 10 ? (tel.startsWith("55") ? tel : `55${tel}`) : "";
+  };
   const consolidadoSemanal = useMemo(() => {
     const hoje = new Date(); hoje.setHours(0,0,0,0);
     const domingoAtual = hoje.getTime() - hoje.getDay() * 86400000;
@@ -1085,6 +1092,10 @@ export default function MapaGeralEixo({ canEdit }) {
             <div key={i.nome} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid #e2e8f0", fontSize: 13.5 }}>
               <span><strong>{i.nome}</strong> · {i.eventos} evento(s) · máx {Math.round(i.maiorVelocidade)} km/h · {i.placas.join(", ")}</span>
               <span style={{ display: "flex", gap: 6 }}>
+              {telefoneCondutor(i.nome) ? (
+                <a className="outline-btn" style={{ textDecoration: "none" }} target="_blank" rel="noreferrer"
+                  href={`https://wa.me/${telefoneCondutor(i.nome)}`}>WhatsApp</a>
+              ) : null}
               <button type="button" className="outline-btn" onClick={() => setEventosModal(i)}>Ver eventos</button>
               <button type="button" className="outline-btn" onClick={() => {
                 const linhas = [["Motorista","Placa","Data","Hora","Velocidade km/h","Limite km/h","Duração s","Latitude","Longitude","Localização"]];
