@@ -503,8 +503,10 @@ export default function MapaGeralEixo({ canEdit }) {
   const ociosidade = useMemo(() => {
     const porVeiculo = {}, porCondutor = {};
     const somar = (mapa, chave, minutos) => {
-      if (!chave) return;
-      mapa[chave] = (mapa[chave] || 0) + minutos;
+      if (!chave || minutos <= 15) return;
+      mapa[chave] = mapa[chave] || { eventos: 0, minutos: 0 };
+      mapa[chave].eventos += 1;
+      mapa[chave].minutos += minutos;
     };
     const corte = Date.now() - periodoOciosidade * 24 * 3600 * 1000;
     for (const e of eventosOciosidade) {
@@ -519,7 +521,9 @@ export default function MapaGeralEixo({ canEdit }) {
         somar(porCondutor, nomeMotorista(v) || "Sem identificação", minutos);
       }
     }
-    const top = (m) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const top = (m) => Object.entries(m)
+      .sort((a, b) => b[1].eventos - a[1].eventos || b[1].minutos - a[1].minutos)
+      .slice(0, 10);
     return { veiculos: top(porVeiculo), condutores: top(porCondutor) };
   }, [eventosOciosidade, veiculos, periodoOciosidade]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -969,12 +973,12 @@ export default function MapaGeralEixo({ canEdit }) {
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>Ociosidade acumulada — parado ligado</h3>
           <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 8px" }}>
-            Histórico para relatório: minutos amarrados no veículo e no condutor.
+            Top 10 por eventos acima de 15 min, amarrados no veículo e no condutor.
             No painel ao vivo só aparece quem passa de 15 min, para ligar e verificar;
             voltou a se movimentar, sai do painel e o episódio fica aqui.
           </p>
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-            {[[7, "Semanal"], [15, "Quinzenal"], [30, "Mensal"]].map(([dias, rotulo]) => (
+            {[[1, "Hoje"], [7, "Semanal"], [15, "Quinzenal"], [30, "Mensal"]].map(([dias, rotulo]) => (
               <button key={dias} type="button"
                 className={periodoOciosidade === dias ? "primary-btn" : "outline-btn"}
                 onClick={() => setPeriodoOciosidade(dias)}>{rotulo}</button>
@@ -984,13 +988,13 @@ export default function MapaGeralEixo({ canEdit }) {
             <div>
               <strong>Por veículo</strong>
               <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
-                {ociosidade.veiculos.map(([placa, min]) => <li key={placa}>{placa} · {formatarDuracao(min)}</li>)}
+                {ociosidade.veiculos.map(([placa, v]) => <li key={placa}>{placa} · {v.eventos} evento(s) · {formatarDuracao(v.minutos)}</li>)}
               </ol>
             </div>
             <div>
               <strong>Por condutor</strong>
               <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
-                {ociosidade.condutores.map(([nome, min]) => <li key={nome}>{nome} · {formatarDuracao(min)}</li>)}
+                {ociosidade.condutores.map(([nome, v]) => <li key={nome}>{nome} · {v.eventos} evento(s) · {formatarDuracao(v.minutos)}</li>)}
               </ol>
             </div>
           </div>
