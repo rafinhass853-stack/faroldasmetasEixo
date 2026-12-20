@@ -36,10 +36,10 @@ const statusDe = (v) => {
   const posicaoEm = v.posicaoEm ? new Date(v.posicaoEm).getTime() : NaN;
   if (!Number.isFinite(posicaoEm) || Date.now() - posicaoEm > 15 * 60 * 1000) return "desatualizado";
   if (!v.ignicaoLigada) return "desligado";
-  if (Number.isFinite(v.velocidadeKmh) && v.velocidadeKmh > 5) return "movimento";
+  if (Number.isFinite(v.velocidadeKmh) && v.velocidadeKmh > 5) return v.motorista ? "movimento" : "semIdentificacao";
   return "paradoLigado";
 };
-const CORES = { movimento: "#16a34a", paradoLigado: "#d97706", desligado: "#475569", desatualizado: "#94a3b8" };
+const CORES = { movimento: "#16a34a", paradoLigado: "#d97706", desligado: "#475569", desatualizado: "#94a3b8", semIdentificacao: "#dc2626" };
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const formatarDuracao = (minutos) => {
@@ -119,7 +119,7 @@ function desenharMapa() {
       .bindPopup(`<div style="min-width:230px;font-size:13px">
         <strong style="font-size:16px">${esc(v.placa)}</strong>
         ${esc([v.marca, v.modelo, v.anoModelo].filter(Boolean).join(" "))}<br/>
-        <strong>Status:</strong> ${{ movimento: "Em movimento", paradoLigado: "Parado com ignição ligada",
+        <strong>Status:</strong> ${{ movimento: "Em movimento", semIdentificacao: "Rodando sem identificação", paradoLigado: "Parado com ignição ligada",
           desligado: "Desligado", desatualizado: "Posição desatualizada" }[status]}<br/>
         <strong>Motorista:</strong> ${v.motorista ? esc(v.motorista) : "Não identificado"}
         ${v.motoristaMatricula ? ` (matrícula ${esc(v.motoristaMatricula)})` : ""}<br/>
