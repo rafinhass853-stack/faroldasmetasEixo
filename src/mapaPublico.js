@@ -28,7 +28,7 @@ googleHybrid(L, mapOciosidade).catch(() => {
   }).addTo(mapOciosidade);
 });
 const layerOciosidade = L.layerGroup().addTo(mapOciosidade);
-const cercasLayer = L.layerGroup().addTo(map);
+const cercasLayer = L.layerGroup(); // só aparece ao abrir Cercas e cadastros
 let dados = { veiculos: [], ociosos: [], semPosicao: [], semIdentificacao: [], topVelocidade: [] };
 let filtro = "";
 
@@ -292,6 +292,10 @@ function desenharMenuCercas() {
     document.getElementById("menu-cercas").classList.remove("aberto");
   }));
 }
-document.getElementById("botao-cercas").addEventListener("click", () =>
-  document.getElementById("menu-cercas").classList.toggle("aberto"));
+document.getElementById("botao-cercas").addEventListener("click", () => {
+  const menu = document.getElementById("menu-cercas");
+  menu.classList.toggle("aberto");
+  if (menu.classList.contains("aberto")) cercasLayer.addTo(map);
+  else map.removeLayer(cercasLayer);
+});
 
