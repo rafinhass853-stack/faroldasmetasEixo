@@ -380,6 +380,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
   const [buscaCondutor, setBuscaCondutor] = useState("");
   const [detalhe, setDetalhe] = useState({});
   const [locais, setLocais] = useState({}); // atualizações locais pós-salvar
+  const [municipios, setMunicipios] = useState([]);
   const [novoRecurso, setNovoRecurso] = useState({ data: "", tipo: "", status: "Em análise", observacao: "" });
   const [novoParecer, setNovoParecer] = useState("");
   const [veiculoDoc, setVeiculoDoc] = useState(null); // documentacao_veiculos da placa selecionada
@@ -395,6 +396,13 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
 
   const selecionada = multas.find((m) => m.id === selecionadaId) || null;
 
+  useEffect(() => {
+    fetch("https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome")
+      .then((r) => r.json())
+      .then((lista) => setMunicipios((lista || []).map((m) =>
+        `${m.nome} - ${m.microrregiao?.mesorregiao?.UF?.sigla || ""}`)))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     if (!canEdit || !db) return;
     let vivo = true;
@@ -1376,8 +1384,13 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             <label style={campo}><span>Local ocorrência</span>
               <input value={draft.local || ""} onChange={(e) => setCampo("local", e.target.value)} />
             </label>
-            <label style={campo}><span>Município / UF</span>
-              <input value={draft.municipio || ""} onChange={(e) => setCampo("municipio", e.target.value)} />
+            <label style={campo}><span>Município / UF (digite para buscar)</span>
+              <input value={draft.municipio || ""} list="municipios-ibge"
+                placeholder="Ex.: São Carlos - SP"
+                onChange={(e) => setCampo("municipio", e.target.value)} />
+              <datalist id="municipios-ibge">
+                {municipios.map((m) => <option key={m} value={m} />)}
+              </datalist>
             </label>
             <label style={campo}><span>Veículo da locadora?</span>
               <select value={draft.veiculoLocadora || "Não"} onChange={(e) => setCampo("veiculoLocadora", e.target.value)}>
