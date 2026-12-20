@@ -171,19 +171,21 @@ function desenharPaineis() {
           cartao(i + 1, v.placa, "em movimento sem identificação", `${v.velocidadeKmh} km/h`, true)).join("")
       : `<div class="vazio">Nenhum veículo rodando sem identificação. ✅</div>`);
 
+  const secaoVel=(titulo,lista,detalhe)=>`<h3 style="margin:18px 0 8px">${titulo}</h3>`
+    +(lista&&lista.length?lista.map((x,i)=>cartao(i+1,x.placa||x.motorista,detalhe(x),
+      `${x.eventos} evento(s) · máx ${Math.round(x.maxima)} km/h`,true)).join("")
+      :`<div class="vazio">Sem eventos registrados ainda.</div>`);
+  const classes=dados.topVelocidadeClasses||{};
   document.getElementById("painel-velocidade").innerHTML =
-    `<h2>Top 10 velocidade</h2><p>Eventos acima do limite por 30s+ (leves 110 · pesados 90), contabilizando automaticamente ao longo do dia</p>`
-    + `<h3 style="margin:10px 0 8px">Por veículo</h3>`
-    + (dados.topVelocidade.length
-      ? dados.topVelocidade.map((v, i) => cartao(i + 1, v.placa,
-          `${v.motorista || "Sem identificação"} · máxima ${Math.round(v.maxima)} km/h`,
-          `${v.eventos} evento(s)`, true)).join("")
-      : `<div class="vazio">Sem eventos de velocidade registrados ainda.</div>`)
-    + `<h3 style="margin:18px 0 8px">Por condutor</h3>`
-    + ((dados.topVelocidadeCondutores || []).length
-      ? dados.topVelocidadeCondutores.map((c, i) => cartao(i + 1, c.motorista,
-          `máxima ${Math.round(c.maxima)} km/h`, `${c.eventos} evento(s)`, true)).join("")
-      : `<div class="vazio">Sem eventos por condutor ainda.</div>`);
+    `<h2>Top 10 velocidade</h2><p>Eventos acima do limite por 30s+ · nome, placa, quantidade de eventos e velocidade máxima registrada</p>`
+    + secaoVel("Veículos leves (limite 110 km/h)",classes.Leve?.veiculos,
+        (x)=>x.motorista||"Sem identificação")
+    + secaoVel("Condutores — leves (110 km/h)",classes.Leve?.condutores,
+        (x)=>x.motorista)
+    + secaoVel("Veículos pesados (limite 90 km/h)",classes.Pesado?.veiculos,
+        (x)=>x.motorista||"Sem identificação")
+    + secaoVel("Condutores — pesados (90 km/h)",classes.Pesado?.condutores,
+        (x)=>x.motorista);
 }
 
 async function carregar() {

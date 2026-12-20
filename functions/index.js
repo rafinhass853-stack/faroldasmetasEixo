@@ -247,6 +247,24 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   }
   const topVelocidadeCondutores=Object.values(porCondutor)
     .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
+  const topVelocidadeClasses={};
+  for(const classe of ["Leve","Pesado"]){
+    const limiteClasse=classe==="Leve"?110:90;
+    const pv={}; const pc={};
+    for(const d of evSnap.docs){const e=d.data();
+      if((e.duracaoSegundos||0)<30)continue;
+      if((e.limiteKmh||limiteClasse)!==limiteClasse)continue;
+      const placa=e.placa||e.placaId;
+      if(placa){pv[placa]=pv[placa]||{placa,motorista:e.motorista||"",eventos:0,maxima:0};
+        pv[placa].eventos+=1; pv[placa].maxima=Math.max(pv[placa].maxima,e.velocidadeKmh||0);
+        if(e.motorista)pv[placa].motorista=e.motorista;}
+      if(e.motorista){const chave=e.motorista+"|"+(placa||"");
+        pc[chave]=pc[chave]||{motorista:e.motorista,placa:placa||"",eventos:0,maxima:0};
+        pc[chave].eventos+=1; pc[chave].maxima=Math.max(pc[chave].maxima,e.velocidadeKmh||0);}
+    }
+    const ord=(o)=>Object.values(o).sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
+    topVelocidadeClasses[classe]={veiculos:ord(pv),condutores:ord(pc)};
+  }
   const ocSnap=await db.collection("eventos_ociosidade").get().catch(()=>({docs:[]}));
   const ociosidadePeriodos={};
   for(const dias of [1,7,15,30]){
@@ -272,7 +290,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     precoDieselS10:p.precoDieselS10||null,precoDieselS500:p.precoDieselS500||null,
     precoAtualizadoEm:p.precoAtualizadoEm||null};})
     .filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
-  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,ociosidadePeriodos,bases,postos,
+  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,topVelocidadeClasses,ociosidadePeriodos,bases,postos,
     geradoEm:new Date().toISOString()});
  }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
 });
