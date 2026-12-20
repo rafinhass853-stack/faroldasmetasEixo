@@ -301,23 +301,3 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 
 
 
-exports.tempCobliCampos=onRequest({region:"us-central1",cors:true,maxInstances:1,secrets:[cobliApiKey]},async(req,res)=>{
- const crypto=require("crypto");
- if(crypto.createHash("sha256").update(String(req.body?.token||"")).digest("hex")!=="661b5c884f2d552ed0242c6abe9064f83745b49cd72e7f334599be003e047f44"){res.status(403).json({erro:"token"});return;}
- const key=cobliApiKey.value();
- const buscar=async(caminho,alvos)=>{
-  let url="https://api.cobli.co"+caminho;const achados=[];let chaves=new Set();
-  for(let i=0;i<20&&url;i++){
-   const r=await fetch(url,{headers:{"cobli-api-key":key,accept:"application/json"}});
-   if(!r.ok)return{erro:r.status,achados};
-   const j=await r.json();const lista=j.data||j||[];
-   for(const item of lista){Object.keys(item||{}).forEach(k=>chaves.add(k));
-    const s=JSON.stringify(item);
-    if(alvos.some(a=>s.includes(a)))achados.push(item);}
-   url=j.pagination?.next||null;}
-  return{chaves:[...chaves],achados:achados.slice(0,3)};};
- res.json({
-  vehicles:await buscar("/public/v1/vehicles",["UDK7E12","VRLS"]),
-  drivers:await buscar("/public/v1/drivers",["4917","S5G4"]),
-  devices:await buscar("/public/v1/devices",["VRLS","863719069662345"]),
- });});

@@ -145,7 +145,7 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
   try {
     const devices = await listarTudo(apiKey, "/public/v1/devices");
     for (const d of devices) {
-      const codigo = d.code || d.device_code || d.short_code || d.name || d.label || "";
+      const codigo = d.cobli_id || d.code || d.device_code || d.short_code || d.name || d.label || "";
       if (d.id && codigo) codigoDispositivo[String(d.id)] = String(codigo);
       if (d.imei && codigo) codigoDispositivo[String(d.imei)] = String(codigo);
     }
