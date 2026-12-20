@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 
 // Ficha completa do veículo em página própria: /farol/veiculo/PLACA
@@ -12,6 +12,7 @@ export default function VeiculoFicha({ placa, canEdit, onBack }) {
   const [editando, setEditando] = useState({});
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [multas, setMultas] = useState([]);
 
   async function load() {
     try {
@@ -20,6 +21,9 @@ export default function VeiculoFicha({ placa, canEdit, onBack }) {
       const dados = { id: snap.id, ...snap.data() };
       setFicha(dados);
       setEditando({ ...(dados.dadosOriginais || dados) });
+      const snapMultas = await getDocs(query(collection(db, "fleet_operacoes"),
+        where("dados.placa", "in", [id, `${id.slice(0, 3)}-${id.slice(3)}`]))).catch(() => ({ docs: [] }));
+      setMultas(snapMultas.docs.map((d) => d.data()).filter((m) => m.tipo === "modulo_multas"));
     } catch (e) { setInfo(e.message); }
   }
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -63,6 +67,16 @@ export default function VeiculoFicha({ placa, canEdit, onBack }) {
           </div>
         </div>;
       })()}
+      <div style={{ background: "#0B1120", borderRadius: 18, padding: 18, margin: "14px 0", color: "#e5edff" }}>
+        <strong style={{ color: "#FACC15" }}>Multas deste veículo ({multas.length})</strong>
+        {multas.length ? multas.map((m, i) => (
+          <div key={i} style={{ marginTop: 8 }}>
+            AIT {m.dados?.ait || "—"} · {m.dados?.descricao || m.dados?.codigo || ""} ·{" "}
+            {m.dados?.dataInfracao || ""} · condutor {m.dados?.condutor || "a identificar"} ·{" "}
+            etapa {m.dados?.etapa || m.etapa || "—"}
+          </div>
+        )) : <div style={{ marginTop: 8 }}>Nenhuma multa amarrada a esta placa.</div>}
+      </div>
       <p role="status">{info}</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,230px),1fr))", gap: 12 }}>
         {Object.entries(editando)

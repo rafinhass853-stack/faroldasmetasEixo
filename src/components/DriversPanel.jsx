@@ -4,7 +4,7 @@ import DriverDocuments from "./DriverDocuments";
 import DriverComplianceDashboard from "./DriverComplianceDashboard.jsx";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { addDoc, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, writeBatch, setDoc, deleteDoc } from "firebase/firestore";
+import { addDoc, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, where, writeBatch, setDoc, deleteDoc } from "firebase/firestore";
 import { getDownloadURL, ref as storageRef } from "firebase/storage";
 import { Users, RefreshCw, Search, Plus, Pencil, Save, Upload, Download, FileSpreadsheet, X, UserRound, ShieldCheck, CarFront, CalendarDays, Hash, Eye, Trash2 } from "lucide-react";
 import { db, storage } from "../services/firebase";
@@ -78,7 +78,7 @@ function FotoEAlteracoesApp({ driver }) {
 }
 export default function DriversPanel({canEdit,user,profileId,onOpenProfile,onBackToList}){
  const [newPassword,setNewPassword]=useState(""),[confirmPassword,setConfirmPassword]=useState(""),[accessBusy,setAccessBusy]=useState(false),[accessMessage,setAccessMessage]=useState(null);
- const [records,setRecords]=useState([]),[loading,setLoading]=useState(true),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("TODOS"),[form,setForm]=useState(null),[profile,setProfile]=useState(null),[tab,setTab]=useState(0),[saving,setSaving]=useState(false),[workbook,setWorkbook]=useState(null),[sheet,setSheet]=useState(""),[matrix,setMatrix]=useState(null),[parsedImport,setParsedImport]=useState(null),[preview,setPreview]=useState(null),[importing,setImporting]=useState(false),[importProgress,setImportProgress]=useState({done:0,total:0,percent:0}),[importReport,setImportReport]=useState(null);
+ const [multasCondutor,setMultasCondutor]=useState([]); const [records,setRecords]=useState([]),[loading,setLoading]=useState(true),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("TODOS"),[form,setForm]=useState(null),[profile,setProfile]=useState(null),[tab,setTab]=useState(0),[saving,setSaving]=useState(false),[workbook,setWorkbook]=useState(null),[sheet,setSheet]=useState(""),[matrix,setMatrix]=useState(null),[parsedImport,setParsedImport]=useState(null),[preview,setPreview]=useState(null),[importing,setImporting]=useState(false),[importProgress,setImportProgress]=useState({done:0,total:0,percent:0}),[importReport,setImportReport]=useState(null);
  async function load(){if(!db){setMessage("Firebase não configurado.");setLoading(false);return;}if(!canEdit){setRecords([]);setMessage("Entre com uma conta autorizada para consultar e gerenciar a base de condutores.");setLoading(false);return;}setLoading(true);try{const s=await getDocs(collection(db,"condutores"));setRecords(s.docs.map(x=>{const data=x.data();const raw=data.dadosOriginais||{};const d={...data,id:x.id,idExterno:data.idExterno||data.id||raw.id||""};return {...d,Nome:d.Nome||d.nome||raw["Nome Condutor"]||"", "Matrícula":d["Matrícula"]||d.matricula||raw["Matrícula Condutor"]||"",CPF:d.CPF||raw.CPF||""};}));}catch(e){console.error(e);setMessage("Não foi possível carregar os condutores. Confira as regras do banco.");}finally{setLoading(false);}}
  useEffect(()=>{load();},[canEdit]);
  const filtered=useMemo(()=>records.filter(r=>(filter==="TODOS"||norm(r.Status||"ATIVO")===norm(filter))&&(!norm(search)||norm(r.Nome).includes(norm(search))||norm(r["Matrícula"]).includes(norm(search)))),[records,filter,search]);
@@ -106,6 +106,13 @@ export default function DriversPanel({canEdit,user,profileId,onOpenProfile,onBac
  function template(){const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet([SOURCE_HEADERS]),"Dados");XLSX.writeFile(w,"Modelo_Cadastro_Condutores_EIXO_SP.xlsx");}
  useEffect(()=>{if(profileId==="novo"){setForm(old=>old||blank());setProfile(null);}},[profileId]);
  const current=form||profile||(profileId==="novo"?blank():profileId?records.find(r=>r.id===profileId):null);
+ useEffect(()=>{let ativo=true;const mat=String(current?.["Matrícula"]||"").replace(/^'/,"").trim();
+   if(!mat){setMultasCondutor([]);return undefined;}
+   getDocs(query(collection(db,"fleet_operacoes"),where("dados.matricula","==",mat)))
+     .then(s=>{if(ativo)setMultasCondutor(s.docs.map(d=>d.data()).filter(m=>m.tipo==="modulo_multas"));})
+     .catch(()=>{});
+   return ()=>{ativo=false;};
+ },[current?.id]);
  useEffect(()=>{setNewPassword("");setConfirmPassword("");setAccessMessage(null);},[current?.id,current?.role]);
  async function saveAccess(){
   const fail=text=>{setAccessMessage({ok:false,text});setMessage(text);};
@@ -152,6 +159,12 @@ export default function DriversPanel({canEdit,user,profileId,onOpenProfile,onBac
      campo.value=""; setMessage("Mensagem enviada para o app do condutor. A resposta dele aparece em Acessos ao app.");
    }catch(e){setMessage("Não foi possível enviar: "+e.message);}
  }}>Enviar push</button>
+</div>}
+{current?.id&&<div style={{background:"#0B1120",borderRadius:16,padding:16,margin:"12px 0",color:"#e5edff"}}>
+ <strong style={{color:"#FACC15"}}>Multas deste condutor ({multasCondutor.length})</strong>
+ {multasCondutor.length?multasCondutor.map((m,i)=><div key={i} style={{marginTop:8}}>
+   AIT {m.dados?.ait||"—"} · placa {m.dados?.placa||"—"} · {m.dados?.descricao||m.dados?.codigo||""} · {m.dados?.dataInfracao||""} · etapa {m.dados?.etapa||"—"}
+ </div>):<div style={{marginTop:8}}>Nenhuma multa amarrada a esta matrícula.</div>}
 </div>}
 {message&&<div className="feedback drivers-message">{message}</div>}
  <div className="panel drivers-table-panel"><div className="section-title"><div><h3>Condutores cadastrados</h3><p>{filtered.length.toLocaleString("pt-BR")} registros encontrados · visualização em cartões</p></div><label className="drivers-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar nome ou matrícula"/></label></div>{loading?<div className="document-empty">Carregando…</div>:filtered.length?<div className="driver-card-grid">{filtered.slice(0,500).map(r=>{const status=norm(r.Status||"ATIVO"),cnh=cnhState(dateValue(r["Validade CNH"]));const tone=status==="ativo"?"active":status==="bloqueado"?"blocked":"inactive";const initials=String(r.Nome||"SC").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();return <article className={`driver-person-card ${tone}`} key={r.id}><div className="driver-card-topline"><span className={`driver-card-status ${tone}`}><i/>{r.Status||"ATIVO"}</span><span className="driver-card-code">#{r["Matrícula"]||r.idExterno||"SEM MATRÍCULA"}</span></div><div className="driver-card-identity"><div className="driver-card-avatar">{initials||<UserRound size={20}/>}</div><div className="driver-card-name"><h4>{r.Nome||"CONDUTOR SEM NOME"}</h4><p>{r.Cargo||"Cargo não informado"}</p></div></div><div className="driver-card-tags"><span style={{background:"#0B1120",color:"#FACC15",fontWeight:800}}>{[r["Validade CNH"],r["Número Ibutton"],r["Consulta CNH Data"],r.termoBotonIbuttonCodigo].filter(Boolean).length}/4 conformidade</span><span>{r["Status Condutor"]||"PENDENTE"}</span>{r["Tipo Vínculo"]&&<span>{r["Tipo Vínculo"]}</span>}</div><div className="driver-card-details"><div><small><Hash size={12}/> CPF</small><b>{r.CPF||"Não informado"}</b></div><div><small><CarFront size={12}/> VEÍCULO</small><b>{r["Placa Veículo"]||"SEM VEÍCULO"}</b></div><div className="driver-card-cnh"><small><ShieldCheck size={12}/> CNH</small><b>{formatDateBR(r["Validade CNH"],"Não informada")}</b><em className={cnh==="VENCIDA"?"expired":cnh==="A VENCER"?"warning":"valid"}>{cnh}</em></div></div><div className="driver-card-footer"><span><CalendarDays size={13}/> Atualizado {formatDateBR(r["Atualizado em"])}</span><div className="driver-card-actions"><button className="driver-card-view" onClick={()=>{setForm(null);setProfile(r);onOpenProfile?.(r.id);}}><Eye size={13}/> Ver cadastro</button></div></div></article>;})}</div>:<div className="document-empty"><Users size={22}/><b>Nenhum condutor cadastrado</b><span>Cadastre individualmente ou importe uma planilha.</span></div>}{filtered.length>500&&<small className="drivers-limit">Exibindo os primeiros 500 registros. Refine a busca para localizar os demais.</small>}</div>
