@@ -32,4 +32,14 @@ export const fineCatalog = {
   "67690": { descricao: "Conduzir veículo com defeito no sistema de iluminação, sinalização ou lâmpadas queimadas", gravidade: "Média", pontos: 4 },
   "69120": { descricao: "Deixar de registrar o veículo no prazo de 30 dias", gravidade: "Média", pontos: 4 },
 };
+// Valor base por gravidade (CTB) e multiplicadores conhecidos
+export const valorPorGravidade = { "Leve": 88.38, "Média": 130.16, "Grave": 195.23, "Gravíssima": 293.47 };
+export const multiplicadorCodigo = { "74710": 3, "51691": 10, "50100": 3, "65992": 1 };
+export const valorDaInfracao = (code) => {
+  const item = fineCatalog[String(code ?? "").replace(/\D/g, "")];
+  if (!item) return null;
+  const base = valorPorGravidade[item.gravidade];
+  if (!base) return null;
+  return Math.round(base * (multiplicadorCodigo[String(code).replace(/\D/g, "")] || 1) * 100) / 100;
+};
 export const classifyFine = (code) => fineCatalog[String(code ?? "").replace(/\D/g, "")] || null;

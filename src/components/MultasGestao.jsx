@@ -27,7 +27,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { auth, db, storage } from "../services/firebase";
-import { classifyFine, fineCatalog } from "../data/fineCatalog";
+import { classifyFine, valorDaInfracao, fineCatalog } from "../data/fineCatalog";
 import { aitKey, aitDocId } from "../utils/aitKey.js";
 import { termoDescontoHtml, termoRecusaNicHtml, abrirTermo } from "../utils/termoMulta.js";
 import { registrarAuditoria } from "../utils/auditoria.js";
@@ -515,6 +515,11 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
           proximo.pontos = classe.pontos;
           proximo.gravidade = classe.gravidade;
           proximo.descricao = classe.descricao;
+          const valorAuto = valorDaInfracao(valor);
+          if (valorAuto) {
+            proximo.valor = valorAuto;
+            proximo.valorComDesconto = Math.round(valorAuto * 0.8 * 100) / 100;
+          }
           if (!String(atual.anotacaoInicial || "").trim())
             proximo.anotacaoInicial = `${String(valor).replace(/\D/g, "")} - ${classe.descricao}`;
         }
