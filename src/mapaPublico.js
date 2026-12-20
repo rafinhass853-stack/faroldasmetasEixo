@@ -113,7 +113,7 @@ function desenharMapa() {
   for (const v of dados.veiculos) {
     const status = statusDe(v);
     if (filtro && status !== filtro) continue;
-    if (busca && !String(v.placa).toUpperCase().includes(busca)) continue;
+    if (busca && !`${v.placa} ${v.motorista}`.toUpperCase().includes(busca)) continue;
     mostrados += 1;
     L.marker([v.latitude, v.longitude], { icon: iconeVeiculo(v, status) })
       .bindPopup(`<div style="min-width:230px;font-size:13px">
@@ -121,7 +121,8 @@ function desenharMapa() {
         ${esc([v.marca, v.modelo, v.anoModelo].filter(Boolean).join(" "))}<br/>
         <strong>Status:</strong> ${{ movimento: "Em movimento", semIdentificacao: "Rodando sem identificação", paradoLigado: "Parado com ignição ligada",
           desligado: "Desligado", desatualizado: "Posição desatualizada" }[status]}<br/>
-        <strong>Motorista:</strong> ${v.motorista ? "Identificado" : "Não identificado"}<br/>
+        <strong>Motorista:</strong> ${v.motorista ? esc(v.motorista) : "Não identificado"}
+        ${v.motoristaMatricula ? ` (matrícula ${esc(v.motoristaMatricula)})` : ""}<br/>
         <strong>Ignição:</strong> ${v.ignicaoLigada ? "ligada" : "desligada"}
         ${Number.isFinite(v.velocidadeKmh) ? ` · <strong>${Math.round(v.velocidadeKmh)} km/h</strong>` : ""}<br/>
         ${v.paradoLigadoDesde && status === "paradoLigado"
@@ -134,12 +135,8 @@ function desenharMapa() {
         </div>`)
       .addTo(layer);
   }
-  const status = dados.statusCobli || {};
-  const ultima = status.ultimaSincronizacaoEm ? new Date(status.ultimaSincronizacaoEm) : null;
-  const idade = ultima ? Math.max(0, Math.floor((Date.now() - ultima.getTime()) / 60000)) : null;
-  const saude = status.errosUltimaSincronizacao > 0 ? "atenção na Cobli" : idade === null ? "status indisponível" : idade > 15 ? "dados desatualizados" : "Cobli online";
   document.getElementById("status").textContent =
-    `${mostrados} com posição · ${saude} · ${idade === null ? "sem horário" : idade === 0 ? "sincronizado agora" : `sincronizado há ${idade} min`}`;
+    `${mostrados} veículo(s) · atualizado às ${new Date().toLocaleTimeString("pt-BR")}`;
 }
 
 const cartao = (pos, placa, detalhe, valor, alerta = false) =>
@@ -150,21 +147,13 @@ const cartao = (pos, placa, detalhe, valor, alerta = false) =>
 
 function desenharPaineis() {
   document.getElementById("painel-ociosidade").innerHTML =
-    `<h2>Ociosidade da frota — alerta</h2><p>${dados.ociosos.length} veículo(s) parados com ignição ligada há mais de 15 min · verificar veículo e dispositivo</p>`
+    `<h2>Ociosidade da frota — alerta</h2><p>${dados.ociosos.length} veículo(s) parados com ignição ligada há mais de 15 min · ligar para o motorista e verificar</p>`
     + (dados.ociosos.length
       ? dados.ociosos.map((o, i) => cartao(i + 1, o.placa,
           (o.motorista || "Sem identificação") + (o.minutos > 240 && !o.motorista ? " · SUSPEITO — verificar dispositivo/veículo esquecido ligado" : ""), formatarDuracao(o.minutos), o.minutos > 15)).join("")
 
       : `<div class="vazio">Ninguém acima de 15 minutos parado ligado. ✅</div>`)
-    + [1,7,15,30].map((dias)=>{
-        const rotulo={1:"Hoje",7:"Semanal",15:"Quinzenal",30:"Mensal"}[dias];
-        const per=(dados.ociosidadePeriodos||{})[dias]||{veiculos:[],condutores:[]};
-        return `<h2 style="margin-top:22px">Top 10 ociosidade — ${rotulo}</h2>`
-          + `<p>Por veículo</p>`
-          + (per.veiculos.length?per.veiculos.map((x,i)=>cartao(i+1,x.nome,`${x.eventos||0} evento(s) acima de 15 min`,formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`)
-          + `<p>Por grupo de identificação (nomes ocultos no link público)</p>`
-          + (per.condutores.length?per.condutores.map((x,i)=>cartao(i+1,x.nome,`${x.eventos||0} evento(s) acima de 15 min`,formatarDuracao(x.minutos))).join(""):`<div class="vazio">Sem episódios no período.</div>`);
-      }).join("");
+;
 
   layerOciosidade.clearLayers();
   const pontosOciosos = [];
@@ -184,7 +173,7 @@ function desenharPaineis() {
     }, 300);
   }
   document.getElementById("painel-semposicao").innerHTML =
-    `<h2>Sem atualização há mais de 48 horas</h2><p>${dados.semPosicao.length} veículo(s) · ação: verificar veículo/dispositivo e fazer a troca</p>`
+    `<h2>Sem posicionar há mais de 48 horas</h2><p>${dados.semPosicao.length} veículo(s) · ação: verificar veículo/dispositivo e fazer a troca</p>`
     + (dados.semPosicao.length
       ? dados.semPosicao.map((v, i) => cartao(i + 1, v.placa, v.modelo,
           v.posicaoEm ? new Date(v.posicaoEm).toLocaleDateString("pt-BR") : "nunca posicionou", true)).join("")
@@ -204,7 +193,7 @@ function desenharPaineis() {
       :`<div class="vazio">Sem eventos registrados ainda.</div>`);
   const classes=dados.topVelocidadeClasses||{};
   document.getElementById("painel-velocidade").innerHTML =
-    `<h2>Top 10 velocidade</h2><p>Eventos acima do limite por 30s+ · placa, quantidade de eventos e velocidade máxima registrada</p>`
+    `<h2>Top 10 velocidade</h2><p>Eventos acima do limite por 30s+ · nome, placa, quantidade de eventos e velocidade máxima registrada</p>`
     + secaoVel("Veículos leves (limite 110 km/h)",classes.Leve?.veiculos,
         (x)=>x.motorista||"Sem identificação")
     + secaoVel("Condutores — leves (110 km/h)",classes.Leve?.condutores,
@@ -224,7 +213,7 @@ async function carregar() {
     desenharMapa();
     desenharPaineis();
   } catch {
-    document.getElementById("status").textContent = "Não foi possível carregar os dados da Cobli.";
+    document.getElementById("status").textContent = "Não foi possível carregar os dados.";
   }
 }
 
@@ -301,3 +290,4 @@ document.getElementById("botao-cercas").addEventListener("click", () => {
   if (menu.classList.contains("aberto")) cercasLayer.addTo(map);
   else map.removeLayer(cercasLayer);
 });
+
