@@ -63,7 +63,6 @@ const TABS = [
   ["manutencao", "Manutenção", "manutencao", "Corretiva e preventiva"],
   ["pendencias", "Pendências", "pendencias", "Rascunhos neste aparelho"],
 ];
-const PRINCIPAIS = ["inicio", "mais", "consulta"];
 
 function statusLabel(days) {
   if (days === null) return { text: "Sem validade informada", tone: "#64748b" };
@@ -311,7 +310,11 @@ export default function App() {
   if (ready && !user) return <LoginScreen matricula={email} setMatricula={setEmail} password={password} setPassword={setPassword} login={login} busy={busy} error={error} />;
 
   const primeiroNome = String(profile?.nome || "").trim().split(" ")[0];
-  const abaPrincipal = PRINCIPAIS.includes(tab) ? tab : "mais";
+  // Checklist e Agenda também estão na barra inferior. Antes, ao abrir uma
+  // dessas telas, o destaque caía em Perfil e confundia a orientação do
+  // condutor durante a operação.
+  const ABAS_DA_BARRA = ["inicio", "mais", "consulta", "checklist", "reservas"];
+  const abaPrincipal = ABAS_DA_BARRA.includes(tab) ? tab : "mais";
   const irPara = (id) => { setTab(id); setDraftMsg(""); };
 
   return (
