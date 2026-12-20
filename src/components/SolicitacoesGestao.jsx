@@ -41,7 +41,7 @@ export default function SolicitacoesGestao({ canEdit, user }) {
     }
     const cancelamentos = Object.entries(COLECOES).map(([chave, colecao]) =>
       onSnapshot(
-        query(collection(db, colecao), orderBy("criadoEm", "desc"), limit(200)),
+        query(collection(db, colecao), orderBy("criadoEm", "desc"), limit(1000)),
         (snap) => {
           setDados((atual) => ({ ...atual, [chave]: snap.docs.map((d) => ({ id: d.id, ...d.data() })) }));
           setLoading(false);

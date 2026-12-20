@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import AcaoHoje from "./AcaoHoje.jsx";
 import {
   ArrowRight,
   CalendarCheck2,
@@ -145,6 +146,7 @@ export default function HomeHub({ onNavigate }) {
       </section>
 
 
+      <AcaoHoje onNavigate={onNavigate} />
       <nav aria-label="Acesso rápido" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "4px 0 12px", alignItems: "center" }}>
         <strong style={{ fontSize: 13, color: "#101d42" }}>Favoritos</strong>
         {[["Mapa geral", "mapa_geral"], ["Multas", "multas"], ["Condutores", "condutores"], ["Veículos", "veiculos"], ["Reservas", "reservas"]].map(([rotulo, rota]) => (

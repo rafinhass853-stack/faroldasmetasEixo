@@ -217,6 +217,12 @@ export default function ChecklistScreen({ db, storage, driverId, profile }) {
     try {
       // Só carros cadastrados: a placa da reserva precisa existir na base.
       const veiculo = await verificarVeiculoCadastrado(db, placaChecklist);
+      const kmAtualVeiculo = Number(veiculo?.kmAtual) || 0;
+      if (kmAtualVeiculo > 0 && hodometroValor < kmAtualVeiculo) {
+        setErro("Hodômetro menor que o km atual do veículo (" + kmAtualVeiculo.toLocaleString("pt-BR") + " km). Confira o painel.");
+        setBusy(false);
+        return;
+      }
       const localizacao = await capturarLocalizacaoExata();
       const carimbo = Date.now();
       const fotosPaths = {};

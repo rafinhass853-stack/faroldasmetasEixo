@@ -113,7 +113,15 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
     return Number(p[chave] || 0);
   };
   const postoSugerido = postos.filter((p) => precoDe(p) > 0).sort((a, b) => precoDe(a) - precoDe(b))[0];
-  const autonomiaKm = Math.round((numero(litros) || 0) * 10);
+  const mediaReal = (() => {
+    const daPlaca = meus.filter((m) => selecionado && m.placaId === selecionado.id && Number(m.hodometro) > 0 && Number(m.litros) > 0)
+      .sort((a, b) => Number(a.hodometro) - Number(b.hodometro));
+    if (daPlaca.length < 2) return null;
+    const km = Number(daPlaca[daPlaca.length - 1].hodometro) - Number(daPlaca[0].hodometro);
+    const litrosTotal = daPlaca.slice(1).reduce((s, m) => s + Number(m.litros), 0);
+    return km > 0 && litrosTotal > 0 ? km / litrosTotal : null;
+  })();
+  const autonomiaKm = Math.round((numero(litros) || 0) * (mediaReal || 10));
 
   const { resultados: filtrados, buscando } = useBuscaPlaca(db, busca, setErro);
 
@@ -369,7 +377,7 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
           value={precoLitro}
           onChangeText={setPrecoLitro}
         />
-        {autonomiaKm > 0 ? <Texto>Com {litros} L você roda cerca de {autonomiaKm} km (estimativa 10 km/l — a média real do veículo ajusta depois).</Texto> : null}
+        {autonomiaKm > 0 ? <Texto>Com {litros} L você roda cerca de {autonomiaKm} km {mediaReal ? `(média real do veículo: ${mediaReal.toFixed(1)} km/l)` : "(estimativa 10 km/l até ter média real)"}.</Texto> : null}
         {postoSugerido ? <Texto>Posto sugerido pelo preço do dia: {postoSugerido.nome} — R$ {precoDe(postoSugerido).toFixed(2)}/L{postoSugerido.cidade ? ` (${postoSugerido.cidade})` : ""}. Toque para usar.</Texto> : null}
         <Texto>Combustível</Texto>
         <View style={s.chips}>

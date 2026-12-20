@@ -27,7 +27,8 @@ service cloud.firestore {
   match /multas_importadas/{recordId} {
    // Dado pessoal (nome/placa/infração): nunca público. Editor na web;
    // condutor autenticado consulta as próprias no app.
-   allow read: if isEditor() || isCondutor();
+   allow read: if isEditor() || (isCondutor()
+    && resource.data.get('condutor','') == get(/databases/$(database)/documents/mobile_profiles/$(request.auth.uid)).data.get('nome',''));
    allow create, update: if isEditor();
    allow delete: if false;
   }

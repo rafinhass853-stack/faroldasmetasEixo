@@ -48,7 +48,7 @@ export default function AuditoriaGestao({ canEdit, user }) {
     }
     setCarregando(true);
     const cancelar = onSnapshot(
-      query(collection(db, "auditoria"), orderBy("criadoEm", "desc"), limit(200)),
+      query(collection(db, "auditoria"), orderBy("criadoEm", "desc"), limit(1000)),
       (snap) => {
         setRegistros(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setCarregando(false);

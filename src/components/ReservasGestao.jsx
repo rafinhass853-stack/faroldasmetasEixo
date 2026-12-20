@@ -171,7 +171,7 @@ export default function ReservasGestao({ canEdit, user }) {
     }
     const subscriptions = [
       onSnapshot(
-        query(collection(db, "reservas"), orderBy("criadoEm", "desc"), limit(200)),
+        query(collection(db, "reservas"), orderBy("criadoEm", "desc"), limit(1000)),
         (snap) => {
           setReservas(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
           setLoading(false);
@@ -182,12 +182,12 @@ export default function ReservasGestao({ canEdit, user }) {
         },
       ),
       onSnapshot(
-        query(collection(db, "abastecimentos_mobile"), orderBy("criadoEm", "desc"), limit(200)),
+        query(collection(db, "abastecimentos_mobile"), orderBy("criadoEm", "desc"), limit(1000)),
         (snap) => setAbastecimentos(snap.docs.map((item) => ({ id: item.id, ...item.data() }))),
         (error) => setMessage(`Não foi possível carregar os abastecimentos do app: ${error.message}`),
       ),
       onSnapshot(
-        query(collection(db, "checklists_reserva"), orderBy("criadoEm", "desc"), limit(200)),
+        query(collection(db, "checklists_reserva"), orderBy("criadoEm", "desc"), limit(1000)),
         (snap) => setChecklists(snap.docs.map((item) => ({ id: item.id, ...item.data() }))),
         (error) => setMessage(`Não foi possível carregar os checklists: ${error.message}`),
       ),
@@ -491,12 +491,24 @@ export default function ReservasGestao({ canEdit, user }) {
   function reviewAbastecimento(item, status) {
     return runAction(
       item.id,
-      () =>
-        updateDoc(doc(db, "abastecimentos_mobile", item.id), {
+      async () => {
+        await updateDoc(doc(db, "abastecimentos_mobile", item.id), {
           status,
           conferidoPor: user?.email || "",
           conferidoEm: serverTimestamp(),
-        }),
+        });
+        if (status !== "Regular" && item.placaId) {
+          const veiculoRef = doc(db, "documentacao_veiculos", item.placaId);
+          const veiculoSnap = await getDoc(veiculoRef).catch(() => null);
+          if (veiculoSnap?.exists() && veiculoSnap.data().kmUltimoAbastecimentoId === item.id) {
+            await updateDoc(veiculoRef, {
+              kmAtual: Number(item.kmAnterior) || 0,
+              kmUltimoAbastecimentoId: "",
+              kmRevertidoEm: serverTimestamp(),
+            }).catch(() => {});
+          }
+        }
+      },
       status === "Regular" ? "Abastecimento conferido como regular." : "Abastecimento reprovado.",
       { acao: `Conferir abastecimento (${status})`, entidade: "abastecimentos_mobile", detalhe: `Placa ${item.placa || ""} · matrícula ${item.matricula || ""} · hodômetro ${item.hodometro || ""}` },
     );

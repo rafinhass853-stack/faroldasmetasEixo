@@ -108,7 +108,7 @@ export default function AcessosAppGestao({ canEdit, user }) {
     };
     const cancelar = [
       onSnapshot(
-        query(collection(db, "sessoes_app"), orderBy("ultimoHeartbeat", "desc"), limit(200)),
+        query(collection(db, "sessoes_app"), orderBy("ultimoHeartbeat", "desc"), limit(1000)),
         (snap) => {
           setSessoes(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
           setCarregando(false);
@@ -116,17 +116,17 @@ export default function AcessosAppGestao({ canEdit, user }) {
         aoFalhar("as sessões do app"),
       ),
       onSnapshot(
-        query(collection(db, "acessos_app"), orderBy("criadoEm", "desc"), limit(200)),
+        query(collection(db, "acessos_app"), orderBy("criadoEm", "desc"), limit(1000)),
         (snap) => setAcessos(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
         aoFalhar("o histórico de acessos"),
       ),
       onSnapshot(
-        query(collection(db, "alertas_condutor"), orderBy("criadoEm", "desc"), limit(200)),
+        query(collection(db, "alertas_condutor"), orderBy("criadoEm", "desc"), limit(1000)),
         (snap) => setAlertas(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
         aoFalhar("os alertas enviados"),
       ),
     ];
-    getDocs(query(collection(db, "condutores"), orderBy("Nome"), limit(200)))
+    getDocs(query(collection(db, "condutores"), orderBy("Nome"), limit(1000)))
       .then((snap) => setCondutores(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
       .catch(aoFalhar("o cadastro de condutores"));
     return () => cancelar.forEach((fn) => fn());
