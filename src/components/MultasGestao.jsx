@@ -1490,6 +1490,54 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
             </>;
           })()}
 
+          {(() => {
+            const agrupar = (fn) => {
+              const mapa = {};
+              for (const m of multas) {
+                const chave = fn(m) || "Sem informação";
+                mapa[chave] = mapa[chave] || { chave, qtd: 0, bruto: 0, liquido: 0 };
+                mapa[chave].qtd += 1;
+                mapa[chave].bruto += numero(m.dados?.valor);
+                mapa[chave].liquido += numero(m.dados?.valorComDesconto ?? m.dados?.valor);
+              }
+              return Object.values(mapa).sort((a, b) => b.liquido - a.liquido).slice(0, 8);
+            };
+            const blocos = [
+              ["Por gerência/unidade", agrupar((m) => m.dados?.gerencia || m.dados?.unidade)],
+              ["Por região/base", agrupar((m) => m.dados?.regiao || m.dados?.base || m.dados?.municipio)],
+              ["Por locadora", agrupar((m) => m.dados?.veiculoLocadora === "Sim" ? m.dados?.locadora : "Próprio")],
+              ["Por etapa", agrupar((m) => etapaDe(m))],
+              ["Por órgão autuador", agrupar((m) => m.dados?.orgao)],
+              ["Por gravidade", agrupar((m) => m.dados?.gravidade)],
+            ];
+            const totalBruto = multas.reduce((s, m) => s + numero(m.dados?.valor), 0);
+            const totalLiquido = multas.reduce((s, m) => s + numero(m.dados?.valorComDesconto ?? m.dados?.valor), 0);
+            return (
+              <div className="panel" style={{ padding: 16, display: "grid", gap: 14, marginBottom: 12 }}>
+                <h3 style={{ margin: 0 }}>Dashboard de multas — {multas.length} infrações ·
+                  bruto {moeda(totalBruto)} · líquido com desconto {moeda(totalLiquido)} ·
+                  economia {moeda(totalBruto - totalLiquido)}</h3>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 14 }}>
+                  {blocos.map(([titulo, linhas]) => (
+                    <div key={titulo} style={{ background: "#0B1120", borderRadius: 16, padding: 14, color: "#e5edff" }}>
+                      <strong style={{ color: "#FACC15" }}>{titulo}</strong>
+                      {linhas.map((l) => (
+                        <button key={l.chave} type="button"
+                          style={{ display: "flex", justifyContent: "space-between", width: "100%",
+                            background: "transparent", border: 0, color: "inherit", cursor: "pointer",
+                            padding: "7px 0", borderBottom: "1px solid #1e293b", textAlign: "left" }}
+                          onClick={() => setBusca(l.chave === "Sem informação" ? "" : l.chave)}>
+                          <span>{l.chave} ({l.qtd})</span><strong>{moeda(l.liquido)}</strong>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <small>Clique numa linha para filtrar a fila abaixo por aquele grupo.</small>
+              </div>
+            );
+          })()}
+
           <div className="panel" style={{ padding: 16, display: "grid", gap: 12 }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               {[["", "Todas"], ["vencido", "Vencidos"], ["7dias", "≤ 7 dias"], ["semCondutor", "Sem condutor"]].map(([v, rotulo]) => (
