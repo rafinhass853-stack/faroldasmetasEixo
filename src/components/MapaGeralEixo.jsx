@@ -114,6 +114,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [eventosOciosidade, setEventosOciosidade] = useState([]);
   const [postos, setPostos] = useState([]);
   const [periodoOciosidade, setPeriodoOciosidade] = useState(7);
+  const [eventosModal, setEventosModal] = useState(null);
   const [novoPosto, setNovoPosto] = useState({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
   const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
@@ -1084,6 +1085,7 @@ export default function MapaGeralEixo({ canEdit }) {
             <div key={i.nome} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid #e2e8f0", fontSize: 13.5 }}>
               <span><strong>{i.nome}</strong> · {i.eventos} evento(s) · máx {Math.round(i.maiorVelocidade)} km/h · {i.placas.join(", ")}</span>
               <span style={{ display: "flex", gap: 6 }}>
+              <button type="button" className="outline-btn" onClick={() => setEventosModal(i)}>Ver eventos</button>
               <button type="button" className="outline-btn" onClick={() => {
                 const linhas = [["Motorista","Placa","Data","Hora","Velocidade km/h","Limite km/h","Duração s","Latitude","Longitude","Localização"]];
                 for (const e of i.listaEventos) {
@@ -1117,6 +1119,48 @@ Contamos com sua atenção e comprometimento.`);
           ))}
         </details>
       </section>
+
+      {eventosModal ? (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(11,21,51,.65)", zIndex: 2000,
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+          onClick={() => setEventosModal(null)}>
+          <div style={{ background: "#fff", borderRadius: 18, padding: 22, maxWidth: 860, width: "100%",
+            maxHeight: "86vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0, color: "#101d42" }}>Eventos — {eventosModal.nome}</h3>
+              <button type="button" className="outline-btn" onClick={() => setEventosModal(null)}>Fechar</button>
+            </div>
+            <p style={{ color: "#64748b", fontSize: 13 }}>
+              {eventosModal.eventos} evento(s) · máx {Math.round(eventosModal.maiorVelocidade)} km/h · {consolidadoSemanal.inicio} a {consolidadoSemanal.fim}
+            </p>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+              <thead><tr>{["Data", "Hora", "Veículo", "Velocidade", "Limite", "Localização"].map((h) => (
+                <th key={h} style={{ textAlign: "left", padding: "8px 6px", borderBottom: "2px solid #e2e8f0" }}>{h}</th>))}</tr></thead>
+              <tbody>
+                {[...eventosModal.listaEventos]
+                  .sort((a, b) => new Date(a.eventoEm) - new Date(b.eventoEm))
+                  .map((e, idx) => {
+                    const d = e.eventoEm ? new Date(e.eventoEm) : null;
+                    return (
+                      <tr key={idx}>
+                        <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{d ? d.toLocaleDateString("pt-BR") : "—"}</td>
+                        <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{d ? d.toLocaleTimeString("pt-BR") : "—"}</td>
+                        <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0", fontWeight: 800 }}>{e.placa || "—"}</td>
+                        <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{Math.round(e.velocidadeKmh || 0)} km/h</td>
+                        <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{e.limiteKmh || "—"} km/h</td>
+                        <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>
+                          {e.latitude && e.longitude
+                            ? <a href={`https://www.google.com/maps?q=${e.latitude},${e.longitude}`} target="_blank" rel="noreferrer">Ver no mapa</a>
+                            : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
       <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 10 }}>
         Base Google Satélite híbrido (ruas, cidades e rodovias). Linhas amarelas: SP-225 e SP-310;
         roxas: demais trechos da concessão. Traçado oficial da ARTESP (dados abertos, KMZ Eixo) — não substitui o
