@@ -172,14 +172,6 @@ function desenharPaineis() {
       mapOciosidade.fitBounds(pontosOciosos, { padding: [40, 40], maxZoom: 11 });
     }, 300);
   }
-  document.getElementById("painel-semposicao").innerHTML =
-    `<h2>Sem posicionar há mais de 48 horas</h2><p>${dados.semPosicao.length} veículo(s) · ação: verificar veículo/dispositivo e fazer a troca</p>`
-    + (dados.semPosicao.length
-      ? dados.semPosicao.map((v, i) => cartao(i + 1, v.placa, v.modelo,
-          v.posicaoEm ? new Date(v.posicaoEm).toLocaleDateString("pt-BR") : "nunca posicionou", true)).join("")
-
-      : `<div class="vazio">Todos posicionando nas últimas 48h. ✅</div>`);
-
   document.getElementById("painel-semidentificacao").innerHTML =
     `<h2>Rodando sem identificação</h2><p>${dados.semIdentificacao.length} veículo(s) em movimento sem motorista identificado — irregular</p>`
     + (dados.semIdentificacao.length
@@ -187,21 +179,13 @@ function desenharPaineis() {
           cartao(i + 1, v.placa, "em movimento sem identificação", `${v.velocidadeKmh} km/h`, true)).join("")
       : `<div class="vazio">Nenhum veículo rodando sem identificação. ✅</div>`);
 
-  const secaoVel=(titulo,lista,detalhe)=>`<h3 style="margin:18px 0 8px">${titulo}</h3>`
-    +(lista&&lista.length?lista.map((x,i)=>cartao(i+1,x.placa||x.motorista,detalhe(x),
-      `${x.eventos} evento(s) · máx ${Math.round(x.maxima)} km/h`,true)).join("")
-      :`<div class="vazio">Sem eventos registrados ainda.</div>`);
-  const classes=dados.topVelocidadeClasses||{};
+  const condutores = dados.topVelocidadeCondutores || [];
   document.getElementById("painel-velocidade").innerHTML =
-    `<h2>Top 10 velocidade</h2><p>Eventos acima do limite por 30s+ · nome, placa, quantidade de eventos e velocidade máxima registrada</p>`
-    + secaoVel("Veículos leves (limite 110 km/h)",classes.Leve?.veiculos,
-        (x)=>x.motorista||"Sem identificação")
-    + secaoVel("Condutores — leves (110 km/h)",classes.Leve?.condutores,
-        (x)=>x.motorista)
-    + secaoVel("Veículos pesados (limite 90 km/h)",classes.Pesado?.veiculos,
-        (x)=>x.motorista||"Sem identificação")
-    + secaoVel("Condutores — pesados (90 km/h)",classes.Pesado?.condutores,
-        (x)=>x.motorista);
+    `<h2>Top 10 condutores — velocidade hoje</h2><p>Eventos acima do limite por 30s+ registrados hoje</p>`
+    + (condutores.length
+      ? condutores.slice(0, 10).map((x, i) => cartao(i + 1, x.motorista, "eventos de excesso de velocidade hoje",
+          `${x.eventos} evento(s) · máx ${Math.round(x.maxima)} km/h`, true)).join("")
+      : `<div class="vazio">Sem eventos de velocidade hoje. ✅</div>`);
 }
 
 async function carregar() {
@@ -218,7 +202,7 @@ async function carregar() {
 }
 
 // Slides alternando (Power BI); clique numa aba fixa o slide.
-const SLIDES = ["mapa", "ociosidade", "semposicao", "semidentificacao", "velocidade"];
+const SLIDES = ["mapa", "ociosidade", "semidentificacao", "velocidade"];
 let slideAtual = 0;
 let rotacao = null;
 function mostrarSlide(nome) {
