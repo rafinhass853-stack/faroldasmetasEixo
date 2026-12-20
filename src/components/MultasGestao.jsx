@@ -1055,7 +1055,7 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     ["Aguardando boleto", multas.filter((m) => ["Enviada ao RH", "Aguardando boleto"].includes(etapaDe(m))).length, ReceiptText],
     ["Aguardando desconto do RH", multas.filter((m) => etapaDe(m) === "Paga pelo financeiro").length, Wallet],
     ["Concluídas", multas.filter((m) => etapaDe(m) === "Concluída").length, CheckCircle2],
-    ["Valor em aberto", moeda(emAberto.reduce((s, m) => s + numero(m.dados?.valorBoleto || m.dados?.valor), 0)), Landmark],
+    ["Valor líquido em aberto", moeda(emAberto.reduce((s, m) => s + numero(m.dados?.valorComDesconto ?? m.dados?.valorBoleto ?? m.dados?.valor), 0)), Landmark],
   ];
 
   const condutoresFiltrados = buscaCondutor.trim().length >= 3
@@ -1470,14 +1470,6 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
               ["Sem condutor identificado", semCondutor.length, "#f87171"],
             ];
             return <>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 12 }}>
-                {cards.map(([rotulo, valor, cor]) => (
-                  <article key={rotulo} style={{ background: "#0b1533", borderRadius: 16, padding: 16, borderTop: `4px solid ${cor}` }}>
-                    <small style={{ color: "#a9bde0", fontWeight: 700 }}>{rotulo}</small>
-                    <strong style={{ display: "block", color: "#fff", fontSize: 24 }}>{valor}</strong>
-                  </article>
-                ))}
-              </div>
               {riscoNic.length > 0 && (
                 <div style={{ background: "#450a0a", border: "2px solid #ef4444", borderRadius: 16, padding: 16, marginBottom: 12, color: "#fecaca", fontWeight: 700 }}>
                   RISCO DE MULTA NIC: {riscoNic.length} notificação(ões) sem condutor identificado e com menos de 7 dias para o limite de apresentação: {riscoNic.map((m) => `${m.dados?.placa || "—"} (AIT ${m.dados?.ait || "—"}, limite ${fmtData(m.dados?.prazo)})`).join(" · ")}
@@ -1488,6 +1480,12 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
 
           <div className="panel" style={{ padding: 16, display: "grid", gap: 12 }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              {[["", "Todas"], ["vencido", "Vencidos"], ["7dias", "≤ 7 dias"], ["semCondutor", "Sem condutor"]].map(([v, rotulo]) => (
+                <button key={rotulo} type="button"
+                  className={filtroPrazo === v ? "solid-btn" : "outline-btn"}
+                  style={{ borderRadius: 999 }}
+                  onClick={() => setFiltroPrazo(v)}>{rotulo}</button>
+              ))}
               <label style={{ ...campo, flex: "1 1 240px" }}>
                 <span><Search size={13} /> Buscar AIT, placa, condutor ou matrícula</span>
                 <input value={busca} onChange={(e) => setBusca(e.target.value)} />
