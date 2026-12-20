@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
-import { getMetadata, ref, uploadBytesResumable } from "firebase/storage";
+import { getDownloadURL, getMetadata, ref, uploadBytesResumable } from "firebase/storage";
 import { db, storage } from "../services/firebase";
 import { readCrlvPdf } from "../utils/crlvPdf";
 
@@ -231,6 +231,14 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
                 }}>
                 Abrir cadastro
               </button>
+              {(r.crlvStoragePath || r.crlv?.storagePath) ? (
+                <button type="button" className="solid-btn" onClick={async () => {
+                  try {
+                    const url = await getDownloadURL(ref(storage, r.crlvStoragePath || r.crlv.storagePath));
+                    window.open(url, "_blank", "noopener");
+                  } catch { setInfo("Não foi possível abrir o CRLV agora."); }
+                }}>Ver CRLV</button>
+              ) : null}
               <label style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>
                 {r.pendenteCrlv && !r.crlvAnexado ? "Anexar o CRLV" : "Atualizar subindo novo CRLV"}
                 <input type="file" accept=".pdf,application/pdf" disabled={busy} style={{ display: "none" }}

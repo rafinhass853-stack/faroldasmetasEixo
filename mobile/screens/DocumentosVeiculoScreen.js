@@ -114,13 +114,13 @@ export default function DocumentosVeiculoScreen({ db, storage, driverId, profile
     setBusy("crlv");
     try {
       const snap = await getDoc(doc(db, "documentacao_veiculos", id));
-      const crlv = snap.exists() ? snap.data().crlv : null;
+      const dados = snap.exists() ? snap.data() : {}; const crlv = dados.crlv || (dados.crlvStoragePath ? { storagePath: dados.crlvStoragePath, updatedAt: dados.crlvAtualizadoEm } : null);
       if (!crlv?.storagePath) {
         setErro("CRLV ainda não anexado para esta placa na versão web. Avise a equipe de Frotas.");
         return;
       }
       setCrlvInfo({
-        placa: snap.data().placa || id,
+        placa: dados.placa || dados.Placa || id,
         carregadoEm: crlv.updatedAt
           ? new Date(crlv.updatedAt).toLocaleString("pt-BR")
           : "",
