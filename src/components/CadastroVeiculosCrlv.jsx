@@ -145,6 +145,33 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
         Simples assim: suba o <strong>PDF do CRLV</strong> e o veículo é cadastrado ou atualizado
         com as informações do documento. Nada de preencher formulário.
       </p>
+      {(() => {
+        const porLocadora = {};
+        for (const r of rows) {
+          const loc = String(r.Locadora || r.locadora || r["Locadora Veículo"] || "Sem locadora / próprio").trim() || "Sem locadora / próprio";
+          const pesado = /pesad|caminh/i.test(`${r.ClassificacaoVelocidade || ""} ${r.porteCobli || ""} ${r.tipoVeiculo || ""} ${r.Tipo || ""}`);
+          porLocadora[loc] = porLocadora[loc] || { loc, leves: 0, pesados: 0, total: 0 };
+          porLocadora[loc][pesado ? "pesados" : "leves"] += 1;
+          porLocadora[loc].total += 1;
+        }
+        const lista = Object.values(porLocadora).sort((a, b) => b.total - a.total);
+        if (!lista.length) return null;
+        return (
+          <div style={{ margin: "16px 0" }}>
+            <h3>Veículos por locadora</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+              {lista.map((x) => (
+                <div key={x.loc} style={{ background: "linear-gradient(135deg,#0a0f1e,#111827)",
+                  border: "1px solid #FFD700", borderRadius: 18, padding: 16, color: "#fff" }}>
+                  <div style={{ fontWeight: 800, color: "#FFD700" }}>{x.loc}</div>
+                  <div style={{ fontSize: 30, fontWeight: 900 }}>{x.total}</div>
+                  <div style={{ fontSize: 14 }}>Leves: <strong>{x.leves}</strong> · Pesados: <strong>{x.pesados}</strong></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       <label className="field">
         <span>Subir CRLV (PDF, um ou vários)</span>
         <input type="file" accept=".pdf,application/pdf" multiple disabled={busy}
