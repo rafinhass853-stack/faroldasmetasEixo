@@ -326,3 +326,5 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 // redeploy mapa publico
 
 // retry deploy
+
+// republica functions faturamento regularizado
