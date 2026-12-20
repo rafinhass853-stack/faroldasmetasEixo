@@ -628,7 +628,11 @@ export default function MapaGeralEixo({ canEdit }) {
         </span>
       </div>
       {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
-      {cobliStatus?.ultimoErro ? (() => {
+      {cobliStatus?.ultimoErro && (() => {
+        const ultima = cobliStatus.ultimaSincronizacaoEm?.toDate
+          ? cobliStatus.ultimaSincronizacaoEm.toDate().getTime() : 0;
+        return !ultima || Date.now() - ultima > 10 * 60 * 1000;
+      })() ? (() => {
         const { codigo, significado } = resumoErroCobli(cobliStatus.ultimoErro);
         const ultimaOk = cobliStatus.ultimaSincronizacaoEm?.toDate
           ? cobliStatus.ultimaSincronizacaoEm.toDate().toLocaleTimeString("pt-BR")
