@@ -18,7 +18,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - name: Instalar EAS CLI
         run: npm install -g eas-cli
       - run: npm install
