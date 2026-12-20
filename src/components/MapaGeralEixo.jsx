@@ -352,7 +352,7 @@ export default function MapaGeralEixo({ canEdit }) {
   // acima do limite já calculada pela Cobli). Leve = limite 110, pesado =
   // 90; a classificação manual no cadastro do veículo manda quando existe.
   const topInfratores = useMemo(() => {
-    const corte = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const corte = Date.now() - 24 * 60 * 60 * 1000;
     const grupos = { Leve: {}, Pesado: {} };
     for (const e of eventosVelocidade) {
       const quando = e.eventoEm ? new Date(e.eventoEm).getTime() : NaN;
@@ -373,6 +373,29 @@ export default function MapaGeralEixo({ canEdit }) {
     const top = (g) => Object.values(g).sort((a, b) => b.eventos - a.eventos || b.maiorVelocidade - a.maiorVelocidade).slice(0, 10);
     return { Leve: top(grupos.Leve), Pesado: top(grupos.Pesado) };
   }, [eventosVelocidade, cadastroVeiculos]);
+
+  const consolidadoSemanal = useMemo(() => {
+    const hoje = new Date(); hoje.setHours(0,0,0,0);
+    const diaSemana = (hoje.getDay() + 6) % 7; // segunda=0
+    const segundaAtual = hoje.getTime() - diaSemana * 86400000;
+    const inicio = segundaAtual - 7 * 86400000;
+    const fim = segundaAtual - 86400000;
+    const porCondutor = {};
+    for (const e of eventosVelocidade) {
+      const quando = e.eventoEm ? new Date(e.eventoEm).getTime() : NaN;
+      if (!Number.isFinite(quando) || quando < inicio || quando >= segundaAtual) continue;
+      if (Number.isFinite(e.duracaoSegundos) && e.duracaoSegundos < 30) continue;
+      const nome = e.motorista || "Sem identificação";
+      const item = porCondutor[nome] || (porCondutor[nome] = { nome, eventos: 0, maiorVelocidade: 0, placas: new Set(), limite: e.limiteKmh || 110 });
+      item.eventos += 1;
+      if (e.placa) item.placas.add(e.placa);
+      if (Number.isFinite(e.velocidadeKmh)) item.maiorVelocidade = Math.max(item.maiorVelocidade, e.velocidadeKmh);
+    }
+    const fmt = (ms) => new Date(ms).toLocaleDateString("pt-BR");
+    return { inicio: fmt(inicio), fim: fmt(fim),
+      lista: Object.values(porCondutor).sort((a,b)=>b.eventos-a.eventos).slice(0,10)
+        .map((i)=>({ ...i, placas: [...i.placas] })) };
+  }, [eventosVelocidade]);
 
   const buscarHistoricoCobli = async () => {
     if (!veiculoSel) return;
@@ -503,7 +526,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const ociosidade = useMemo(() => {
     const porVeiculo = {}, porCondutor = {};
     const somar = (mapa, chave, minutos) => {
-      if (!chave || minutos <= 15) return;
+      if (!chave || minutos < 15) return;
       mapa[chave] = mapa[chave] || { eventos: 0, minutos: 0 };
       mapa[chave].eventos += 1;
       mapa[chave].minutos += minutos;
@@ -971,7 +994,7 @@ export default function MapaGeralEixo({ canEdit }) {
           ) : <p style={{ fontSize: 13.5, margin: 0 }}>Todos posicionando nas últimas 48h. </p>}
         </section>
         <section style={{ flex: "1 1 340px", border: "1.5px solid #fde68a", background: "#fffbeb", borderRadius: 16, padding: 16, boxShadow: "0 4px 16px rgba(16,29,66,.07)" }}>
-          <h3 style={{ margin: "0 0 4px", color: "#92400e", fontSize: 15 }}>Ociosidade acumulada — parado ligado</h3>
+          <details><summary style={{ cursor: "pointer", color: "#92400e", fontSize: 15, fontWeight: 800 }}>Ociosidade acumulada — ver histórico</summary>
           <p style={{ color: "#92400e", fontSize: 12.5, margin: "0 0 8px" }}>
             Top 10 por eventos acima de 15 min, amarrados no veículo e no condutor.
             No painel ao vivo só aparece quem passa de 15 min, para ligar e verificar;
@@ -999,6 +1022,7 @@ export default function MapaGeralEixo({ canEdit }) {
             </div>
           </div>
           {!ociosidade.veiculos.length ? <p style={{ fontSize: 13.5, margin: 0 }}>Sem ociosidade registrada ainda.</p> : null}
+          </details>
         </section>
       </div>
 
@@ -1128,7 +1152,7 @@ export default function MapaGeralEixo({ canEdit }) {
               Top 10 infratores — {classe === "Leve" ? "leves (110 km/h)" : "pesados (90 km/h)"}
             </h3>
             <p style={{ color: "#64748b", fontSize: 12.5, margin: "0 0 8px" }}>
-              Eventos Cobli da última semana com 30s+ acima do limite. Relatório de segunda-feira sai daqui.
+              Eventos Cobli de hoje com 30s+ acima do limite.
             </p>
             {topInfratores[classe].length ? (
               <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13.5 }}>
@@ -1140,10 +1164,35 @@ export default function MapaGeralEixo({ canEdit }) {
                   </li>
                 ))}
               </ol>
-            ) : <p style={{ fontSize: 13.5, margin: 0 }}>Sem eventos na semana (ou API Cobli ainda sem responder).</p>}
+            ) : <p style={{ fontSize: 13.5, margin: 0 }}>Sem eventos hoje.</p>}
           </section>
         ))}
       </div>
+      <section style={{ marginTop: 14, border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 16, padding: 16 }}>
+        <details>
+          <summary style={{ cursor: "pointer", fontWeight: 800, color: "#101d42" }}>
+            Consolidado semanal — top 10 condutores ({consolidadoSemanal.inicio} a {consolidadoSemanal.fim})
+          </summary>
+          <p style={{ color: "#64748b", fontSize: 12.5 }}>Toda segunda-feira: copie a mensagem de cada condutor e envie.</p>
+          {consolidadoSemanal.lista.length ? consolidadoSemanal.lista.map((i) => (
+            <div key={i.nome} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid #e2e8f0", fontSize: 13.5 }}>
+              <span><strong>{i.nome}</strong> · {i.eventos} evento(s) · máx {Math.round(i.maiorVelocidade)} km/h · {i.placas.join(", ")}</span>
+              <button type="button" className="outline-btn" onClick={() => {
+                const limite = i.limite <= 90 ? 90 : 110;
+                const tipo = limite === 90 ? "pesados" : "leves";
+                navigator.clipboard?.writeText(
+`Prezado ${i.nome},
+
+Informamos que, no período de ${consolidadoSemanal.inicio} até ${consolidadoSemanal.fim}, o sistema de telemetria registrou ${i.eventos} eventos de excesso de velocidade no veículo (${i.placas.join(", ")}) sob sua responsabilidade, com máxima atingida de ${Math.round(i.maiorVelocidade)} km/h.
+
+Reforçamos que a velocidade máxima permitida para veículos ${tipo} na frota é de ${limite} km/h. O cumprimento dessas diretrizes é fundamental para a prevenção de acidentes e para a segurança de todos os usuários da via.
+
+Contamos com sua atenção e comprometimento.`);
+              }}>Copiar mensagem</button>
+            </div>
+          )) : <p style={{ fontSize: 13.5 }}>Sem eventos no consolidado da semana passada.</p>}
+        </details>
+      </section>
       <p style={{ color: "#64748b", fontSize: 12.5, marginTop: 10 }}>
         Base Google Satélite híbrido (ruas, cidades e rodovias). Linhas amarelas: SP-225 e SP-310;
         roxas: demais trechos da concessão. Traçado oficial da ARTESP (dados abertos, KMZ Eixo) — não substitui o

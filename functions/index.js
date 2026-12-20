@@ -272,7 +272,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     for(const d of ocSnap.docs){const e=d.data();
       const fim=e.fim?.toDate?e.fim.toDate().getTime():new Date(e.fim||0).getTime();
       if(!Number.isFinite(fim)||fim<corte)continue;
-      if((e.minutos||0)<=15)continue;
+      if((e.minutos||0)<15)continue;
       const placa=e.placa||e.placaId;
       if(placa){pv[placa]=pv[placa]||{eventos:0,minutos:0};pv[placa].eventos++;pv[placa].minutos+=(e.minutos||0);}
       const mot=e.motorista||"Sem identificação";

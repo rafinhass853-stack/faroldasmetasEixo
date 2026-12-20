@@ -298,19 +298,23 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
       // veículo E no condutor (comparar os dois históricos depois).
       const anterior = anteriorPorPlaca[id];
       const paradoAgora = telemetria.ignition_on === true && !(Number(telemetria.speed) > 5);
-      if (anterior?.paradoLigadoDesde && !paradoAgora) {
+      if (anterior?.paradoLigadoDesde) {
         const inicioMs = new Date(anterior.paradoLigadoDesde).getTime();
-        const minutos = Math.round((Date.now() - inicioMs) / 60000);
-        if (Number.isFinite(minutos) && minutos >= 5) {
-          batch.set(db.collection("eventos_ociosidade").doc(`${id}_${inicioMs}`), {
+        const minutosTotais = Math.floor((Date.now() - inicioMs) / 60000);
+        // 1 evento a cada 15 min parado ligado no mesmo local.
+        const blocos = Math.floor(minutosTotais / 15);
+        for (let b = 0; b < blocos; b++) {
+          const minutos = 15;
+          batch.set(db.collection("eventos_ociosidade").doc(`${id}_${inicioMs}_${b}`), {
             placa: String(veiculo.license_plate || "").toUpperCase(),
             placaId: id,
             motorista: anterior.ultimoMotorista || nomeMotorista(veiculo),
             motoristaMatricula: anterior.motoristaMatricula || matriculaPorMotorista[idMotorista(veiculo)] || "",
-            inicio: anterior.paradoLigadoDesde,
-            fim: new Date().toISOString(),
+            inicio: new Date(inicioMs + b * 15 * 60000).toISOString(),
+            fim: new Date(inicioMs + (b + 1) * 15 * 60000).toISOString(),
             minutos,
-            acimaDe15: minutos > 15,
+            bloco15: b + 1,
+            acimaDe15: true,
             criadoEm: FieldValue.serverTimestamp(),
             origem: "cobli",
           }, { merge: true });
