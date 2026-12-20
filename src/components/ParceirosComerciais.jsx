@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
+import malha from "../data/malhaEixo.json";
 
 export default function ParceirosComerciais() {
   const [postos, setPostos] = useState([]);
