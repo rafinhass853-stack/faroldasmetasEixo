@@ -378,7 +378,7 @@ export default function MapaGeralEixo({ canEdit }) {
 
   const telefoneCondutor = (nome) => {
     const alvo = String(nome || "").trim().toUpperCase();
-    const c = condutores.find((x) => String(x.nome || x.Nome || "").trim().toUpperCase() === alvo);
+    const c = condutores.find((x) => String(x.Nome || x.nome || "").trim().toUpperCase() === alvo);
     const tel = String(c?.telefone || c?.celular || c?.Telefone || "").replace(/\D/g, "");
     return tel.length >= 10 ? (tel.startsWith("55") ? tel : `55${tel}`) : "";
   };
