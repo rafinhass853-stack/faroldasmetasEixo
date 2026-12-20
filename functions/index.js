@@ -299,26 +299,3 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 
 
 
-// TEMPORARIA dados CRLV 2026-12-20 (remover apos uso)
-exports.atualizarDadosCrlvTemp=onRequest({region:"us-central1",cors:true,maxInstances:2},async(req,res)=>{
- if(req.method!=="POST")return res.status(405).end();
- if(createHash("sha256").update(String(req.headers["x-import-token"]||"")).digest("hex")!=="af08fc85b8514fb692bb63b4349b758105ce0b3b3f5e7fb4afb819acf85f05bc")return res.status(403).json({erro:"token"});
- let ok=0; const erros=[];
- for(const item of (req.body?.itens||[])){
-  try{
-   const placaId=String(item.placa||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-   const dados={exercicioCrlv:item.exercicioCrlv,modelo:item.modelo,Modelo:item.modelo,
-     combustivel:item.combustivel,Combustivel:item.combustivel,
-     anoFabricacao:item.anoFabricacao,"Ano Fabricação":item.anoFabricacao,
-     anoModelo:item.anoModelo,"Ano Modelo":item.anoModelo,
-     renavam:item.renavam,Renavam:item.renavam,chassi:item.chassi,Chassi:item.chassi,
-     numeroCrv:item.numeroCrv,especieTipo:item.especieTipo,"Espécie/Tipo":item.especieTipo,
-     cor:item.cor,Cor:item.cor,categoria:item.categoria,Categoria:item.categoria,
-     proprietario:item.proprietario,Proprietario:item.proprietario};
-   await db.collection("veiculos").doc(placaId).set(dados,{merge:true});
-   await db.collection("documentacao_veiculos").doc(placaId).set(dados,{merge:true});
-   ok+=1;
-  }catch(e){erros.push(item.placa+": "+e.message);}
- }
- return res.json({ok,erros});
-});
