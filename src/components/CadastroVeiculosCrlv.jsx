@@ -26,6 +26,7 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [busca, setBusca] = useState("");
+  const [filtroDash, setFiltroDash] = useState("");
   const [ficha, setFicha] = useState(null);
   const [editando, setEditando] = useState({});
 
@@ -134,9 +135,26 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
   }
 
   if (!canEdit) return <section className="panel" style={{ padding: 20 }}><p>Entre com uma conta ADM.</p></section>;
-  const filtrados = rows.filter((r) =>
-    [r.placa, r.modelo, r.marca, r.renavam].some((v) =>
-      String(v || "").toUpperCase().includes(busca.toUpperCase())));
+  const locadoraDe = (r) => String(r.Locadora || r.locadora || r["Locadora Veículo"] || "Sem locadora / próprio").trim() || "Sem locadora / próprio";
+  const vencimentoCrlv = (r) => {
+    const exercicio = Number(r.exercicioCrlv || r["Exercício"] || r.exercicio || 0);
+    const placa = placaId(r.placa || r.Placa || r.id);
+    const final = placa.slice(-1);
+    if (!exercicio || !/\d/.test(final)) return null;
+    const mes = { "1": 7, "2": 7, "3": 8, "4": 8, "5": 9, "6": 9, "7": 10, "8": 10, "9": 11, "0": 12 }[final];
+    return new Date(exercicio + 1, mes, 0);
+  };
+  const diasParaVencer = (r) => {
+    const v = vencimentoCrlv(r);
+    return v ? Math.ceil((v - Date.now()) / 86400000) : null;
+  };
+  const filtrados = rows.filter((r) => {
+    if (filtroDash === "__sem_crlv" && (r.crlvAnexado || r.crlvStoragePath || r.crlv?.storagePath)) return false;
+    if (filtroDash === "__vencendo") { const d = diasParaVencer(r); if (d === null || d > 60) return false; }
+    if (filtroDash && !filtroDash.startsWith("__") && locadoraDe(r) !== filtroDash) return false;
+    return [r.placa, r.Placa, r.modelo, r.Modelo, r.marca, r.Marca, r.renavam, r.Renavam].some((v) =>
+      String(v || "").toUpperCase().includes(busca.toUpperCase()));
+  });
 
   return (
     <section className="panel" style={{ padding: 20 }}>
@@ -161,13 +179,34 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
             <h3>Veículos por locadora</h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
               {lista.map((x) => (
-                <div key={x.loc} style={{ background: "linear-gradient(135deg,#0a0f1e,#111827)",
-                  border: "1px solid #FFD700", borderRadius: 18, padding: 16, color: "#fff" }}>
+                <button type="button" key={x.loc} onClick={() => setFiltroDash(filtroDash === x.loc ? "" : x.loc)}
+                  style={{ textAlign: "left", cursor: "pointer", background: "linear-gradient(135deg,#0a0f1e,#111827)",
+                  border: filtroDash === x.loc ? "3px solid #FFD700" : "1px solid #FFD700", borderRadius: 18, padding: 16, color: "#fff" }}>
                   <div style={{ fontWeight: 800, color: "#FFD700" }}>{x.loc}</div>
                   <div style={{ fontSize: 30, fontWeight: 900 }}>{x.total}</div>
                   <div style={{ fontSize: 14 }}>Leves: <strong>{x.leves}</strong> · Pesados: <strong>{x.pesados}</strong></div>
-                </div>
+                  <div style={{ fontSize: 12, color: "#FFD700" }}>{filtroDash === x.loc ? "Filtro ativo — clique para limpar" : "Clique para filtrar"}</div>
+                </button>
               ))}
+              {(() => {
+                const semCrlv = rows.filter((r) => !(r.crlvAnexado || r.crlvStoragePath || r.crlv?.storagePath)).length;
+                const vencendo = rows.filter((r) => { const d = diasParaVencer(r); return d !== null && d <= 60; }).length;
+                const card = (chave, titulo, total, detalhe) => (
+                  <button type="button" key={chave} onClick={() => setFiltroDash(filtroDash === chave ? "" : chave)}
+                    style={{ textAlign: "left", cursor: "pointer", background: "#7f1d1d",
+                      border: filtroDash === chave ? "3px solid #FFD700" : "1px solid #fca5a5",
+                      borderRadius: 18, padding: 16, color: "#fff" }}>
+                    <div style={{ fontWeight: 800, color: "#fecaca" }}>{titulo}</div>
+                    <div style={{ fontSize: 30, fontWeight: 900 }}>{total}</div>
+                    <div style={{ fontSize: 14 }}>{detalhe}</div>
+                    <div style={{ fontSize: 12, color: "#FFD700" }}>{filtroDash === chave ? "Filtro ativo — clique para limpar" : "Clique para filtrar"}</div>
+                  </button>
+                );
+                return (<>
+                  {card("__sem_crlv", "Sem CRLV anexado", semCrlv, "veículo(s) aguardando documento")}
+                  {card("__vencendo", "CRLV vencendo em até 60 dias", vencendo, "pela regra do final da placa (Detran-SP)")}
+                </>);
+              })()}
             </div>
           </div>
         );
