@@ -298,3 +298,22 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 
 
 
+
+// TEMPORARIA dados CRLV 2026-12-20 (remover apos uso)
+exports.atualizarDadosCrlvTemp=onRequest({region:"us-central1",cors:true,maxInstances:2},async(req,res)=>{
+ if(req.method!=="POST")return res.status(405).end();
+ if(createHash("sha256").update(String(req.headers["x-import-token"]||"")).digest("hex")!=="af08fc85b8514fb692bb63b4349b758105ce0b3b3f5e7fb4afb819acf85f05bc")return res.status(403).json({erro:"token"});
+ let ok=0; const erros=[];
+ for(const item of (req.body?.itens||[])){
+  try{
+   const placaId=String(item.placa||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+   const dados={exercicioCrlv:item.exercicioCrlv,modelo:item.modelo,Modelo:item.modelo,
+     combustivel:item.combustivel,Combustivel:item.combustivel,
+     anoFabricacao:item.anoFabricacao,anoModelo:item.anoModelo,renavam:item.renavam,Renavam:item.renavam};
+   await db.collection("veiculos").doc(placaId).set(dados,{merge:true});
+   await db.collection("documentacao_veiculos").doc(placaId).set(dados,{merge:true});
+   ok+=1;
+  }catch(e){erros.push(item.placa+": "+e.message);}
+ }
+ return res.json({ok,erros});
+});
