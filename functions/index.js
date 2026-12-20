@@ -225,7 +225,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     modelo:[v.marca,v.modelo].filter(Boolean).join(" "),posicaoEm:v.posicaoEm||null}))
     .filter(x=>!x.posicaoEm||agora-new Date(x.posicaoEm).getTime()>48*3600*1000)
     .sort((a,b)=>String(a.posicaoEm||"").localeCompare(String(b.posicaoEm||"")));
-  const semIdentificacao=todos.filter(v=>v.ignicaoLigada&&v.velocidadeKmh>5&&!v.ultimoMotorista)
+  const semIdentificacao=todos.filter(v=>v.ignicaoLigada&&v.velocidadeKmh>5&&!v.ultimoMotorista&&v.posicaoEm&&Date.now()-new Date(v.posicaoEm).getTime()<=15*60*1000)
     .map(v=>({placa:v.placa||v.id,velocidadeKmh:Math.round(v.velocidadeKmh||0),
       latitude:Number.isFinite(v.latitude)?v.latitude:null,
       longitude:Number.isFinite(v.longitude)?v.longitude:null}))
