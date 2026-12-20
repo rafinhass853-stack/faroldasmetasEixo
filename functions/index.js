@@ -297,3 +297,32 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 
 
 
+
+// TEMPORARIA importacao CRLVs locadoras 2026-12-20 (remover apos uso)
+exports.importarCrlvsTemp=onRequest({region:"us-central1",cors:true,maxInstances:2,memory:"512MiB"},async(req,res)=>{
+ if(req.method!=="POST")return res.status(405).end();
+ const tk=String(req.headers["x-import-token"]||"");
+ if(createHash("sha256").update(tk).digest("hex")!=="ee406b500d17e0a045d17abb0788c6269cb34e9477f6cf79666c786ec14127e8")return res.status(403).json({erro:"token"});
+ try{
+  const {getStorage}=require("firebase-admin/storage");
+  const bucket=getStorage().bucket("faroldasmetaseixo.firebasestorage.app");
+  let ok=0; const erros=[];
+  for(const item of (req.body?.itens||[])){
+   try{
+    const placaId=String(item.placa||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(!placaId)throw new Error("sem placa");
+    const bytes=Buffer.from(item.base64,"base64");
+    const sha=createHash("sha256").update(bytes).digest("hex");
+    const caminho=`veiculos/${placaId}/crlv/${sha}.pdf`;
+    await bucket.file(caminho).save(bytes,{contentType:"application/pdf"});
+    const dados={Placa:item.placa,placa:item.placa,Locadora:item.locadora,locadora:item.locadora,
+      crlvAnexado:true,pendenteCrlv:false,crlvStoragePath:caminho,crlvSha256:sha,
+      crlvAtualizadoEm:new Date().toISOString(),origemCrlv:"ZIP locadoras 2026-12-20"};
+    await db.collection("veiculos").doc(placaId).set(dados,{merge:true});
+    await db.collection("documentacao_veiculos").doc(placaId).set(dados,{merge:true});
+    ok+=1;
+   }catch(e){erros.push(item.placa+": "+e.message);}
+  }
+  return res.json({ok,erros});
+ }catch(e){return res.status(500).json({erro:String(e?.message||e)});}
+});
