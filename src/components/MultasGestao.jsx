@@ -26,7 +26,7 @@ import {
   UserSearch,
   Wallet,
 } from "lucide-react";
-import { db, storage } from "../services/firebase";
+import { auth, db, storage } from "../services/firebase";
 import { classifyFine, fineCatalog } from "../data/fineCatalog";
 import { aitKey, aitDocId } from "../utils/aitKey.js";
 import { termoDescontoHtml, termoRecusaNicHtml, abrirTermo } from "../utils/termoMulta.js";
@@ -555,7 +555,38 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
     setBusy("identificar");
     try {
       const achados = await buscarCandidatos(dadosBase.placa, quando);
+      // Cobli: quem estava identificado no veículo na data/hora da infração
+      try {
+        const token = await auth?.currentUser?.getIdToken();
+        const dia = quando.toISOString().slice(0, 10);
+        const resp = await fetch(
+          "https://us-central1-faroldasmetaseixo.cloudfunctions.net/historicoVeiculoCobli",
+          { method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+            body: JSON.stringify({ placaId: placaNorm(dadosBase.placa), inicio: dia, fim: dia }) });
+        const hist = await resp.json().catch(() => ({}));
+        const trajetos = hist.trajetos || [];
+        const cobrindo = trajetos.filter((x) => x.motorista
+          && new Date(x.inicio) <= quando && new Date(x.fim) >= quando);
+        const escolhido = cobrindo[0] || trajetos
+          .filter((x) => x.motorista)
+          .sort((a, b) => Math.abs(new Date(a.inicio) - quando) - Math.abs(new Date(b.inicio) - quando))[0];
+        if (escolhido?.motorista) {
+          const cadastro = condutores.find((c) =>
+            norm(nomeCondutor(c)) === norm(escolhido.motorista));
+          achados.unshift({
+            driverId: cadastro?.id || "",
+            nome: escolhido.motorista,
+            matricula: cadastro ? matriculaCondutor(cadastro) : (escolhido.matricula || ""),
+            pontos: 100,
+            evidencias: [`Cobli: identificado no veículo em ${new Date(escolhido.inicio).toLocaleString("pt-BR")}–${new Date(escolhido.fim).toLocaleTimeString("pt-BR")}`],
+          });
+        }
+      } catch { /* Cobli indisponível: segue com evidências locais */ }
       setCandidatos(achados);
+      if (achados.length && !dadosBase.condutor) {
+        confirmarCandidato(achados[0], dadosBase === draft ? "draft" : "detalhe");
+      }
       if (!achados.length)
         setMensagem("Nenhuma evidência automática (reserva/checklist/abastecimento/viagem) para esta placa no período. Identifique manualmente.");
       return achados;
@@ -1027,8 +1058,20 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="outline-btn" disabled={!canEdit || busy === "identificar"}
           onClick={() => identificarAutomatico(dadosAtual)}>
-          {busy === "identificar" ? "Buscando evidências…" : "Identificar automaticamente"}
+          {busy === "identificar" ? "Buscando evidências…" : "Identificar automaticamente (Cobli + sistema)"}
         </button>
+        {dadosAtual.condutor ? (
+          <button type="button" className="outline-btn" disabled={!canEdit}
+            onClick={() => {
+              const limpo = { condutor: "", condutorId: "", matricula: "",
+                origemIdentificacao: "", evidenciasIdentificacao: "" };
+              if (alvo === "draft") setDraft((a) => ({ ...a, ...limpo }));
+              else setDetalhe((a) => ({ ...a, ...limpo }));
+              setMensagem("Infrator apagado. Busque outro condutor abaixo ou identifique automaticamente.");
+            }}>
+            Apagar infrator e inserir outro
+          </button>
+        ) : null}
       </div>
       {candidatos && candidatos.length > 0 && (
         <div style={{ display: "grid", gap: 8 }}>
