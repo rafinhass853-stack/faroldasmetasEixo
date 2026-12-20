@@ -194,14 +194,13 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
    db.collection("integracoes").doc("cobli").get(),
    db.collection("integracoes").doc("cobli_velocidade").get(),
   ]);
-  const rotuloMotorista=(nome)=>nome?"Motorista identificado":"";
-  const veiculos=snap.docs.map(d=>{const v=d.data();return{
+    const veiculos=snap.docs.map(d=>{const v=d.data();return{
    placa:v.placa||d.id,modelo:v.modelo||"",marca:v.marca||"",
    latitude:Number.isFinite(v.latitude)?v.latitude:null,
    longitude:Number.isFinite(v.longitude)?v.longitude:null,
    velocidadeKmh:Number.isFinite(v.velocidadeKmh)?v.velocidadeKmh:null,
    ignicaoLigada:v.ignicaoLigada===true,
-   motorista:rotuloMotorista(v.ultimoMotorista),posicaoEm:v.posicaoEm||null,porteCobli:v.porteCobli||"",tipoVeiculo:v.tipoVeiculo||"",
+   motorista:v.ultimoMotorista||"",motoristaMatricula:v.motoristaMatricula||"",posicaoEm:v.posicaoEm||null,porteCobli:v.porteCobli||"",tipoVeiculo:v.tipoVeiculo||"",
    anoModelo:v.anoModelo||"",combustivel:v.combustivel||"",
    direcaoGraus:v.direcaoGraus??null,
    precisaoMetros:v.precisaoMetros??null,gpsStatus:v.gpsStatus||"",
@@ -217,7 +216,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     const minutos=Math.floor((agora-new Date(v.paradoLigadoDesde).getTime())/60000);
     return posicaoRecente&&minutos>=0&&minutos<24*60?minutos:null;
   };
-  const ociosos=todos.map(v=>({placa:v.placa||v.id,motorista:rotuloMotorista(v.ultimoMotorista),
+  const ociosos=todos.map(v=>({placa:v.placa||v.id,motorista:v.ultimoMotorista||"",motoristaMatricula:v.motoristaMatricula||"",
     latitude:Number.isFinite(v.latitude)?v.latitude:null,
     longitude:Number.isFinite(v.longitude)?v.longitude:null,
     minutos:minutosParado(v)})).filter(x=>x.minutos!==null&&x.minutos>15)
@@ -244,18 +243,19 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   for(const d of evSnap.docs){const e=d.data();
     if((e.duracaoSegundos||0)<30||!naSemana(e))continue;
     const chave=e.placa||e.placaId;if(!chave)continue;
-    porPlaca[chave]=porPlaca[chave]||{placa:chave,eventos:0,maxima:0,motorista:rotuloMotorista(e.motorista),limite:e.limiteKmh||0};
+    porPlaca[chave]=porPlaca[chave]||{placa:chave,eventos:0,maxima:0,motorista:e.motorista||"",limite:e.limiteKmh||0};
     porPlaca[chave].eventos+=1;
     porPlaca[chave].maxima=Math.max(porPlaca[chave].maxima,e.velocidadeKmh||0);
-    if(e.motorista)porPlaca[chave].motorista=rotuloMotorista(e.motorista);
+    if(e.motorista)porPlaca[chave].motorista=e.motorista;
   }
   const topVelocidade=Object.values(porPlaca)
     .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
-  const porCondutor={"Motoristas identificados":{motorista:"Motoristas identificados",eventos:0,maxima:0}};
+  const porCondutor={};
   for(const d of evSnap.docs){const e=d.data();
     if((e.duracaoSegundos||0)<30||!e.motorista||!naSemana(e))continue;
-    porCondutor["Motoristas identificados"].eventos+=1;
-    porCondutor["Motoristas identificados"].maxima=Math.max(porCondutor["Motoristas identificados"].maxima,e.velocidadeKmh||0);
+    porCondutor[e.motorista]=porCondutor[e.motorista]||{motorista:e.motorista,eventos:0,maxima:0};
+    porCondutor[e.motorista].eventos+=1;
+    porCondutor[e.motorista].maxima=Math.max(porCondutor[e.motorista].maxima,e.velocidadeKmh||0);
   }
   const topVelocidadeCondutores=Object.values(porCondutor)
     .sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
@@ -267,11 +267,11 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
       if((e.duracaoSegundos||0)<30||!naSemana(e))continue;
       if((e.limiteKmh||limiteClasse)!==limiteClasse)continue;
       const placa=e.placa||e.placaId;
-      if(placa){pv[placa]=pv[placa]||{placa,motorista:rotuloMotorista(e.motorista),eventos:0,maxima:0};
+      if(placa){pv[placa]=pv[placa]||{placa,motorista:e.motorista||"",eventos:0,maxima:0};
         pv[placa].eventos+=1; pv[placa].maxima=Math.max(pv[placa].maxima,e.velocidadeKmh||0);
-        if(e.motorista)pv[placa].motorista=rotuloMotorista(e.motorista);}
-      if(e.motorista){const chave="Motoristas identificados";
-        pc[chave]=pc[chave]||{motorista:chave,placa:"",eventos:0,maxima:0};
+        if(e.motorista)pv[placa].motorista=e.motorista;}
+      if(e.motorista){const chave=e.motorista+"|"+(placa||"");
+        pc[chave]=pc[chave]||{motorista:e.motorista,placa:placa||"",eventos:0,maxima:0};
         pc[chave].eventos+=1; pc[chave].maxima=Math.max(pc[chave].maxima,e.velocidadeKmh||0);}
     }
     const ord=(o)=>Object.values(o).sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
@@ -287,7 +287,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
       if((e.minutos||0)<15)continue;
       const placa=e.placa||e.placaId;
       if(placa){pv[placa]=pv[placa]||{eventos:0,minutos:0};pv[placa].eventos++;pv[placa].minutos+=(e.minutos||0);}
-      if(e.motorista){const mot="Motoristas identificados";
+      if(e.motorista){const mot=e.motorista;
       pc[mot]=pc[mot]||{eventos:0,minutos:0};pc[mot].eventos++;pc[mot].minutos+=(e.minutos||0);}
     }
     const top=(o)=>Object.entries(o).sort((a,b)=>b[1].eventos-a[1].eventos||b[1].minutos-a[1].minutos).slice(0,10)
