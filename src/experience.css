@@ -1239,19 +1239,13 @@ h1, h2 { letter-spacing:.2px; }
 .multa-form textarea,.multa-form input,.multa-form select{color:#fff!important;-webkit-text-fill-color:#fff!important}
 .multa-form textarea{background:rgba(255,255,255,.10)!important}
 
-/* Mapa geral elegante: preto profundo + ouro, sem perder informação */
-.mapa-geral{background:linear-gradient(160deg,#0b1120,#111827)!important;border:1px solid rgba(255,215,0,.25)!important;border-radius:22px!important;color:#e5e7eb}
-.mapa-geral h2,.mapa-geral h3{color:#FFD700}
-.mapa-geral details{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 16px;margin:10px 0}
-.mapa-geral summary{cursor:pointer;font-weight:800;color:#f8fafc}
-.mapa-geral .outline-btn{background:rgba(255,255,255,.06)!important;color:#f8fafc!important;border:1px solid rgba(255,215,0,.45)!important;border-radius:999px!important;padding:7px 14px;font-weight:700}
-.mapa-geral .outline-btn:hover{background:rgba(255,215,0,.16)!important}
-.mapa-geral input,.mapa-geral select{background:rgba(255,255,255,.08)!important;color:#fff!important;border-color:rgba(255,255,255,.22)!important}
-.mapa-geral li{color:#e5e7eb}
-/* Mapa geral: leitura garantida */
-.mapa-geral{color:#f8fafc}
-.mapa-geral p,.mapa-geral span,.mapa-geral div{color:inherit}
-.mapa-geral [style*="background: rgb(255, 255, 255)"],.mapa-geral [style*="background:#fff"],.mapa-geral [style*="background: #fff"]{color:#101d42!important}
-.mapa-geral table{color:#f8fafc}
-.mapa-geral a{color:#FFD700}
-.mapa-geral [style*="color: rgb(71, 85, 105)"],.mapa-geral [style*="color: rgb(100, 116, 139)"],.mapa-geral [style*="color: rgb(16, 29, 66)"]{color:#e5e7eb!important}
+/* Mapa geral: paleta clara elegante, leitura garantida */
+.mapa-geral{background:linear-gradient(160deg,#ffffff,#f8fafc)!important;border:1px solid #e2e8f0!important;border-radius:22px!important;color:#101d42!important;box-shadow:0 18px 40px rgba(16,29,66,.10)}
+.mapa-geral h2,.mapa-geral h3{color:#101d42}
+.mapa-geral details{background:#fff;border:1px solid #e2e8f0;border-left:4px solid #FFD700;border-radius:16px;padding:12px 16px;margin:10px 0;box-shadow:0 2px 10px rgba(16,29,66,.05)}
+.mapa-geral summary{cursor:pointer;font-weight:800;color:#101d42}
+.mapa-geral .outline-btn{background:#fff!important;color:#101d42!important;border:1.5px solid #101d42!important;border-radius:999px!important;padding:7px 14px;font-weight:700}
+.mapa-geral .outline-btn:hover{background:#101d42!important;color:#FFD700!important}
+.mapa-geral input,.mapa-geral select{background:#fff!important;color:#101d42!important;border:1px solid #cbd5e1!important}
+.mapa-geral li,.mapa-geral p,.mapa-geral span,.mapa-geral div{color:#1e293b}
+.mapa-geral a{color:#1d7fd1;font-weight:700}
