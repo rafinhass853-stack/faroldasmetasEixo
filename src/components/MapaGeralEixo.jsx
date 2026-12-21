@@ -115,6 +115,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [postos, setPostos] = useState([]);
   const [periodoOciosidade, setPeriodoOciosidade] = useState(7);
   const [eventosModal, setEventosModal] = useState(null);
+  const [mapaEvento, setMapaEvento] = useState(null);
   const [novoPosto, setNovoPosto] = useState({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
   const [dataHistoricoFim, setDataHistoricoFim] = useState(() => new Date().toISOString().slice(0, 10));
@@ -1162,7 +1163,8 @@ Contamos com sua atenção e comprometimento.`);
                         <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>{e.duracaoSegundos ? `${Math.round(e.duracaoSegundos)}s` : "—"}</td>
                         <td style={{ padding: "7px 6px", borderBottom: "1px solid #e2e8f0" }}>
                           {e.latitude && e.longitude
-                            ? <a href={`https://www.google.com/maps?q=${e.latitude},${e.longitude}`} target="_blank" rel="noreferrer">Ver no mapa</a>
+                            ? <button type="button" onClick={() => setMapaEvento(e)}
+                                style={{ background: "none", border: "none", color: "#1d7fd1", fontWeight: 800, cursor: "pointer", padding: 0, textDecoration: "underline" }}>Ver no mapa</button>
                             : "—"}
                         </td>
                       </tr>
@@ -1170,6 +1172,25 @@ Contamos com sua atenção e comprometimento.`);
                   })}
               </tbody>
             </table>
+          </div>
+        </div>
+      ) : null}
+
+      {mapaEvento ? (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(11,21,51,.75)", zIndex: 2100,
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+          onClick={() => setMapaEvento(null)}>
+          <div style={{ background: "#fff", borderRadius: 18, padding: 18, maxWidth: 900, width: "100%" }}
+            onClick={(ev) => ev.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <h3 style={{ margin: 0, color: "#101d42" }}>
+                {mapaEvento.placa} · {Math.round(mapaEvento.velocidadeKmh || 0)} km/h · {mapaEvento.eventoEm ? new Date(mapaEvento.eventoEm).toLocaleString("pt-BR") : ""}
+              </h3>
+              <button type="button" className="outline-btn" onClick={() => setMapaEvento(null)}>Fechar</button>
+            </div>
+            <iframe title="Local do evento" style={{ width: "100%", height: 460, border: 0, borderRadius: 14 }}
+              loading="lazy"
+              src={`https://www.google.com/maps?q=${mapaEvento.latitude},${mapaEvento.longitude}&z=16&t=k&output=embed`} />
           </div>
         </div>
       ) : null}
