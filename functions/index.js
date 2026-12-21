@@ -330,13 +330,3 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 // republica functions faturamento regularizado
 
 // republica mapa publico
-exports.probeCombustivelCobli = onRequest({ secrets: [COBLI_API_KEY], cors: true }, async (req, res) => {
-  const key = COBLI_API_KEY.value();
-  const paths = ["/public/v1/fuel-transactions","/public/v1/fuel_transactions","/public/v1/fuelings","/public/v1/fuel","/public/v1/transactions","/public/v1/fuel-purchases","/public/v1/refuelings","/public/v1/fuel-records"];
-  const out = {};
-  for (const p of paths) {
-    try { const r = await fetch(`https://api.cobli.co${p}?page=1&per_page=1`, { headers: { "cobli-api-key": key } });
-      out[p] = r.status; } catch (e) { out[p] = String(e.message); }
-  }
-  res.json(out);
-});
