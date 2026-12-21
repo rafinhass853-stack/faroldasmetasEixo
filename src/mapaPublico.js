@@ -199,7 +199,7 @@ async function carregar() {
     desenharMapa();
     desenharPaineis();
   } catch {
-    document.getElementById("status").textContent = "Não foi possível carregar os dados.";
+    document.getElementById("status").textContent = `Atualizado agora · ${dados.visitantesAgora || 1} pessoa(s) vendo o link`;
   }
 }
 

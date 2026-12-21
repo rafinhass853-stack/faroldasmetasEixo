@@ -195,6 +195,12 @@ exports.historicoVeiculoCobli=onRequest(
 // condutor, sem histórico, sem cadastro.
 exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},async(req,res)=>{
  try{
+  const crypto=require("crypto");
+  const ip=String(req.headers["x-forwarded-for"]||req.ip||"").split(",")[0].trim();
+  const visitanteId=crypto.createHash("sha256").update(ip+"|"+String(req.headers["user-agent"]||"")).digest("hex").slice(0,24);
+  await db.collection("visitantes_mapa_publico").doc(visitanteId).set({vistoEm:Date.now()},{merge:true}).catch(()=>{});
+  const visitantesSnap=await db.collection("visitantes_mapa_publico").where("vistoEm",">",Date.now()-90000).get().catch(()=>null);
+  const visitantesAgora=visitantesSnap?visitantesSnap.size:1;
   const [snap,cobliSnap,velocidadeSnap]=await Promise.all([
    db.collection("posicoes_cobli").get(),
    db.collection("integracoes").doc("cobli").get(),
@@ -314,7 +320,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   const cobli=cobliSnap.exists?cobliSnap.data():{};
   const velocidade=velocidadeSnap.exists?velocidadeSnap.data():{};
   const ts=(v)=>v?.toDate?v.toDate().toISOString():null;
-  return res.json({veiculos,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,topVelocidadeClasses,ociosidadePeriodos,bases,postos,
+  return res.json({veiculos,visitantesAgora,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,topVelocidadeClasses,ociosidadePeriodos,bases,postos,
     statusCobli:{ultimaSincronizacaoEm:ts(cobli.ultimaSincronizacaoEm),veiculosCadastrados:Number(cobli.veiculosNaCobli)||0,
       veiculosComTelemetria:Number(cobli.posicoesGravadas)||veiculos.length,errosUltimaSincronizacao:Number(cobli.erros)||0,
       ultimaFalhaEm:ts(cobli.ultimoErroEm),ultimaSincronizacaoVelocidadeEm:ts(velocidade.ultimaSincronizacaoEm),
