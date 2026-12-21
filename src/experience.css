@@ -1254,3 +1254,4 @@ h1, h2 { letter-spacing:.2px; }
 .mapa-geral [style*="background: rgb(255, 255, 255)"],.mapa-geral [style*="background:#fff"],.mapa-geral [style*="background: #fff"]{color:#101d42!important}
 .mapa-geral table{color:#f8fafc}
 .mapa-geral a{color:#FFD700}
+.mapa-geral [style*="color: rgb(71, 85, 105)"],.mapa-geral [style*="color: rgb(100, 116, 139)"],.mapa-geral [style*="color: rgb(16, 29, 66)"]{color:#e5e7eb!important}
