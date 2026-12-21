@@ -1248,3 +1248,9 @@ h1, h2 { letter-spacing:.2px; }
 .mapa-geral .outline-btn:hover{background:rgba(255,215,0,.16)!important}
 .mapa-geral input,.mapa-geral select{background:rgba(255,255,255,.08)!important;color:#fff!important;border-color:rgba(255,255,255,.22)!important}
 .mapa-geral li{color:#e5e7eb}
+/* Mapa geral: leitura garantida */
+.mapa-geral{color:#f8fafc}
+.mapa-geral p,.mapa-geral span,.mapa-geral div{color:inherit}
+.mapa-geral [style*="background: rgb(255, 255, 255)"],.mapa-geral [style*="background:#fff"],.mapa-geral [style*="background: #fff"]{color:#101d42!important}
+.mapa-geral table{color:#f8fafc}
+.mapa-geral a{color:#FFD700}
