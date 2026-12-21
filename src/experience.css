@@ -1238,3 +1238,13 @@ h1, h2 { letter-spacing:.2px; }
 /* Multa dark: texto digitado sempre visível */
 .multa-form textarea,.multa-form input,.multa-form select{color:#fff!important;-webkit-text-fill-color:#fff!important}
 .multa-form textarea{background:rgba(255,255,255,.10)!important}
+
+/* Mapa geral elegante: preto profundo + ouro, sem perder informação */
+.mapa-geral{background:linear-gradient(160deg,#0b1120,#111827)!important;border:1px solid rgba(255,215,0,.25)!important;border-radius:22px!important;color:#e5e7eb}
+.mapa-geral h2,.mapa-geral h3{color:#FFD700}
+.mapa-geral details{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 16px;margin:10px 0}
+.mapa-geral summary{cursor:pointer;font-weight:800;color:#f8fafc}
+.mapa-geral .outline-btn{background:rgba(255,255,255,.06)!important;color:#f8fafc!important;border:1px solid rgba(255,215,0,.45)!important;border-radius:999px!important;padding:7px 14px;font-weight:700}
+.mapa-geral .outline-btn:hover{background:rgba(255,215,0,.16)!important}
+.mapa-geral input,.mapa-geral select{background:rgba(255,255,255,.08)!important;color:#fff!important;border-color:rgba(255,255,255,.22)!important}
+.mapa-geral li{color:#e5e7eb}

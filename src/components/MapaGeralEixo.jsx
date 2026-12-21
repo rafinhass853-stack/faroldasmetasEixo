@@ -582,7 +582,7 @@ export default function MapaGeralEixo({ canEdit }) {
   );
 
   return (
-    <section className="panel" style={{ padding: 16 }}>
+    <section className="panel mapa-geral" style={{ padding: 16 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center",
         background: "linear-gradient(120deg, #101d42 0%, #16295e 70%, #1d7fd1 130%)",
         borderRadius: 14, padding: "10px 16px", marginBottom: 10, color: "#fff",
