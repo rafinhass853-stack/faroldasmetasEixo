@@ -124,12 +124,12 @@ exports.sincronizarCobli=onSchedule(
 
 // Diagnóstico público da integração Cobli: só contadores e horário da
 // última sincronização/erro. Sem chave, sem placas, sem posições.
-exports.statusCobli=onRequest({region:"us-central1",cors:true,maxInstances:2,secrets:[COBLI_API_KEY]},async(req,res)=>{
+exports.statusCobli=onRequest({region:"us-central1",cors:true,maxInstances:2,secrets:[cobliApiKey]},async(req,res)=>{
  try{
   if(req.query.probe==="fuel"){
     const paths=["/public/v1/fuel-transactions","/public/v1/fuel_transactions","/public/v1/fuelings","/public/v1/fuel","/public/v1/transactions","/public/v1/fuel-purchases","/public/v1/refuelings","/public/v1/fuel-records","/public/v1/fueling-events","/public/v1/fuel-events","/public/v1/vehicles/fuel","/public/v1/fuel-consumption"];
     const out={};
-    for(const pth of paths){try{const r=await fetch(`https://api.cobli.co${pth}?page=1&per_page=1`,{headers:{"cobli-api-key":COBLI_API_KEY.value()}});out[pth]=r.status;}catch(e){out[pth]=String(e.message);}}
+    for(const pth of paths){try{const r=await fetch(`https://api.cobli.co${pth}?page=1&per_page=1`,{headers:{"cobli-api-key":cobliApiKey.value()}});out[pth]=r.status;}catch(e){out[pth]=String(e.message);}}
     return res.json(out);
   }
   const snap=await db.collection("integracoes").doc("cobli").get();
