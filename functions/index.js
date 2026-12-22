@@ -198,9 +198,13 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   const crypto=require("crypto");
   const ip=String(req.headers["x-forwarded-for"]||req.ip||"").split(",")[0].trim();
   const visitanteId=crypto.createHash("sha256").update(ip+"|"+String(req.headers["user-agent"]||"")).digest("hex").slice(0,24);
-  await db.collection("visitantes_mapa_publico").doc(visitanteId).set({vistoEm:Date.now()},{merge:true}).catch(()=>{});
+  const visitanteRef=db.collection("visitantes_mapa_publico").doc(visitanteId);
+  const visitanteSnap=await visitanteRef.get().catch(()=>null);
+  let cidade=visitanteSnap&&visitanteSnap.exists?String(visitanteSnap.data().cidade||""):"";
+  if(!cidade&&ip){try{const r=await fetch("http://ip-api.com/json/"+encodeURIComponent(ip)+"?fields=status,city,regionName&lang=pt-BR",{signal:AbortSignal.timeout(1500)});const j=await r.json();if(j.status==="success")cidade=[j.city,j.regionName].filter(Boolean).join(" - ");}catch(e){}}
+  await visitanteRef.set(cidade?{vistoEm:Date.now(),cidade}:{vistoEm:Date.now()},{merge:true}).catch(()=>{});
   const visitantesSnap=await db.collection("visitantes_mapa_publico").where("vistoEm",">",Date.now()-90000).get().catch(()=>null);
-  const visitantesAgora=visitantesSnap?visitantesSnap.size:1;
+  const visitantesAgora=visitantesSnap?visitantesSnap.size:1;const visitantesLocais=visitantesSnap?[...new Set(visitantesSnap.docs.map(d=>d.data().cidade).filter(Boolean))]:[];
   const [snap,cobliSnap,velocidadeSnap]=await Promise.all([
    db.collection("posicoes_cobli").get(),
    db.collection("integracoes").doc("cobli").get(),
@@ -320,7 +324,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   const cobli=cobliSnap.exists?cobliSnap.data():{};
   const velocidade=velocidadeSnap.exists?velocidadeSnap.data():{};
   const ts=(v)=>v?.toDate?v.toDate().toISOString():null;
-  return res.json({veiculos,visitantesAgora,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,topVelocidadeClasses,ociosidadePeriodos,bases,postos,
+  return res.json({veiculos,visitantesAgora,visitantesLocais,ociosos,semPosicao,semIdentificacao,topVelocidade,topVelocidadeCondutores,topVelocidadeClasses,ociosidadePeriodos,bases,postos,
     statusCobli:{ultimaSincronizacaoEm:ts(cobli.ultimaSincronizacaoEm),veiculosCadastrados:Number(cobli.veiculosNaCobli)||0,
       veiculosComTelemetria:Number(cobli.posicoesGravadas)||veiculos.length,errosUltimaSincronizacao:Number(cobli.erros)||0,
       ultimaFalhaEm:ts(cobli.ultimoErroEm),ultimaSincronizacaoVelocidadeEm:ts(velocidade.ultimaSincronizacaoEm),

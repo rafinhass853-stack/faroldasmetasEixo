@@ -137,7 +137,7 @@ function desenharMapa() {
       .addTo(layer);
   }
   document.getElementById("status").textContent =
-    `${mostrados} veículo(s) · atualizado às ${new Date().toLocaleTimeString("pt-BR")}`;
+    `${mostrados} veículo(s) · atualizado às ${new Date().toLocaleTimeString("pt-BR")} · ${dados.visitantesAgora || 1} pessoa(s) vendo o link${dados.visitantesLocais && dados.visitantesLocais.length ? " · " + dados.visitantesLocais.join(", ") : ""}`;
 }
 
 const cartao = (pos, placa, detalhe, valor, alerta = false) =>
@@ -199,7 +199,7 @@ async function carregar() {
     desenharMapa();
     desenharPaineis();
   } catch {
-    document.getElementById("status").textContent = `Atualizado agora · ${dados.visitantesAgora || 1} pessoa(s) vendo o link`;
+    document.getElementById("status").textContent = `Atualizado agora · ${dados.visitantesAgora || 1} pessoa(s) vendo o link${dados.visitantesLocais&&dados.visitantesLocais.length?" · "+dados.visitantesLocais.join(", "):""}`;
   }
 }
 
