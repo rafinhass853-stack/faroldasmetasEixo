@@ -6,6 +6,7 @@ import { auth, db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
 import { AlertTriangle } from "lucide-react";
 import malha from "../data/malhaEixo.json";
+import pontosLote30 from "../data/pontosLote30.json";
 
 // Mapa geral da operação Eixo SP: Google Satélite híbrido (satélite com
 // nomes de ruas, cidades e rodovias) com as linhas dos trechos das 12
@@ -123,7 +124,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [buscandoHistorico, setBuscandoHistorico] = useState(false);
   const [erroHistorico, setErroHistorico] = useState("");
   const [historicoVeiculo, setHistoricoVeiculo] = useState([]);
-  const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true, postos: true });
+  const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true, postos: true, lote30: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
   const [veiculoSel, setVeiculoSel] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("");
@@ -178,6 +179,7 @@ export default function MapaGeralEixo({ canEdit }) {
       presenca: L.layerGroup().addTo(map),
       veiculos: L.layerGroup().addTo(map),
       postos: L.layerGroup().addTo(map),
+      lote30: L.layerGroup().addTo(map),
     };
     googleHybrid(L, map).catch((e) => setError(e.message || "Não foi possível carregar o mapa híbrido."));
     const ro = new ResizeObserver(() => map.invalidateSize());
@@ -205,6 +207,22 @@ export default function MapaGeralEixo({ canEdit }) {
       }
     }
   }, [ready, mostrar.trechos, rodoviaSel]);
+
+  // Pontos do Lote 30: bases, SAUs, praças de pedágio e CCO.
+  useEffect(() => {
+    if (!ready || !layersRef.current.lote30) return;
+    const layer = layersRef.current.lote30;
+    layer.clearLayers();
+    if (!mostrar.lote30) return;
+    const CORES = { "Base Definitiva": "#2563eb", "SAU Definitivo": "#16a34a",
+      "Praça de Pedágio": "#d97706", CCO: "#dc2626" };
+    for (const ponto of pontosLote30) {
+      L.circleMarker([ponto.lat, ponto.lng], { radius: 7, color: "#fff", weight: 2,
+        fillColor: CORES[ponto.tipo] || "#475569", fillOpacity: 0.95 })
+        .bindPopup(`<strong>${escapeHtml(ponto.nome)}</strong><br/>${escapeHtml(ponto.tipo)} · Lote 30`)
+        .addTo(layer);
+    }
+  }, [ready, mostrar.lote30]);
 
   // Cercas das bases.
   useEffect(() => {
@@ -604,6 +622,7 @@ export default function MapaGeralEixo({ canEdit }) {
         {toggle("cercas", `Cercas das bases (${cercasValidas})`)}
         {toggle("presenca", `Condutores (${presenca.length})`)}
         {toggle("veiculos", `Veículos Cobli (${veiculos.length})`)}
+        {toggle("lote30", `Bases/SAU/Praças/CCO (${pontosLote30.length})`)}
         <select
           value={rodoviaSel}
           onChange={(e) => setRodoviaSel(e.target.value)}

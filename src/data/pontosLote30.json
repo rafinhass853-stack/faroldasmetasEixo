@@ -1,0 +1,404 @@
+[
+ {
+  "nome": "CCO",
+  "tipo": "CCO",
+  "lat": -22.129363,
+  "lng": -47.808801
+ },
+ {
+  "nome": "Praça 01",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.263849,
+  "lng": -47.902452
+ },
+ {
+  "nome": "Praça 02",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.372357,
+  "lng": -47.621901
+ },
+ {
+  "nome": "Praça 03",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.129025,
+  "lng": -47.808205
+ },
+ {
+  "nome": "Praça 04",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.255883,
+  "lng": -48.243875
+ },
+ {
+  "nome": "Praça 05",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.318421,
+  "lng": -48.725511
+ },
+ {
+  "nome": "Praça 06",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.60653,
+  "lng": -47.714919
+ },
+ {
+  "nome": "Praça 07",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.648139,
+  "lng": -47.807325
+ },
+ {
+  "nome": "Praça 08",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.564917,
+  "lng": -48.061933
+ },
+ {
+  "nome": "Praça 09",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.405307,
+  "lng": -48.261652
+ },
+ {
+  "nome": "Praça 10",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.345721,
+  "lng": -49.286207
+ },
+ {
+  "nome": "Praça 11",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.213848,
+  "lng": -49.742521
+ },
+ {
+  "nome": "Praça 12",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.141135,
+  "lng": -50.112386
+ },
+ {
+  "nome": "Praça 13",
+  "tipo": "Praça de Pedágio",
+  "lat": -21.841948,
+  "lng": -50.721256
+ },
+ {
+  "nome": "Praça 14",
+  "tipo": "Praça de Pedágio",
+  "lat": -21.733837,
+  "lng": -50.982072
+ },
+ {
+  "nome": "Praça 15",
+  "tipo": "Praça de Pedágio",
+  "lat": -21.545619,
+  "lng": -51.311888
+ },
+ {
+  "nome": "Praça 16",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.143486,
+  "lng": -51.23708
+ },
+ {
+  "nome": "Praça 17",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.572272,
+  "lng": -50.517122
+ },
+ {
+  "nome": "Praça 18",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.218479,
+  "lng": -51.021181
+ },
+ {
+  "nome": "Praça 19",
+  "tipo": "Praça de Pedágio",
+  "lat": -21.959375,
+  "lng": -50.955264
+ },
+ {
+  "nome": "Praça 20",
+  "tipo": "Praça de Pedágio",
+  "lat": -21.36128,
+  "lng": -51.713136
+ },
+ {
+  "nome": "Praça 21",
+  "tipo": "Praça de Pedágio",
+  "lat": -22.495413,
+  "lng": -49.312603
+ },
+ {
+  "nome": "SAU 01",
+  "tipo": "SAU Definitivo",
+  "lat": -22.162027,
+  "lng": -47.790795
+ },
+ {
+  "nome": "SAU 02",
+  "tipo": "SAU Definitivo",
+  "lat": -22.360427,
+  "lng": -47.636604
+ },
+ {
+  "nome": "SAU 03",
+  "tipo": "SAU Definitivo",
+  "lat": -22.465503,
+  "lng": -47.51638
+ },
+ {
+  "nome": "SAU 04",
+  "tipo": "SAU Definitivo",
+  "lat": -22.52098,
+  "lng": -47.765087
+ },
+ {
+  "nome": "SAU 05",
+  "tipo": "SAU Definitivo",
+  "lat": -22.680142,
+  "lng": -47.687805
+ },
+ {
+  "nome": "SAU 06",
+  "tipo": "SAU Definitivo",
+  "lat": -22.563491,
+  "lng": -47.946423
+ },
+ {
+  "nome": "SAU 07",
+  "tipo": "SAU Definitivo",
+  "lat": -22.471934,
+  "lng": -48.18314
+ },
+ {
+  "nome": "SAU 08",
+  "tipo": "SAU Definitivo",
+  "lat": -22.387985,
+  "lng": -48.36541
+ },
+ {
+  "nome": "SAU 09",
+  "tipo": "SAU Definitivo",
+  "lat": -22.306232,
+  "lng": -48.637982
+ },
+ {
+  "nome": "SAU 10",
+  "tipo": "SAU Definitivo",
+  "lat": -22.24507,
+  "lng": -48.81378
+ },
+ {
+  "nome": "SAU 11",
+  "tipo": "SAU Definitivo",
+  "lat": -22.323746,
+  "lng": -48.958612
+ },
+ {
+  "nome": "SAU 12",
+  "tipo": "SAU Definitivo",
+  "lat": -22.417303,
+  "lng": -49.391608
+ },
+ {
+  "nome": "SAU 13",
+  "tipo": "SAU Definitivo",
+  "lat": -22.381428,
+  "lng": -49.740972
+ },
+ {
+  "nome": "SAU 14",
+  "tipo": "SAU Definitivo",
+  "lat": -22.041534,
+  "lng": -50.36844
+ },
+ {
+  "nome": "SAU 15",
+  "tipo": "SAU Definitivo",
+  "lat": -21.909225,
+  "lng": -50.590239
+ },
+ {
+  "nome": "SAU 16",
+  "tipo": "SAU Definitivo",
+  "lat": -21.777816,
+  "lng": -50.841547
+ },
+ {
+  "nome": "SAU 17",
+  "tipo": "SAU Definitivo",
+  "lat": -21.657282,
+  "lng": -51.082935
+ },
+ {
+  "nome": "SAU 18",
+  "tipo": "SAU Definitivo",
+  "lat": -21.526429,
+  "lng": -51.373125
+ },
+ {
+  "nome": "SAU 19",
+  "tipo": "SAU Definitivo",
+  "lat": -21.374147,
+  "lng": -51.689521
+ },
+ {
+  "nome": "SAU 20",
+  "tipo": "SAU Definitivo",
+  "lat": -21.984407,
+  "lng": -50.991989
+ },
+ {
+  "nome": "SAU 21",
+  "tipo": "SAU Definitivo",
+  "lat": -22.134083,
+  "lng": -51.201864
+ },
+ {
+  "nome": "SAU 22",
+  "tipo": "SAU Definitivo",
+  "lat": -22.230992,
+  "lng": -50.981602
+ },
+ {
+  "nome": "SAU 23",
+  "tipo": "SAU Definitivo",
+  "lat": -22.317057,
+  "lng": -50.663725
+ },
+ {
+  "nome": "SAU 24",
+  "tipo": "SAU Definitivo",
+  "lat": -22.615957,
+  "lng": -50.45963
+ },
+ {
+  "nome": "SAU 25",
+  "tipo": "SAU Definitivo",
+  "lat": -22.264605,
+  "lng": -49.517836
+ },
+ {
+  "nome": "SAU 26",
+  "tipo": "SAU Definitivo",
+  "lat": -22.265279,
+  "lng": -48.42678
+ },
+ {
+  "nome": "SAU 27",
+  "tipo": "SAU Definitivo",
+  "lat": -22.269387,
+  "lng": -48.13442
+ },
+ {
+  "nome": "SAU 28",
+  "tipo": "SAU Definitivo",
+  "lat": -22.256593,
+  "lng": -47.855274
+ },
+ {
+  "nome": "Base 01",
+  "tipo": "Base Definitiva",
+  "lat": -22.164537,
+  "lng": -47.789722
+ },
+ {
+  "nome": "Base 02",
+  "tipo": "Base Definitiva",
+  "lat": -22.465503,
+  "lng": -47.51638
+ },
+ {
+  "nome": "Base 03",
+  "tipo": "Base Definitiva",
+  "lat": -22.306232,
+  "lng": -48.637982
+ },
+ {
+  "nome": "Base 04",
+  "tipo": "Base Definitiva",
+  "lat": -22.24507,
+  "lng": -48.81378
+ },
+ {
+  "nome": "Base 05",
+  "tipo": "Base Definitiva",
+  "lat": -22.323746,
+  "lng": -48.958612
+ },
+ {
+  "nome": "Base 06",
+  "tipo": "Base Definitiva",
+  "lat": -22.041032,
+  "lng": -50.368813
+ },
+ {
+  "nome": "Base 07",
+  "tipo": "Base Definitiva",
+  "lat": -21.777808,
+  "lng": -50.841547
+ },
+ {
+  "nome": "Base 08",
+  "tipo": "Base Definitiva",
+  "lat": -21.657282,
+  "lng": -51.082932
+ },
+ {
+  "nome": "Base 09",
+  "tipo": "Base Definitiva",
+  "lat": -21.526429,
+  "lng": -51.373125
+ },
+ {
+  "nome": "Base 10",
+  "tipo": "Base Definitiva",
+  "lat": -21.374338,
+  "lng": -51.689092
+ },
+ {
+  "nome": "Base 11",
+  "tipo": "Base Definitiva",
+  "lat": -21.984407,
+  "lng": -50.991989
+ },
+ {
+  "nome": "Base 12",
+  "tipo": "Base Definitiva",
+  "lat": -22.134083,
+  "lng": -51.201864
+ },
+ {
+  "nome": "Base 13",
+  "tipo": "Base Definitiva",
+  "lat": -22.316904,
+  "lng": -50.66391
+ },
+ {
+  "nome": "Base 14",
+  "tipo": "Base Definitiva",
+  "lat": -22.264605,
+  "lng": -49.517836
+ },
+ {
+  "nome": "Base 15",
+  "tipo": "Base Definitiva",
+  "lat": -22.265279,
+  "lng": -48.42678
+ },
+ {
+  "nome": "Base 16",
+  "tipo": "Base Definitiva",
+  "lat": -22.269387,
+  "lng": -48.13442
+ },
+ {
+  "nome": "Base 17",
+  "tipo": "Base Definitiva",
+  "lat": -22.256593,
+  "lng": -47.855274
+ }
+]

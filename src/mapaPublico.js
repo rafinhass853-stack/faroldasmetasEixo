@@ -2,6 +2,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { googleHybrid } from "./services/googleHybrid";
 import malha from "./data/malhaEixo.json";
+import pontosLote30 from "./data/pontosLote30.json";
 
 // Link compartilhado para gestores (somente leitura), estilo Power BI:
 // slides alternando sozinhos a cada 20s — mapa ao vivo, ociosidade da
@@ -29,6 +30,18 @@ googleHybrid(L, mapOciosidade).catch(() => {
 });
 const layerOciosidade = L.layerGroup().addTo(mapOciosidade);
 const cercasLayer = L.layerGroup(); // só aparece ao abrir Cercas e cadastros
+// Pontos do Lote 30: bases, SAUs, praças de pedágio e CCO (camada ligável).
+const lote30Layer = L.layerGroup().addTo(map);
+const CORES_LOTE30 = { "Base Definitiva": "#2563eb", "SAU Definitivo": "#16a34a",
+  "Praça de Pedágio": "#d97706", CCO: "#dc2626" };
+for (const ponto of pontosLote30) {
+  L.circleMarker([ponto.lat, ponto.lng], { radius: 7, color: "#fff", weight: 2,
+    fillColor: CORES_LOTE30[ponto.tipo] || "#475569", fillOpacity: 0.95 })
+    .bindPopup(`<strong>${ponto.nome}</strong><br/>${ponto.tipo} · Lote 30`)
+    .addTo(lote30Layer);
+}
+L.control.layers(null, { "Bases/SAU/Praças/CCO (Lote 30)": lote30Layer },
+  { position: "bottomleft" }).addTo(map);
 let dados = { veiculos: [], ociosos: [], semPosicao: [], semIdentificacao: [], topVelocidade: [] };
 let filtro = "";
 
