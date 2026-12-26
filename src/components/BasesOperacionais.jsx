@@ -111,6 +111,17 @@ function localizarNaMalha(centro) {
   };
 }
 const hojeLocal = () => new Date().toLocaleDateString("en-CA"); // yyyy-mm-dd local
+// Cerca automática em volta do ponto marcado (raio ~100 m, 12 pontos).
+const cercaAutomatica = (lat, lng, raioM = 100) => Array.from({ length: 12 }, (_, i) => {
+  const a = (i / 12) * 2 * Math.PI;
+  return {
+    lat: lat + (raioM * Math.cos(a)) / 111320,
+    lng: lng + (raioM * Math.sin(a)) / (111320 * Math.cos(lat * Math.PI / 180)),
+  };
+});
+const semCerca = (b) => points(b).length < 3 && Number.isFinite(Number(b.latitude)) && Number.isFinite(Number(b.longitude));
+const incompleto = (b) => !String(b.nome || "").trim() || !String(b.cidade || "").trim()
+  || !(Number(b.precoGasolina) > 0 || Number(b.precoEtanol) > 0 || Number(b.precoDieselS10) > 0 || Object.keys(b.precosTicket || {}).length);
 
 export default function BasesOperacionais({ canEdit }) {
   const host = useRef(null), map = useRef(null), layer = useRef(null), draftLayer = useRef(null), autoRef = useRef({});
@@ -271,6 +282,24 @@ export default function BasesOperacionais({ canEdit }) {
     } catch (e) { setMessage(e.message); } finally { setBusy(false); }
   }
 
+  const marcadosSemCerca = rows.filter(semCerca);
+  async function gerarCercas() {
+    if (!canEdit || busy || !marcadosSemCerca.length) return;
+    setBusy(true);
+    let feitos = 0;
+    try {
+      for (const b of marcadosSemCerca) {
+        const vertices = cercaAutomatica(Number(b.latitude), Number(b.longitude));
+        // Só a cerca: não inventa nome nem preço, não duplica quem já tem.
+        await setDoc(doc(db, "postos_combustivel", b.id),
+          { vertices, raioMetros: 100, cercaAutomatica: true, atualizadoEm: new Date().toISOString() }, { merge: true });
+        feitos++;
+      }
+      setMessage(`Cercas geradas para ${feitos} posto(s) marcado(s). Complete nome/preços na aba de cadastrados.`);
+      setAba("cadastrados");
+    } catch (e) { setMessage(`${e.message} (${feitos} cerca(s) já gerada(s))`); } finally { setBusy(false); }
+  }
+
   async function remove() {
     if (!canEdit || !selected || !window.confirm("Excluir este posto e sua cerca?")) return;
     try {
@@ -302,6 +331,11 @@ export default function BasesOperacionais({ canEdit }) {
                 + Novo posto
               </button>
             )}
+            {canEdit && marcadosSemCerca.length > 0 && (
+              <button className="outline-btn" disabled={busy} onClick={gerarCercas}>
+                {busy ? "Gerando cercas..." : `Gerar cercas dos postos marcados (${marcadosSemCerca.length} sem cerca)`}
+              </button>
+            )}
           </>
         )}
         {aba === "cadastrados" && (
@@ -310,7 +344,7 @@ export default function BasesOperacionais({ canEdit }) {
         <div className="bases-list">
           {filtrados.map((b) => (
             <button key={b.id} className={selected === b.id ? "base-item active" : "base-item"} onClick={() => choose(b)}>
-              <strong>{b.nome}</strong>
+              <strong>{b.nome || "Posto sem nome"}{incompleto(b) ? " — completar cadastro" : ""}</strong>
               <small>{[b.rodovia, b.km ? `km ${b.km}` : "", b.sentido, b.cidade].filter(Boolean).join(" · ")}{b.telefone ? ` · ${b.telefone}` : ""}</small>
               <small>
                 Gasolina {fmtPreco(b.precoGasolina)} · Etanol {fmtPreco(b.precoEtanol)} · Diesel S10 {fmtPreco(b.precoDieselS10)} · Arla {fmtPreco(b.precoArla)}
