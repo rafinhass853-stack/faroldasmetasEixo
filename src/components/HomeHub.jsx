@@ -47,7 +47,7 @@ const groups = [
       ["Veículos", "checklist:veiculo", CarFront, "Cadastrar veículos e cuidar do CRLV e dos vencimentos.", "veiculo carro frota crlv documento licenciamento placa"],
       ["Multas", "checklist:multas", ShieldAlert, "Receber multas, achar o infrator, coletar assinaturas e acompanhar o desconto.", "multa infracao ait nic desconto folha rh boleto pontos"],
       ["Condutores", "condutores", Users, "Cadastro dos motoristas, CNH, documentos e pendências.", "condutor motorista cnh documento cadastro matricula ibutton pontos"],
-      ["Bases Operacionais", "bases_operacionais", MapPin, "Cadastrar bases e cercas geográficas no mapa.", "base bases cerca geofence mapa localizacao"],
+      ["Postos de combustível", "bases_operacionais", Fuel, "Cadastrar postos da malha rodoviária e lançar preços do dia: gasolina, etanol, diesel S10 e Arla.", "posto combustivel gasolina etanol diesel arla preco cerca mapa malha"],
       ["Avisos de velocidade", "avisos_velocidade", BellRing, "Notificações do Top 10 desde 21/12/2026, contador 1ª/2ª/3ª e encaminhamento ao gestor.", "avisos velocidade notificacao top 10 gestor reincidencia excesso"],
       ["Mapa geral", "mapa_geral", Radar, "Malha Eixo, todos os veículos Cobli ao vivo, cercas das bases e condutores — controle total da frota.", "mapa geral malha eixo rodovia trecho concessao sp-225 sp-310 cerca satelite"],
       ["Auditoria", "auditoria", History, "Consultar quem fez cada alteração, com login, data e hora.", "auditoria historico quem fez login alteracao registro trilha"],

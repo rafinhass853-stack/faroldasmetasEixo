@@ -266,7 +266,7 @@ export default function MapaGeralEixo({ canEdit }) {
       L.circle([lat, lng], { radius: Number(posto.raioMetros) || 300,
         color: "#b45309", weight: 2, fillColor: "#f59e0b", fillOpacity: 0.15 }).addTo(layer);
       const precos = [["Gasolina", posto.precoGasolina], ["Etanol", posto.precoEtanol],
-        ["Diesel S10", posto.precoDieselS10], ["Diesel S500", posto.precoDieselS500]]
+        ["Diesel S10", posto.precoDieselS10], ["Diesel S500", posto.precoDieselS500], ["Arla", posto.precoArla]]
         .filter(([, v]) => Number(v) > 0)
         .map(([n, v]) => `${n}: R$ ${Number(v).toFixed(2)}`).join("<br/>");
       L.marker([lat, lng], { icon: L.divIcon({ className: "",

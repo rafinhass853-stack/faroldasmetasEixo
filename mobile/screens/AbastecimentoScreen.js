@@ -378,7 +378,7 @@ export default function AbastecimentoScreen({ db, storage, driverId, profile }) 
           onChangeText={setPrecoLitro}
         />
         {autonomiaKm > 0 ? <Texto>Com {litros} L você roda cerca de {autonomiaKm} km {mediaReal ? `(média real do veículo: ${mediaReal.toFixed(1)} km/l)` : "(estimativa 10 km/l até ter média real)"}.</Texto> : null}
-        {postoSugerido ? <Texto>Posto sugerido pelo preço do dia: {postoSugerido.nome} — R$ {precoDe(postoSugerido).toFixed(2)}/L{postoSugerido.cidade ? ` (${postoSugerido.cidade})` : ""}. Toque para usar.</Texto> : null}
+        {postoSugerido ? <Texto>Posto sugerido pelo preço do dia: {postoSugerido.nome} — R$ {precoDe(postoSugerido).toFixed(2)}/L{postoSugerido.cidade ? ` (${postoSugerido.cidade})` : ""}{Number(postoSugerido.precoArla) > 0 ? ` · Arla R$ ${Number(postoSugerido.precoArla).toFixed(2)}/L` : ""}. Toque para usar.</Texto> : null}
         <Texto>Combustível</Texto>
         <View style={s.chips}>
           {COMBUSTIVEIS.map((item) => (
