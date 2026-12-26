@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { registrarAuditoria } from "../utils/auditoria.js";
 import { auth, db } from "../services/firebase";
 import { googleHybrid } from "../services/googleHybrid";
 import { AlertTriangle } from "lucide-react";
@@ -125,6 +126,7 @@ export default function MapaGeralEixo({ canEdit }) {
   const [consolidadoCobli, setConsolidadoCobli] = useState(null);
   const [buscandoConsolidado, setBuscandoConsolidado] = useState(false);
   const [erroConsolidado, setErroConsolidado] = useState("");
+  const [feedbackAviso, setFeedbackAviso] = useState("");
   const [mapaEvento, setMapaEvento] = useState(null);
   const [novoPosto, setNovoPosto] = useState({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
@@ -437,6 +439,39 @@ export default function MapaGeralEixo({ canEdit }) {
     if (tipo === "mesPassado") { inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0); }
     const p = { inicio: fmt(inicio), fim: fmt(fim) };
     setPeriodoConsolidado(p); buscarConsolidadoCobli(p.inicio, p.fim);
+  };
+
+  const registrarAviso = async (i, classe) => {
+    try {
+      const c = condutores.find((x) => String(x.Nome || x.nome || "").trim().toUpperCase() === String(i.nome).trim().toUpperCase());
+      const matricula = String(c?.["Matrícula"] ?? c?.matricula ?? "").replace(/^0+(?=\d)/, "");
+      // Contador desde 21/12/2026 para avisar na hora se é a 3ª.
+      const existentes = await getDocs(query(collection(db, "avisos_velocidade"), limit(1000)));
+      const anteriores = existentes.docs.map((d) => d.data())
+        .filter((a) => String(a.matricula || a.condutor || "").trim().toUpperCase() ===
+          String(matricula || i.nome).trim().toUpperCase()).length;
+      const ref = await addDoc(collection(db, "avisos_velocidade"), {
+        condutor: i.nome, matricula, classe,
+        periodoInicio: consolidadoCobli?.inicio || periodoConsolidado.inicio,
+        periodoFim: consolidadoCobli?.fim || periodoConsolidado.fim,
+        totalEventos: i.eventos, velocidadeMaxima: i.maiorVelocidade, placas: i.placas || [],
+        eventos: (i.listaEventos || []).map((e) => ({
+          eventoEm: e.eventoEm || null, placa: e.placa || "", velocidadeKmh: e.velocidadeKmh ?? null,
+          limiteKmh: e.limiteKmh ?? null, duracaoSegundos: e.duracaoSegundos ?? null,
+          latitude: e.latitude ?? null, longitude: e.longitude ?? null })),
+        canal: telefoneCondutor(i.nome) ? "WhatsApp" : "Mensagem copiada",
+        registradoPor: auth?.currentUser?.email || "",
+        registradoEmISO: new Date().toISOString(), criadoEm: serverTimestamp(),
+        situacao: "avisado",
+        historicoSituacao: [{ situacao: "avisado", em: new Date().toISOString(), por: auth?.currentUser?.email || "" }],
+      });
+      registrarAuditoria({ user: auth?.currentUser, acao: "aviso_velocidade_registrado",
+        entidade: "avisos_velocidade", entidadeId: ref.id,
+        detalhe: `${i.nome} ${anteriores + 1}a notificacao ${i.eventos} eventos` });
+      setFeedbackAviso(anteriores + 1 >= 3
+        ? `Aviso de ${i.nome} registrado: é a ${anteriores + 1}ª notificação — encaminhar ao gestor (resumo pronto em Avisos de velocidade).`
+        : `Aviso de ${i.nome} registrado (${anteriores + 1}ª notificação), eventos guardados.`);
+    } catch (e) { setFeedbackAviso(`Não registrou o aviso de ${i.nome}: ${e.message}`); }
   };
 
   const buscarHistoricoCobli = async () => {
@@ -1126,6 +1161,7 @@ export default function MapaGeralEixo({ canEdit }) {
                 onClick={() => atalhoPeriodo(t)}>{r}</button>))}
           </div>
           {erroConsolidado ? <p style={{ color: "#b91c1c", fontSize: 13 }}>{erroConsolidado}</p> : null}
+          {feedbackAviso ? <p style={{ color: "#101d42", fontSize: 13, fontWeight: 700 }}>{feedbackAviso}</p> : null}
           {!consolidadoCobli && !buscandoConsolidado ? <p style={{ fontSize: 13.5 }}>Escolha o período e clique em Buscar na Cobli.</p> : null}
           {["Leve", "Pesado"].map((classe) => (
             <div key={classe}>
@@ -1141,6 +1177,7 @@ export default function MapaGeralEixo({ canEdit }) {
                   href={`https://wa.me/${telefoneCondutor(i.nome)}`}>WhatsApp</a>
               ) : null}
               <button type="button" className="outline-btn" onClick={() => setEventosModal(i)}>Ver eventos</button>
+              <button type="button" className="outline-btn" onClick={() => registrarAviso(i, classe)}>Registrar aviso</button>
               <button type="button" className="outline-btn" onClick={() => {
                 const linhas = [["Motorista","Placa","Data","Hora","Velocidade km/h","Limite km/h","Duração s","Latitude","Longitude","Localização"]];
                 for (const e of i.listaEventos) {

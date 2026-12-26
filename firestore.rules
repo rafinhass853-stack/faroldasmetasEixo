@@ -155,6 +155,15 @@ service cloud.firestore {
    allow read, create: if isEditor();
    allow update, delete: if false;
   }
+  // Avisos de velocidade: snapshot imutável dos eventos do Top 10.
+  // Editor lê/cria e atualiza só a situação; ninguém apaga.
+  match /avisos_velocidade/{recordId} {
+   allow read, create: if isEditor();
+   allow update: if isEditor()
+    && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['situacao','atualizadoEm','historicoSituacao']);
+   allow delete: if false;
+  }
   match /importacoes_arquivos/{recordId} {
    allow read, create, update: if isEditor();
    allow delete: if false;
