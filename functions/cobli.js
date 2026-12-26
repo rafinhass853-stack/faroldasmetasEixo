@@ -436,6 +436,46 @@ async function sincronizarEventosVelocidade(db, apiKey, FieldValue) {
 
 module.exports.sincronizarEventosVelocidade = sincronizarEventosVelocidade;
 
+// Consolidado sob demanda direto na Cobli (sem gravar no Firestore):
+// busca eventos de velocidade do período em blocos de até 31 dias e
+// agrega Top 10 condutores leves/pesados (evento válido: 30s+).
+async function consolidadoVelocidadeCobli(apiKey,{inicio,fim}){
+ if(!apiKey)throw new Error("COBLI_API_KEY não configurada no cofre");
+ const fmt=(d)=>d.toISOString().slice(0,10);
+ let cursor=new Date(`${inicio}T12:00:00Z`);const fimD=new Date(`${fim}T12:00:00Z`);
+ const porCondutor={};let total=0;
+ while(cursor<=fimD){
+  const blocoFim=new Date(Math.min(fimD.getTime(),cursor.getTime()+30*86400000));
+  const eventos=await listarTudo(apiKey,
+   `/public/v1/vehicle-speed-events?start_date=${fmt(cursor)}&end_date=${fmt(blocoFim)}&timezone=America/Sao_Paulo`);
+  for(const e of eventos){
+   const dur=Number.isFinite(e.duration_above_speed_limit_in_seconds)?e.duration_above_speed_limit_in_seconds:null;
+   if(dur!==null&&dur<30)continue;
+   total+=1;
+   const nome=String(e.driver?.name||e.driver||"").trim()||"Sem identificação";
+   const limite=Number.isFinite(e.speed_limit_in_kmh)?e.speed_limit_in_kmh:110;
+   const classe=limite<=90?"Pesado":"Leve";
+   const chave=`${classe}|${nome}`;
+   const item=porCondutor[chave]||(porCondutor[chave]={nome,classe,eventos:0,maiorVelocidade:0,placas:new Set(),limite,listaEventos:[]});
+   item.eventos+=1;
+   const placa=String(e.vehicle?.license_plate||e.vehicle?.plate||"").toUpperCase();
+   if(placa)item.placas.add(placa);
+   if(Number.isFinite(e.speed_in_kmh))item.maiorVelocidade=Math.max(item.maiorVelocidade,e.speed_in_kmh);
+   item.listaEventos.push({placa,eventoEm:e.event_time||null,
+    velocidadeKmh:Number.isFinite(e.speed_in_kmh)?e.speed_in_kmh:null,limiteKmh:limite,
+    duracaoSegundos:dur,latitude:Number.isFinite(e.location?.latitude)?e.location.latitude:null,
+    longitude:Number.isFinite(e.location?.longitude)?e.location.longitude:null});
+  }
+  cursor=new Date(blocoFim.getTime()+86400000);
+ }
+ const top=(classe)=>Object.values(porCondutor).filter(i=>i.classe===classe)
+  .sort((a,b)=>b.eventos-a.eventos||b.maiorVelocidade-a.maiorVelocidade).slice(0,10)
+  .map(i=>({...i,placas:[...i.placas]}));
+ return{inicio,fim,totalEventos:total,Leve:top("Leve"),Pesado:top("Pesado")};
+}
+module.exports.consolidadoVelocidadeCobli=consolidadoVelocidadeCobli;
+
+
 // Histórico completo do veículo num período, direto da API Cobli:
 // trajetos e paradas individuais (POST /public/v1/trips-and-stops) +
 // eventos de velocidade do período. Traz motorista de cada trajeto

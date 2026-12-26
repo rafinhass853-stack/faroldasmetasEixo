@@ -116,6 +116,15 @@ export default function MapaGeralEixo({ canEdit }) {
   const [postos, setPostos] = useState([]);
   const [periodoOciosidade, setPeriodoOciosidade] = useState(7);
   const [eventosModal, setEventosModal] = useState(null);
+  const [periodoConsolidado, setPeriodoConsolidado] = useState(() => {
+    const hoje = new Date(); const fmt = (d) => d.toISOString().slice(0, 10);
+    const domingo = new Date(hoje); domingo.setDate(hoje.getDate() - hoje.getDay() - 7);
+    const sabado = new Date(domingo); sabado.setDate(domingo.getDate() + 6);
+    return { inicio: fmt(domingo), fim: fmt(sabado) };
+  });
+  const [consolidadoCobli, setConsolidadoCobli] = useState(null);
+  const [buscandoConsolidado, setBuscandoConsolidado] = useState(false);
+  const [erroConsolidado, setErroConsolidado] = useState("");
   const [mapaEvento, setMapaEvento] = useState(null);
   const [novoPosto, setNovoPosto] = useState({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
@@ -401,32 +410,34 @@ export default function MapaGeralEixo({ canEdit }) {
     const tel = String(c?.telefone || c?.celular || c?.Telefone || "").replace(/\D/g, "");
     return tel.length >= 10 ? (tel.startsWith("55") ? tel : `55${tel}`) : "";
   };
-  const consolidadoSemanal = useMemo(() => {
-    const hoje = new Date(); hoje.setHours(0,0,0,0);
-    const domingoAtual = hoje.getTime() - hoje.getDay() * 86400000;
-    const inicio = domingoAtual - 7 * 86400000; // domingo passado (13/12)
-    const fim = domingoAtual - 86400000; // sábado (19/12)
-    const porCondutor = {};
-    for (const e of eventosVelocidade) {
-      const quando = e.eventoEm ? new Date(e.eventoEm).getTime() : NaN;
-      if (!Number.isFinite(quando) || quando < inicio || quando >= domingoAtual) continue;
-      if (Number.isFinite(e.duracaoSegundos) && e.duracaoSegundos < 30) continue;
-      const nome = e.motorista || "Sem identificação";
-      const classe = Number.isFinite(e.limiteKmh) && e.limiteKmh <= 90 ? "Pesado" : "Leve";
-      const chave = `${classe}|${nome}`;
-      const item = porCondutor[chave] || (porCondutor[chave] = { nome, classe, eventos: 0, maiorVelocidade: 0, placas: new Set(), limite: e.limiteKmh || 110, listaEventos: [] });
-      item.listaEventos.push(e);
-      item.eventos += 1;
-      if (e.placa) item.placas.add(e.placa);
-      if (Number.isFinite(e.velocidadeKmh)) item.maiorVelocidade = Math.max(item.maiorVelocidade, e.velocidadeKmh);
-    }
-    const fmt = (ms) => new Date(ms).toLocaleDateString("pt-BR");
-    const topClasse = (classe) => Object.values(porCondutor)
-      .filter((i) => i.classe === classe)
-      .sort((a,b)=>b.eventos-a.eventos).slice(0,10)
-      .map((i)=>({ ...i, placas: [...i.placas] }));
-    return { inicio: fmt(inicio), fim: fmt(fim), Leve: topClasse("Leve"), Pesado: topClasse("Pesado") };
-  }, [eventosVelocidade]);
+  const fmtBR = (iso) => iso ? iso.split("-").reverse().join("/") : "";
+  const consolidadoSemanal = consolidadoCobli
+    ? { inicio: fmtBR(consolidadoCobli.inicio), fim: fmtBR(consolidadoCobli.fim),
+        Leve: consolidadoCobli.Leve || [], Pesado: consolidadoCobli.Pesado || [] }
+    : { inicio: fmtBR(periodoConsolidado.inicio), fim: fmtBR(periodoConsolidado.fim), Leve: [], Pesado: [] };
+  const buscarConsolidadoCobli = async (inicio = periodoConsolidado.inicio, fim = periodoConsolidado.fim) => {
+    setBuscandoConsolidado(true); setErroConsolidado("");
+    try {
+      const token = await auth?.currentUser?.getIdToken();
+      const resposta = await fetch(
+        "https://us-central1-faroldasmetaseixo.cloudfunctions.net/consolidadoVelocidadeCobli",
+        { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ inicio, fim }) });
+      const dados = await resposta.json().catch(() => ({}));
+      if (!resposta.ok) throw new Error(dados.error || `HTTP ${resposta.status}`);
+      setConsolidadoCobli(dados);
+    } catch (e) { setErroConsolidado(String(e?.message || e)); }
+    finally { setBuscandoConsolidado(false); }
+  };
+  const atalhoPeriodo = (tipo) => {
+    const hoje = new Date(); const fmt = (d) => d.toISOString().slice(0, 10);
+    let inicio = new Date(hoje), fim = new Date(hoje);
+    if (tipo === "semana") { inicio.setDate(hoje.getDate() - hoje.getDay()); fim.setDate(inicio.getDate() + 6); }
+    if (tipo === "mes") { inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1); fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0); }
+    if (tipo === "mesPassado") { inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0); }
+    const p = { inicio: fmt(inicio), fim: fmt(fim) };
+    setPeriodoConsolidado(p); buscarConsolidadoCobli(p.inicio, p.fim);
+  };
 
   const buscarHistoricoCobli = async () => {
     if (!veiculoSel) return;
@@ -1100,9 +1111,22 @@ export default function MapaGeralEixo({ canEdit }) {
       <section style={{ marginTop: 14, border: "1.5px solid #e2e8f0", background: "#f8fafc", borderRadius: 16, padding: 16 }}>
         <details>
           <summary style={{ cursor: "pointer", fontWeight: 800, color: "#101d42" }}>
-            Consolidado semanal — top 10 condutores ({consolidadoSemanal.inicio} a {consolidadoSemanal.fim})
+            Consolidado Cobli — top 10 condutores ({consolidadoSemanal.inicio} a {consolidadoSemanal.fim})
           </summary>
-          <p style={{ color: "#64748b", fontSize: 12.5 }}>Toda segunda-feira: copie a mensagem de cada condutor e envie.</p>
+          <p style={{ color: "#64748b", fontSize: 12.5 }}>Extraído direto da Cobli no período filtrado (até 92 dias). Copie a mensagem de cada condutor e envie.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", margin: "10px 0" }}>
+            <label style={{ fontSize: 13 }}>De <input type="date" value={periodoConsolidado.inicio}
+              onChange={(e) => setPeriodoConsolidado((p) => ({ ...p, inicio: e.target.value }))} /></label>
+            <label style={{ fontSize: 13 }}>Até <input type="date" value={periodoConsolidado.fim}
+              onChange={(e) => setPeriodoConsolidado((p) => ({ ...p, fim: e.target.value }))} /></label>
+            <button type="button" className="outline-btn" disabled={buscandoConsolidado}
+              onClick={() => buscarConsolidadoCobli()}>{buscandoConsolidado ? "Buscando na Cobli..." : "Buscar na Cobli"}</button>
+            {[["hoje","Hoje"],["semana","Esta semana"],["mes","Este mês"],["mesPassado","Mês passado"]].map(([t,r]) => (
+              <button key={t} type="button" className="outline-btn" disabled={buscandoConsolidado}
+                onClick={() => atalhoPeriodo(t)}>{r}</button>))}
+          </div>
+          {erroConsolidado ? <p style={{ color: "#b91c1c", fontSize: 13 }}>{erroConsolidado}</p> : null}
+          {!consolidadoCobli && !buscandoConsolidado ? <p style={{ fontSize: 13.5 }}>Escolha o período e clique em Buscar na Cobli.</p> : null}
           {["Leve", "Pesado"].map((classe) => (
             <div key={classe}>
               <h4 style={{ margin: "14px 0 4px", color: "#101d42" }}>
