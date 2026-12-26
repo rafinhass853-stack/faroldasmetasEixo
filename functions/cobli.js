@@ -453,7 +453,7 @@ async function consolidadoVelocidadeCobli(apiKey,{inicio,fim}){
  while(cursor<=fimD){
   const blocoFim=new Date(Math.min(fimD.getTime(),cursor.getTime()+30*86400000));
   const eventos=await listarTudo(apiKey,
-   `/public/v1/vehicle-speed-events?start_date=${encodeURIComponent(`${fmt(cursor)}T00:00:00-03:00`)}&end_date=${encodeURIComponent(`${fmt(blocoFim)}T23:59:59-03:00`)}&timezone=America/Sao_Paulo`);
+   `/public/v1/vehicle-speed-events?start_date=${encodeURIComponent(`${fmt(cursor)} 00:00:00`)}&end_date=${encodeURIComponent(`${fmt(blocoFim)} 23:59:59`)}&timezone=America/Sao_Paulo`);
   for(const e of eventos){
    // Filtro final: descarta qualquer evento fora do período local,
    // mesmo se a API devolver além do intervalo pedido.
