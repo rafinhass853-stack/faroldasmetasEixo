@@ -127,6 +127,8 @@ export default function MapaGeralEixo({ canEdit }) {
   const [buscandoConsolidado, setBuscandoConsolidado] = useState(false);
   const [erroConsolidado, setErroConsolidado] = useState("");
   const [feedbackAviso, setFeedbackAviso] = useState("");
+  const [registrandoAviso, setRegistrandoAviso] = useState("");
+  const [avisoRegistrado, setAvisoRegistrado] = useState({});
   const [mapaEvento, setMapaEvento] = useState(null);
   const [novoPosto, setNovoPosto] = useState({ nome: "", tipo: "posto", cidade: "", cnpj: "", telefone: "", rodovia: "SP-310", km: "", sentido: "", latitude: "", longitude: "", raioMetros: 300 });
   const [dataHistorico, setDataHistorico] = useState(() => new Date().toISOString().slice(0, 10));
@@ -442,10 +444,14 @@ export default function MapaGeralEixo({ canEdit }) {
   };
 
   const registrarAviso = async (i, classe) => {
+    const chave = `${classe}|${i.nome}|${consolidadoCobli?.inicio || periodoConsolidado.inicio}|${consolidadoCobli?.fim || periodoConsolidado.fim}`;
+    if (registrandoAviso || avisoRegistrado[chave]?.feito) return;
+    setRegistrandoAviso(chave);
+    setFeedbackAviso(`Registrando aviso de ${i.nome}...`);
+    setAvisoRegistrado((m) => ({ ...m, [chave]: { texto: "Registrando...", erro: false } }));
     try {
       const c = condutores.find((x) => String(x.Nome || x.nome || "").trim().toUpperCase() === String(i.nome).trim().toUpperCase());
       const matricula = String(c?.["Matrícula"] ?? c?.matricula ?? "").replace(/^0+(?=\d)/, "");
-      // Contador desde 21/12/2026 para avisar na hora se é a 3ª.
       const existentes = await getDocs(query(collection(db, "avisos_velocidade"), limit(1000)));
       const anteriores = existentes.docs.map((d) => d.data())
         .filter((a) => String(a.matricula || a.condutor || "").trim().toUpperCase() ===
@@ -468,10 +474,16 @@ export default function MapaGeralEixo({ canEdit }) {
       registrarAuditoria({ user: auth?.currentUser, acao: "aviso_velocidade_registrado",
         entidade: "avisos_velocidade", entidadeId: ref.id,
         detalhe: `${i.nome} ${anteriores + 1}a notificacao ${i.eventos} eventos` });
-      setFeedbackAviso(anteriores + 1 >= 3
-        ? `Aviso de ${i.nome} registrado: é a ${anteriores + 1}ª notificação — encaminhar ao gestor (resumo pronto em Avisos de velocidade).`
-        : `Aviso de ${i.nome} registrado (${anteriores + 1}ª notificação), eventos guardados.`);
-    } catch (e) { setFeedbackAviso(`Não registrou o aviso de ${i.nome}: ${e.message}`); }
+      const texto = anteriores + 1 >= 3
+        ? `Aviso registrado: ${anteriores + 1}ª notificação de ${i.nome} — encaminhar ao gestor (resumo em Avisos de velocidade).`
+        : `Aviso registrado: ${anteriores + 1}ª notificação de ${i.nome}, eventos guardados.`;
+      setFeedbackAviso(texto);
+      setAvisoRegistrado((m) => ({ ...m, [chave]: { texto, erro: false, feito: true } }));
+    } catch (e) {
+      const texto = `Não registrou o aviso de ${i.nome}: ${e?.message || e}`;
+      setFeedbackAviso(texto);
+      setAvisoRegistrado((m) => { const n = { ...m }; delete n[chave]; return { ...n, [chave]: { texto, erro: true } }; });
+    } finally { setRegistrandoAviso(""); }
   };
 
   const buscarHistoricoCobli = async () => {
@@ -1177,7 +1189,12 @@ export default function MapaGeralEixo({ canEdit }) {
                   href={`https://wa.me/${telefoneCondutor(i.nome)}`}>WhatsApp</a>
               ) : null}
               <button type="button" className="outline-btn" onClick={() => setEventosModal(i)}>Ver eventos</button>
-              <button type="button" className="outline-btn" onClick={() => registrarAviso(i, classe)}>Registrar aviso</button>
+              {(() => { const chave = `${classe}|${i.nome}|${consolidadoCobli?.inicio || periodoConsolidado.inicio}|${consolidadoCobli?.fim || periodoConsolidado.fim}`; const st = avisoRegistrado[chave]; return (
+              <span style={{ display: "inline-flex", flexDirection: "column", gap: 4 }}>
+              <button type="button" className="outline-btn" disabled={registrandoAviso === chave || st?.feito}
+                onClick={() => registrarAviso(i, classe)}>{registrandoAviso === chave ? "Registrando..." : st?.feito ? "Aviso registrado" : "Registrar aviso"}</button>
+              {st ? <span style={{ fontSize: 12, fontWeight: 700, color: st.erro ? "#b91c1c" : "#166534", maxWidth: 260 }}>{st.texto}</span> : null}
+              </span>); })()}
               <button type="button" className="outline-btn" onClick={() => {
                 const linhas = [["Motorista","Placa","Data","Hora","Velocidade km/h","Limite km/h","Duração s","Latitude","Longitude","Localização"]];
                 for (const e of i.listaEventos) {
