@@ -118,6 +118,7 @@ export default function BasesOperacionais({ canEdit }) {
   const [search, setSearch] = useState(""), [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState(null), [drawing, setDrawing] = useState(false);
   const [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
+  const [aba, setAba] = useState("cadastro"); // cadastro limpo primeiro; lista em aba separada
 
   useEffect(() => {
     if (!db || !canEdit) return;
@@ -163,7 +164,7 @@ export default function BasesOperacionais({ canEdit }) {
     else if (Number.isFinite(Number(b.latitude)) && Number.isFinite(Number(b.longitude)))
       map.current?.setView([Number(b.latitude), Number(b.longitude)], 15);
   }
-  function choose(b) { setSelected(b.id); setDraft(null); setDrawing(false); focus(b); }
+  function choose(b) { setSelected(b.id); setDraft(null); setDrawing(false); setAba("cadastrados"); focus(b); }
 
   useEffect(() => {
     if (!layer.current) return;
@@ -265,7 +266,7 @@ export default function BasesOperacionais({ canEdit }) {
         // Posto antigo sem cerca: atualiza cadastro/preços sem apagar localização.
         await setDoc(ref, dados, { merge: true });
       }
-      setSelected(ref.id); setDraft(null); setDrawing(false);
+      setSelected(ref.id); setDraft(null); setDrawing(false); setAba("cadastrados");
       setMessage(`Posto salvo com preços de ${fmtData(agora)}.`);
     } catch (e) { setMessage(e.message); } finally { setBusy(false); }
   }
@@ -285,17 +286,27 @@ export default function BasesOperacionais({ canEdit }) {
   return (
     <section className="bases-workspace">
       <aside className="panel bases-side">
-        <h3>Postos da malha ({rows.length})</h3>
-        <p style={{ margin: 0, fontSize: 13 }}>
-          Cadastre os postos dentro da malha rodoviária e lance os preços do dia —
-          é o que o app do condutor usa para sugerir o posto mais barato.
-        </p>
-        <input aria-label="Pesquisar postos" placeholder="Nome, cidade, rodovia ou km" value={search} onChange={(e) => setSearch(e.target.value)} />
-        {canEdit && (
-          <button className="solid-btn" onClick={() => { setSelected(null); setDraft(blank()); setDrawing(true); setMessage("Clique no mapa para desenhar a cerca do posto."); }}>
-            + Novo posto
-          </button>
+        <h3>Postos da malha</h3>
+        <div className="bases-tabs" role="tablist">
+          <button role="tab" aria-selected={aba === "cadastro"} className={aba === "cadastro" ? "base-tab active" : "base-tab"} onClick={() => setAba("cadastro")}>Novo cadastro</button>
+          <button role="tab" aria-selected={aba === "cadastrados"} className={aba === "cadastrados" ? "base-tab active" : "base-tab"} onClick={() => setAba("cadastrados")}>Postos cadastrados ({rows.length})</button>
+        </div>
+        {aba === "cadastro" && !draft && (
+          <>
+            <p style={{ margin: 0, fontSize: 13 }}>
+              Cadastre os postos dentro da malha rodoviária e lance os preços do dia —
+              é o que o app do condutor usa para sugerir o posto mais barato.
+            </p>
+            {canEdit && (
+              <button className="solid-btn" onClick={() => { setSelected(null); setDraft(blank()); setDrawing(true); setMessage("Clique no mapa para desenhar a cerca do posto."); }}>
+                + Novo posto
+              </button>
+            )}
+          </>
         )}
+        {aba === "cadastrados" && (
+          <>
+        <input aria-label="Pesquisar postos" placeholder="Nome, cidade, rodovia ou km" value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="bases-list">
           {filtrados.map((b) => (
             <button key={b.id} className={selected === b.id ? "base-item active" : "base-item"} onClick={() => choose(b)}>
@@ -307,7 +318,7 @@ export default function BasesOperacionais({ canEdit }) {
               <small>Preços de {fmtData(b.precoAtualizadoEm)}</small>
             </button>
           ))}
-          {!filtrados.length && <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum posto cadastrado ainda. Clique em “+ Novo posto”, desenhe a cerca no mapa e lance os preços.</p>}
+          {!filtrados.length && <p style={{ fontSize: 13.5, margin: 0 }}>Nenhum posto encontrado. Vá em “Novo cadastro” para cadastrar.</p>}
         </div>
         {current && !draft && canEdit && (
           <div className="bases-actions">
@@ -320,12 +331,14 @@ export default function BasesOperacionais({ canEdit }) {
                   data: item?.data || (current.precoAtualizadoEm || "").slice(0, 10) };
               }
               setDraft({ ...blank(), ...current, vertices: current.vertices || [], precosTicket });
-              setDrawing(false); focus(current);
+              setDrawing(false); setAba("cadastro"); focus(current);
             }}>Editar posto e preços</button>
             <button className="outline-btn" onClick={remove}>Excluir</button>
           </div>
         )}
-        {draft && canEdit && (
+          </>
+        )}
+        {aba === "cadastro" && draft && canEdit && (
           <div className="bases-form">
             {[["nome", "Nome do posto"], ["telefone", "Telefone"], ["cidade", "Cidade (preenche pela cerca)"],
               ["endereco", "Endereço"], ["cnpj", "CNPJ (opcional)"]].map(([k, label]) => (
