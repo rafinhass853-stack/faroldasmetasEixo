@@ -340,7 +340,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     latitude:Number(p.latitude),longitude:Number(p.longitude),
     raioMetros:Number(p.raioMetros)||300,
     precoGasolina:p.precoGasolina||null,precoEtanol:p.precoEtanol||null,
-    precoDieselS10:p.precoDieselS10||null,precoDieselS500:p.precoDieselS500||null,
+    precoDieselS10:p.precoDieselS10||null,precoDieselS500:p.precoDieselS500||null,precoArla:p.precoArla||null,precosTicket:p.precosTicket||null,
     precoAtualizadoEm:p.precoAtualizadoEm||null};})
     .filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
   const cobli=cobliSnap.exists?cobliSnap.data():{};

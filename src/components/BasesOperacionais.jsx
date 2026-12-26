@@ -14,16 +14,26 @@ import malha from "../data/malhaEixo.json";
 // Locais antigos de outro tipo (base, oficina etc.) ficam preservados na
 // coleção e nas camadas do mapa — esta tela lista só os postos.
 
-const PRECOS = [
-  ["precoGasolina", "Gasolina (R$/L)"],
-  ["precoEtanol", "Etanol (R$/L)"],
-  ["precoDieselS10", "Diesel S10 (R$/L)"],
-  ["precoArla", "Arla (R$/L)"],
+// Lista Ticket Log: cada item com preço e data próprios (precosTicket).
+// Campos antigos espelhados p/ app/Mapa geral: gasolina comum, etanol,
+// diesel S-10 comum e Arla 32.
+const PRECOS_TICKET = [
+  ["gasolinaComum", "Gasolina Comum", "precoGasolina"],
+  ["gasolinaAditivada", "Gasolina Aditivada", null],
+  ["gasolinaPremium", "Gasolina Premium", null],
+  ["etanol", "Etanol", "precoEtanol"],
+  ["diesel", "Diesel", null],
+  ["dieselAditivado", "Diesel Aditivado", null],
+  ["dieselS10Comum", "Diesel S-10 Comum", "precoDieselS10"],
+  ["dieselS10Aditivado", "Diesel S-10 Aditivado", null],
+  ["arla32", "Arla 32", "precoArla"],
+  ["arla32Galao", "Arla 32 Galão", null],
 ];
+const ticketVazio = () => Object.fromEntries(PRECOS_TICKET.map(([k]) => [k, { valor: "", data: "" }]));
 const blank = () => ({
   nome: "", cidade: "", bairro: "", endereco: "", telefone: "", cnpj: "",
   rodovia: "", km: "", sentido: "", vertices: [],
-  precoGasolina: "", precoEtanol: "", precoDieselS10: "", precoArla: "",
+  precosTicket: ticketVazio(),
 });
 const norm = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const points = (b) => (b?.vertices || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)).map((p) => [p.lat, p.lng]);
@@ -147,14 +157,19 @@ export default function BasesOperacionais({ canEdit }) {
     }
     setBusy(true);
     try {
-      const precos = {};
-      for (const [campo] of PRECOS) precos[campo] = parsePreco(draft[campo]);
+      const precosTicket = {}, precos = {};
+      for (const [chave, , espelho] of PRECOS_TICKET) {
+        const item = draft.precosTicket?.[chave] || {};
+        const valor = parsePreco(item.valor);
+        if (valor) precosTicket[chave] = { valor, data: item.data || new Date().toISOString().slice(0, 10) };
+        if (espelho) precos[espelho] = valor;
+      }
       const agora = new Date().toISOString();
       const dados = {
         nome: draft.nome.trim(), cidade: draft.cidade.trim(), bairro: (draft.bairro || "").trim(),
         endereco: (draft.endereco || "").trim(), tipo: "posto", telefone: (draft.telefone || "").trim(),
         cnpj: (draft.cnpj || "").trim(), rodovia: draft.rodovia || "", km: draft.km || "",
-        sentido: (draft.sentido || "").trim(), ...precos,
+        sentido: (draft.sentido || "").trim(), ...precos, precosTicket,
         precoAtualizadoEm: agora, atualizadoEm: agora,
       };
       const ref = draft.id ? doc(db, "postos_combustivel", draft.id) : doc(collection(db, "postos_combustivel"));
@@ -213,11 +228,14 @@ export default function BasesOperacionais({ canEdit }) {
         {current && !draft && canEdit && (
           <div className="bases-actions">
             <button className="outline-btn" onClick={() => {
-              setDraft({ ...blank(), ...current, vertices: current.vertices || [],
-                precoGasolina: current.precoGasolina ? String(current.precoGasolina).replace(".", ",") : "",
-                precoEtanol: current.precoEtanol ? String(current.precoEtanol).replace(".", ",") : "",
-                precoDieselS10: current.precoDieselS10 ? String(current.precoDieselS10).replace(".", ",") : "",
-                precoArla: current.precoArla ? String(current.precoArla).replace(".", ",") : "" });
+              const precosTicket = ticketVazio();
+              for (const [chave, , espelho] of PRECOS_TICKET) {
+                const item = current.precosTicket?.[chave];
+                const valor = item?.valor ?? (espelho ? current[espelho] : null);
+                precosTicket[chave] = { valor: valor ? String(valor).replace(".", ",") : "",
+                  data: item?.data || (current.precoAtualizadoEm || "").slice(0, 10) };
+              }
+              setDraft({ ...blank(), ...current, vertices: current.vertices || [], precosTicket });
               setDrawing(false); focus(current);
             }}>Editar posto e preços</button>
             <button className="outline-btn" onClick={remove}>Excluir</button>
@@ -242,13 +260,20 @@ export default function BasesOperacionais({ canEdit }) {
                 <input maxLength={60} value={draft[k] || ""} onChange={(e) => setDraft((old) => ({ ...old, [k]: e.target.value }))} />
               </label>
             ))}
-            <strong style={{ fontSize: 13.5 }}>Preços do dia</strong>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              {PRECOS.map(([k, label]) => (
-                <label className="field" key={k}><span>{label}</span>
-                  <input inputMode="decimal" placeholder="0,00" value={draft[k] || ""}
-                    onChange={(e) => setDraft((old) => ({ ...old, [k]: e.target.value }))} />
-                </label>
+            <strong style={{ fontSize: 13.5 }}>Preços Ticket Log (valor e data por item)</strong>
+            <div style={{ display: "grid", gap: 8 }}>
+              {PRECOS_TICKET.map(([k, label]) => (
+                <div key={k} style={{ display: "grid", gridTemplateColumns: "1fr 110px 140px", gap: 8, alignItems: "end" }}>
+                  <span style={{ fontSize: 13 }}>{label}</span>
+                  <label className="field"><span>R$</span>
+                    <input inputMode="decimal" placeholder="0,00" value={draft.precosTicket?.[k]?.valor || ""}
+                      onChange={(e) => setDraft((old) => ({ ...old, precosTicket: { ...old.precosTicket, [k]: { ...old.precosTicket?.[k], valor: e.target.value } } }))} />
+                  </label>
+                  <label className="field"><span>Data</span>
+                    <input type="date" value={draft.precosTicket?.[k]?.data || ""}
+                      onChange={(e) => setDraft((old) => ({ ...old, precosTicket: { ...old.precosTicket, [k]: { ...old.precosTicket?.[k], data: e.target.value } } }))} />
+                  </label>
+                </div>
               ))}
             </div>
             <p>{draft.vertices.length} pontos da cerca. Clique no mapa para adicionar e arraste os pontos para ajustar.</p>
