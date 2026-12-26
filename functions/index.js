@@ -3,6 +3,7 @@ const {onDocumentCreated}=require("firebase-functions/v2/firestore");
 const {onSchedule}=require("firebase-functions/v2/scheduler");
 const {defineSecret}=require("firebase-functions/params");
 const {sincronizarPosicoesCobli,sincronizarEventosVelocidade,historicoVeiculoCobli,consolidadoVelocidadeCobli}=require("./cobli");
+const {importarPostosMalha}=require("./postosMalhaTemp");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -370,3 +371,5 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
 // republica mapa publico
 
 // sonda combustivel segunda
+
+exports.importarPostosMalhaTemp=onRequest({region:"us-central1",cors:false,maxInstances:1,timeoutSeconds:300},async(req,res)=>{try{return await importarPostosMalha(db,req,res);}catch(e){return res.status(500).json({erro:String(e?.message||e)});}});
