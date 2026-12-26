@@ -441,14 +441,24 @@ module.exports.sincronizarEventosVelocidade = sincronizarEventosVelocidade;
 // agrega Top 10 condutores leves/pesados (evento válido: 30s+).
 async function consolidadoVelocidadeCobli(apiKey,{inicio,fim}){
  if(!apiKey)throw new Error("COBLI_API_KEY não configurada no cofre");
+ // Período em America/Sao_Paulo (UTC-3): início 00:00:00 e fim
+ // 23:59:59 locais. Sem o horário/fuso, a Cobli interpretava a data
+ // em UTC e trazia eventos da noite anterior (ex.: filtrar 20/12
+ // mostrava 19/12 23:02 local = 20/12 02:02 UTC).
+ const inicioMs=Date.parse(`${inicio}T00:00:00-03:00`);
+ const fimMs=Date.parse(`${fim}T23:59:59-03:00`);
  const fmt=(d)=>d.toISOString().slice(0,10);
  let cursor=new Date(`${inicio}T12:00:00Z`);const fimD=new Date(`${fim}T12:00:00Z`);
  const porCondutor={};let total=0;
  while(cursor<=fimD){
   const blocoFim=new Date(Math.min(fimD.getTime(),cursor.getTime()+30*86400000));
   const eventos=await listarTudo(apiKey,
-   `/public/v1/vehicle-speed-events?start_date=${fmt(cursor)}&end_date=${fmt(blocoFim)}&timezone=America/Sao_Paulo`);
+   `/public/v1/vehicle-speed-events?start_date=${encodeURIComponent(`${fmt(cursor)}T00:00:00-03:00`)}&end_date=${encodeURIComponent(`${fmt(blocoFim)}T23:59:59-03:00`)}&timezone=America/Sao_Paulo`);
   for(const e of eventos){
+   // Filtro final: descarta qualquer evento fora do período local,
+   // mesmo se a API devolver além do intervalo pedido.
+   const eventoMs=Date.parse(e.event_time||"");
+   if(!Number.isFinite(eventoMs)||eventoMs<inicioMs||eventoMs>fimMs)continue;
    const dur=Number.isFinite(e.duration_above_speed_limit_in_seconds)?e.duration_above_speed_limit_in_seconds:null;
    if(dur!==null&&dur<30)continue;
    total+=1;
