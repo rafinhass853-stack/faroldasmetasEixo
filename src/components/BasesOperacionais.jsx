@@ -6,6 +6,7 @@ import { collection, onSnapshot, doc, setDoc, deleteDoc } from "firebase/firesto
 import { db } from "../services/firebase";
 import "./BasesOperacionais.css";
 import malha from "../data/malhaEixo.json";
+import sausRef from "../data/sausEixo.json"; // só calibração km/cidade, não cadastra SAU
 
 // Tela /farol/bases-operacionais: cadastro de POSTOS DE COMBUSTÍVEL da malha
 // rodoviária Eixo, com cerca no mapa e preços do dia (gasolina, etanol,
@@ -31,7 +32,7 @@ const PRECOS_TICKET = [
 ];
 const ticketVazio = () => Object.fromEntries(PRECOS_TICKET.map(([k]) => [k, { valor: "", data: "" }]));
 const blank = () => ({
-  nome: "", cidade: "", bairro: "", endereco: "", telefone: "", cnpj: "",
+  nome: "", cidade: "", endereco: "", telefone: "", cnpj: "",
   rodovia: "", km: "", sentido: "", vertices: [],
   precosTicket: ticketVazio(),
 });
@@ -48,8 +49,71 @@ const fmtData = (v) => {
   return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString("pt-BR");
 };
 
+
+// Automação pela cerca: centro -> trecho mais próximo da malha (rodovia),
+// km estimado calibrando a distância ao longo do traçado com os SAUs de
+// referência da mesma rodovia, cidade do SAU mais próximo da mesma rodovia.
+const R_TERRA = 6371000;
+const distM = (a, b) => {
+  const dLat = (b[0] - a[0]) * Math.PI / 180, dLng = (b[1] - a[1]) * Math.PI / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R_TERRA * Math.asin(Math.sqrt(h));
+};
+// Projeta ponto no traçado: retorna {distanciaM, arcoM} (arco desde o início do trecho)
+function projetar(ponto, trecho) {
+  let arco = 0, melhor = null;
+  for (let i = 0; i < trecho.length - 1; i++) {
+    const a = trecho[i], b = trecho[i + 1], seg = distM(a, b);
+    const kx = Math.cos(ponto[0] * Math.PI / 180);
+    const ax = (a[1] - ponto[1]) * kx, ay = a[0] - ponto[0];
+    const bx = (b[1] - ponto[1]) * kx, by = b[0] - ponto[0];
+    const dx = bx - ax, dy = by - ay;
+    const t = dx * dx + dy * dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+    const proj = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const d = distM(ponto, proj);
+    if (!melhor || d < melhor.distanciaM) melhor = { distanciaM: d, arcoM: arco + seg * t };
+    arco += seg;
+  }
+  return melhor;
+}
+function localizarNaMalha(centro) {
+  let melhor = null;
+  for (const rodovia of malha.rodovias) {
+    for (const trecho of rodovia.trechos) {
+      const pr = projetar(centro, trecho);
+      if (pr && (!melhor || pr.distanciaM < melhor.distanciaM))
+        melhor = { ...pr, rodovia: rodovia.ref, trecho };
+    }
+  }
+  if (!melhor) return null;
+  // Km: calibra arco->km com SAUs da mesma rodovia projetados no mesmo trecho;
+  // sem SAU no trecho, usa o SAU mais próximo da rodovia como referência de distância.
+  let km = null;
+  const refs = sausRef.filter((x) => x.rodovia === melhor.rodovia && Number.isFinite(Number(String(x.km).replace(",", "."))));
+  const noTrecho = refs.map((x) => ({ km: Number(String(x.km).replace(",", ".")), pr: projetar([x.latitude, x.longitude], melhor.trecho) }))
+    .filter((x) => x.pr && x.pr.distanciaM < 3000);
+  if (noTrecho.length >= 2) {
+    const [a, b] = [noTrecho[0], noTrecho[noTrecho.length - 1]];
+    if (Math.abs(b.pr.arcoM - a.pr.arcoM) > 1000)
+      km = a.km + (melhor.arcoM - a.pr.arcoM) * (b.km - a.km) / (b.pr.arcoM - a.pr.arcoM);
+  } else if (noTrecho.length === 1) {
+    // direção desconhecida com 1 referência: estima pelo SAU mais próximo em linha reta
+    const x = noTrecho[0];
+    km = x.km + Math.sign(melhor.arcoM - x.pr.arcoM || 1) * Math.abs(melhor.arcoM - x.pr.arcoM) / 1000;
+  }
+  const sauPerto = refs.map((x) => ({ ...x, d: distM(centro, [x.latitude, x.longitude]) }))
+    .sort((a, b) => a.d - b.d)[0];
+  return {
+    rodovia: melhor.rodovia,
+    km: km != null && km > 0 ? String(Math.round(km * 10) / 10).replace(".", ",") : "",
+    cidade: sauPerto && sauPerto.d < 12000 ? sauPerto.cidade : "",
+    distanciaM: Math.round(melhor.distanciaM),
+  };
+}
+const hojeLocal = () => new Date().toLocaleDateString("en-CA"); // yyyy-mm-dd local
+
 export default function BasesOperacionais({ canEdit }) {
-  const host = useRef(null), map = useRef(null), layer = useRef(null), draftLayer = useRef(null);
+  const host = useRef(null), map = useRef(null), layer = useRef(null), draftLayer = useRef(null), autoRef = useRef({});
   const [bases, setBases] = useState([]), [postos, setPostos] = useState([]);
   const [search, setSearch] = useState(""), [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState(null), [drawing, setDrawing] = useState(false);
@@ -144,6 +208,26 @@ export default function BasesOperacionais({ canEdit }) {
       });
     });
   }, [draft, canEdit]);
+
+
+  // Cerca desenhada/ajustada -> preenche rodovia, km aproximado e cidade.
+  // Não sobrescreve o que o usuário corrigiu na mão (só campo vazio ou valor automático anterior).
+  useEffect(() => {
+    const v = draft?.vertices || [];
+    if (v.length < 3) return;
+    const centro = [v.reduce((a, p) => a + p.lat, 0) / v.length, v.reduce((a, p) => a + p.lng, 0) / v.length];
+    const loc = localizarNaMalha(centro);
+    if (!loc) return;
+    setDraft((old) => {
+      if (!old) return old;
+      const next = { ...old };
+      for (const campo of ["rodovia", "km", "cidade"]) {
+        if (loc[campo] && (!old[campo] || old[campo] === autoRef.current[campo])) next[campo] = loc[campo];
+      }
+      autoRef.current = { rodovia: loc.rodovia, km: loc.km, cidade: loc.cidade };
+      return JSON.stringify(next) === JSON.stringify(old) ? old : next;
+    });
+  }, [draft?.vertices]);
 
   async function save() {
     if (!canEdit || !draft || busy) return;
@@ -243,8 +327,8 @@ export default function BasesOperacionais({ canEdit }) {
         )}
         {draft && canEdit && (
           <div className="bases-form">
-            {[["nome", "Nome do posto"], ["telefone", "Telefone"], ["cidade", "Cidade"],
-              ["bairro", "Bairro"], ["endereco", "Endereço"], ["cnpj", "CNPJ (opcional)"]].map(([k, label]) => (
+            {[["nome", "Nome do posto"], ["telefone", "Telefone"], ["cidade", "Cidade (preenche pela cerca)"],
+              ["endereco", "Endereço"], ["cnpj", "CNPJ (opcional)"]].map(([k, label]) => (
               <label className="field" key={k}><span>{label}</span>
                 <input maxLength={150} value={draft[k] || ""} onChange={(e) => setDraft((old) => ({ ...old, [k]: e.target.value }))} />
               </label>
@@ -260,18 +344,17 @@ export default function BasesOperacionais({ canEdit }) {
                 <input maxLength={60} value={draft[k] || ""} onChange={(e) => setDraft((old) => ({ ...old, [k]: e.target.value }))} />
               </label>
             ))}
-            <strong style={{ fontSize: 13.5 }}>Preços Ticket Log (valor e data por item)</strong>
+            <strong style={{ fontSize: 13.5 }}>Preços Ticket Log (a data de atualização preenche sozinha)</strong>
             <div style={{ display: "grid", gap: 8 }}>
               {PRECOS_TICKET.map(([k, label]) => (
                 <div key={k} style={{ display: "grid", gridTemplateColumns: "1fr 110px 140px", gap: 8, alignItems: "end" }}>
                   <span style={{ fontSize: 13 }}>{label}</span>
                   <label className="field"><span>R$</span>
                     <input inputMode="decimal" placeholder="0,00" value={draft.precosTicket?.[k]?.valor || ""}
-                      onChange={(e) => setDraft((old) => ({ ...old, precosTicket: { ...old.precosTicket, [k]: { ...old.precosTicket?.[k], valor: e.target.value } } }))} />
+                      onChange={(e) => setDraft((old) => ({ ...old, precosTicket: { ...old.precosTicket, [k]: { valor: e.target.value, data: e.target.value.trim() ? hojeLocal() : "" } } }))} />
                   </label>
-                  <label className="field"><span>Data</span>
-                    <input type="date" value={draft.precosTicket?.[k]?.data || ""}
-                      onChange={(e) => setDraft((old) => ({ ...old, precosTicket: { ...old.precosTicket, [k]: { ...old.precosTicket?.[k], data: e.target.value } } }))} />
+                  <label className="field"><span>Atualizado em</span>
+                    <input type="date" readOnly value={draft.precosTicket?.[k]?.data || ""} title="Preenche sozinho ao lançar o valor" />
                   </label>
                 </div>
               ))}
