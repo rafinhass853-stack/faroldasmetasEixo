@@ -2,7 +2,7 @@ const {onRequest}=require("firebase-functions/v2/https");
 const {onDocumentCreated}=require("firebase-functions/v2/firestore");
 const {onSchedule}=require("firebase-functions/v2/scheduler");
 const {defineSecret}=require("firebase-functions/params");
-const {sincronizarPosicoesCobli,sincronizarEventosVelocidade,historicoVeiculoCobli,consolidadoVelocidadeCobli}=require("./cobli");
+const {sincronizarEventosVelocidade,historicoVeiculoCobli,consolidadoVelocidadeCobli,buscarVeiculosAoVivo}=require("./cobli");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -106,22 +106,18 @@ exports.enviarPushAlertaCondutor=onDocumentCreated({document:"alertas_condutor/{
 // telemetria de todos os veículos e grava em posicoes_cobli/{placaId},
 // que o Mapa geral e o Monitoramento leem ao vivo.
 const cobliApiKey=defineSecret("COBLI_API_KEY");
-exports.sincronizarCobli=onSchedule(
- {schedule:"every 5 hours",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
- async()=>{
-  try{
-   const resumo=await sincronizarPosicoesCobli(db,cobliApiKey.value(),FieldValue);
-   console.log("Cobli sincronizado:",JSON.stringify(resumo));
-  }catch(e){
-   // Registra o erro para a linha de status do Mapa geral mostrar o motivo
-   // (ex.: secret ausente no cofre, chave inválida na Cobli).
-   console.error("Cobli falhou:",e);
-   await db.collection("integracoes").doc("cobli").set(
-    {ultimoErroEm:FieldValue.serverTimestamp(),ultimoErro:String(e?.message||e).slice(0,300)},
-    {merge:true});
-  }
- }
-);
+// Proxy ao vivo: mapa lê a Cobli pelo navegador, cache 60s na Function,
+// sem gravar posição no Firestore (custo). Só ADM.
+exports.cobliAoVivo=onRequest({region:"us-central1",cors:true,maxInstances:3,secrets:[cobliApiKey],timeoutSeconds:120},async(req,res)=>{
+ try{
+  const actor=await getAuth().verifyIdToken(String(req.headers.authorization||"").replace(/^Bearer\s+/i,""),true);
+  const legacy=["daniel@eixo.com","rafael@eixo.com","valter@eixo.com"].includes(actor.email);
+  if(actor.firebase?.sign_in_provider!=="password"||(!legacy&&actor.role!=="admin"))return res.status(403).json({error:"Sem permissão"});
+  const dados=await buscarVeiculosAoVivo(cobliApiKey.value());
+  res.set("Cache-Control","private, max-age=30");
+  return res.json({ok:true,...dados});
+ }catch(e){return res.status(502).json({error:String(e?.message||e).slice(0,300)});}
+});
 
 // Diagnóstico público da integração Cobli: só contadores e horário da
 // última sincronização/erro. Sem chave, sem placas, sem posições.
@@ -182,8 +178,8 @@ exports.historicoVeiculoCobli=onRequest(
      ||!/^\d{4}-\d{2}-\d{2}$/.test(String(inicio||""))
      ||!/^\d{4}-\d{2}-\d{2}$/.test(String(fim||""))||inicio>fim)
     return res.status(400).json({error:"Informe placa e período válido (de–até)"});
-   const snap=await db.collection("posicoes_cobli").doc(placaId).get();
-   const cobliVehicleId=snap.exists?String(snap.data().cobliVehicleId||""):"";
+   const aoVivo=await buscarVeiculosAoVivo(cobliApiKey.value()).catch(()=>({veiculos:[]}));
+   const cobliVehicleId=String(aoVivo.veiculos.find(v=>v.id===placaId)?.cobliVehicleId||"");
    const resultado=await historicoVeiculoCobli(cobliApiKey.value(),{cobliVehicleId,inicio,fim});
    return res.json({ok:true,...resultado});
   }catch(e){
@@ -216,7 +212,7 @@ exports.consolidadoVelocidadeCobli=onRequest(
 // Link compartilhado do Mapa geral (somente leitura): posições atuais
 // dos veículos para quem tiver o link ver e filtrar. Sem contato de
 // condutor, sem histórico, sem cadastro.
-exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},async(req,res)=>{
+exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5,secrets:[cobliApiKey],timeoutSeconds:120},async(req,res)=>{
  try{
   const crypto=require("crypto");
   const ip=String(req.headers["x-forwarded-for"]||req.ip||"").split(",")[0].trim();
@@ -229,11 +225,12 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   if(Date.now()-vistoAntes>60000)await visitanteRef.set(cidade?{vistoEm:Date.now(),cidade}:{vistoEm:Date.now()},{merge:true}).catch(()=>{});
   const visitantesSnap=await db.collection("visitantes_mapa_publico").where("vistoEm",">",Date.now()-360000).get().catch(()=>null);
   const visitantesAgora=visitantesSnap?visitantesSnap.size:1;const visitantesLocais=visitantesSnap?[...new Set(visitantesSnap.docs.map(d=>d.data().cidade).filter(Boolean))]:[];
-  const [snap,cobliSnap,velocidadeSnap]=await Promise.all([
-   db.collection("posicoes_cobli").get(),
+  const [aoVivo,cobliSnap,velocidadeSnap]=await Promise.all([
+   buscarVeiculosAoVivo(cobliApiKey.value()).catch(()=>({veiculos:[],totalCobli:0,geradoEm:null})),
    db.collection("integracoes").doc("cobli").get(),
    db.collection("integracoes").doc("cobli_velocidade").get(),
   ]);
+  const snap={docs:aoVivo.veiculos.map(v=>({id:v.id,data:()=>v}))};
     const veiculos=snap.docs.map(d=>{const v=d.data();return{
    placa:v.placa||d.id,modelo:v.modelo||"",marca:v.marca||"",
    latitude:Number.isFinite(v.latitude)?v.latitude:null,

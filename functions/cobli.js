@@ -579,3 +579,76 @@ async function historicoVeiculoCobli(apiKey, { cobliVehicleId, inicio, fim }) {
 }
 
 module.exports.historicoVeiculoCobli = historicoVeiculoCobli;
+
+// Veículos ao vivo direto da Cobli (decisão Rafael 28/12/2026): o mapa
+// lê pelo navegador via Function proxy com cache curto em memória, SEM
+// gravar posições no Firestore — era a maior fonte de custo. Histórico
+// continua direto na Cobli (historicoVeiculoCobli) e avisos de
+// velocidade seguem gravados só os eventos novos.
+let cacheAoVivo = { em: 0, dados: null, promessa: null };
+async function buscarVeiculosAoVivo(apiKey) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  if (cacheAoVivo.dados && Date.now() - cacheAoVivo.em < 60000) return cacheAoVivo.dados;
+  if (cacheAoVivo.promessa) return cacheAoVivo.promessa;
+  cacheAoVivo.promessa = (async () => {
+    const [veiculos, motoristas, devices] = await Promise.all([
+      listarTudo(apiKey, "/public/v1/vehicles"),
+      listarTudo(apiKey, "/public/v1/drivers").catch(() => []),
+      listarTudo(apiKey, "/public/v1/devices").catch(() => []),
+    ]);
+    const matricula = {}, nome = {}, codigoMot = {}, codigoDisp = {};
+    for (const m of motoristas) {
+      if (!m?.id) continue;
+      if (m.registry_id) matricula[String(m.id)] = String(m.registry_id).replace(/^0+(?=\d)/, "");
+      if (m.name) nome[String(m.id)] = String(m.name);
+      const c = m.code || m.driver_code || m.short_code;
+      if (c) codigoMot[String(m.id)] = String(c);
+    }
+    for (const d of devices) {
+      const c = d.cobli_id || d.code || d.device_code || d.short_code || d.name || d.label || "";
+      if (d.id && c) codigoDisp[String(d.id)] = String(c);
+      if (d.imei && c) codigoDisp[String(d.imei)] = String(c);
+    }
+    const idMot = (v) => !v.last_driver ? "" : typeof v.last_driver === "object" ? String(v.last_driver.id || "") : String(v.last_driver);
+    const nomeMot = (v) => typeof v.last_driver === "object" && v.last_driver?.name ? String(v.last_driver.name) : nome[idMot(v)] || "";
+    const comDisp = veiculos.filter((v) => v?.device_id && placaId(v.license_plate));
+    const saida = [];
+    for (let i = 0; i < comDisp.length; i += 25) {
+      const lote = comDisp.slice(i, i + 25);
+      const res = await Promise.allSettled(lote.map(async (v) => {
+        const corpo = await cobliGet(apiKey, `/public/v1/devices/${encodeURIComponent(v.device_id)}/telemetry`);
+        return { v, t: corpo?.data || corpo };
+      }));
+      for (const r of res) {
+        if (r.status !== "fulfilled") continue;
+        const { v, t } = r.value;
+        const id = placaId(v.license_plate);
+        const valida = posicaoValida(t);
+        saida.push({
+          id, placa: String(v.license_plate || "").toUpperCase(), placaId: id,
+          modelo: String(v.model || ""), marca: String(v.brand || ""),
+          cobliVehicleId: String(v.id || ""), cobliDeviceId: String(v.device_id || ""),
+          codigoDispositivoCobli: codigoDisp[String(v.device_id || "")] || "",
+          ultimoMotorista: nomeMot(v), motoristaIdentificado: Boolean(idMot(v)),
+          motoristaMatricula: matricula[idMot(v)] || "",
+          codigoCurtoMotorista: codigoMot[idMot(v)] || "",
+          porteCobli: String(v.size || ""), tipoVeiculo: String(v.vehicle_type || ""),
+          limiteVelocidadeKmh: Number.isFinite(v.speed_limit_in_kmh) ? v.speed_limit_in_kmh : null,
+          latitude: valida ? t.latitude : null, longitude: valida ? t.longitude : null,
+          velocidadeKmh: Number.isFinite(t?.speed) ? t.speed : null,
+          ignicaoLigada: t?.ignition_on === true,
+          direcaoGraus: Number.isFinite(t?.heading) ? t.heading : null,
+          precisaoMetros: Number.isFinite(t?.precision_in_meters) ? t.precision_in_meters : null,
+          gpsStatus: String(t?.gps_status || ""), posicaoEm: t?.updated_at || null,
+          paradoLigadoDesde: t?.ignition_on === true && !(Number(t?.speed) > 5) ? (t?.updated_at || null) : null,
+          semPosicaoAtual: !valida, origem: "cobli-ao-vivo",
+        });
+      }
+    }
+    const dados = { veiculos: saida, totalCobli: veiculos.length, geradoEm: new Date().toISOString() };
+    cacheAoVivo = { em: Date.now(), dados, promessa: null };
+    return dados;
+  })().catch((e) => { cacheAoVivo.promessa = null; throw e; });
+  return cacheAoVivo.promessa;
+}
+module.exports.buscarVeiculosAoVivo = buscarVeiculosAoVivo;

@@ -153,9 +153,25 @@ export default function MapaGeralEixo({ canEdit }) {
     const un2 = onSnapshot(collection(db, "presenca_condutores"),
       (s) => setPresenca(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    const un3 = onSnapshot(collection(db, "posicoes_cobli"),
-      (s) => setVeiculos(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => {});
+    // Veículos direto da Cobli via proxy (cache 60s), sem Firestore:
+    // gravar posição a cada sync era a maior fonte de custo.
+    let vivo = true;
+    const carregarCobli = async () => {
+      try {
+        const token = await auth?.currentUser?.getIdToken();
+        const r = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/cobliAoVivo",
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        const dados = await r.json().catch(() => ({}));
+        if (!vivo) return;
+        if (Array.isArray(dados.veiculos)) {
+          setVeiculos(dados.veiculos);
+          setCobliStatus({ ultimaSincronizacaoEm: dados.geradoEm, veiculosNaCobli: dados.totalCobli, posicoesGravadas: dados.veiculos.length, erros: 0 });
+        }
+      } catch { /* mantém última lista */ }
+    };
+    carregarCobli();
+    const timerCobli = setInterval(carregarCobli, 60000);
+    const un3 = () => { vivo = false; clearInterval(timerCobli); };
     // Amarra Cobli x nosso cadastro pela placa: documentacao_veiculos tem
     // o ID = placa sem símbolos, o mesmo ID de posicoes_cobli.
     const un4 = onSnapshot(collection(db, "documentacao_veiculos"),
@@ -299,7 +315,7 @@ export default function MapaGeralEixo({ canEdit }) {
     }
   }, [ready, mostrar.presenca, presenca]);
 
-  // Veículos da telemetria Cobli (posicoes_cobli, sincronizado a cada
+  // Veículos da telemetria Cobli (direto via proxy, cache de 60s; antes
   // 2 minutos). Clicar seleciona e abre o painel com tudo do veículo.
   useEffect(() => {
     if (!ready || !layersRef.current.veiculos) return;
