@@ -100,13 +100,14 @@ exports.enviarPushAlertaCondutor=onDocumentCreated({document:"alertas_condutor/{
  }
 });
 
-// Cobli: localização dos veículos em tempo real. A chave vive no cofre do
-// Firebase (Secret Manager: COBLI_API_KEY); a cada 2 minutos busca a
+// Cobli: localização dos veículos. A chave vive no cofre do
+// Firebase (Secret Manager: COBLI_API_KEY); a cada 5 horas (decisão do
+// Rafael em 28/12/2026 para cortar custo) busca a
 // telemetria de todos os veículos e grava em posicoes_cobli/{placaId},
 // que o Mapa geral e o Monitoramento leem ao vivo.
 const cobliApiKey=defineSecret("COBLI_API_KEY");
 exports.sincronizarCobli=onSchedule(
- {schedule:"every 2 minutes",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
+ {schedule:"every 5 hours",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
  async()=>{
   try{
    const resumo=await sincronizarPosicoesCobli(db,cobliApiKey.value(),FieldValue);
@@ -151,7 +152,7 @@ exports.statusCobli=onRequest({region:"us-central1",cors:true,maxInstances:2,sec
 // 8 dias; o relatório semanal (segunda) sai do Mapa geral, top 10 leves
 // (110 km/h) e pesados (90 km/h).
 exports.sincronizarVelocidadeCobli=onSchedule(
- {schedule:"every 2 hours",timeZone:"America/Sao_Paulo",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
+ {schedule:"every 5 hours",timeZone:"America/Sao_Paulo",region:"us-central1",secrets:[cobliApiKey],maxInstances:1,timeoutSeconds:300,memory:"512MiB"},
  async()=>{
   try{
    const resumo=await sincronizarEventosVelocidade(db,cobliApiKey.value(),FieldValue);
@@ -224,8 +225,9 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
   const visitanteSnap=await visitanteRef.get().catch(()=>null);
   let cidade=visitanteSnap&&visitanteSnap.exists?String(visitanteSnap.data().cidade||""):"";
   if(!cidade&&ip){try{const r=await fetch("http://ip-api.com/json/"+encodeURIComponent(ip)+"?fields=status,city,regionName&lang=pt-BR",{signal:AbortSignal.timeout(1500)});const j=await r.json();if(j.status==="success")cidade=[j.city,j.regionName].filter(Boolean).join(" - ");}catch(e){}}
-  await visitanteRef.set(cidade?{vistoEm:Date.now(),cidade}:{vistoEm:Date.now()},{merge:true}).catch(()=>{});
-  const visitantesSnap=await db.collection("visitantes_mapa_publico").where("vistoEm",">",Date.now()-90000).get().catch(()=>null);
+  const vistoAntes=visitanteSnap&&visitanteSnap.exists?Number(visitanteSnap.data().vistoEm||0):0;
+  if(Date.now()-vistoAntes>60000)await visitanteRef.set(cidade?{vistoEm:Date.now(),cidade}:{vistoEm:Date.now()},{merge:true}).catch(()=>{});
+  const visitantesSnap=await db.collection("visitantes_mapa_publico").where("vistoEm",">",Date.now()-360000).get().catch(()=>null);
   const visitantesAgora=visitantesSnap?visitantesSnap.size:1;const visitantesLocais=visitantesSnap?[...new Set(visitantesSnap.docs.map(d=>d.data().cidade).filter(Boolean))]:[];
   const [snap,cobliSnap,velocidadeSnap]=await Promise.all([
    db.collection("posicoes_cobli").get(),
@@ -268,13 +270,13 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
       latitude:Number.isFinite(v.latitude)?v.latitude:null,
       longitude:Number.isFinite(v.longitude)?v.longitude:null}))
     .sort((a,b)=>b.velocidadeKmh-a.velocidadeKmh);
-  const evSnap=await db.collection("eventos_velocidade_cobli").get().catch(()=>({docs:[]}));
   const _hoje=new Date();_hoje.setHours(0,0,0,0);
   // A visão é semanal: começa na segunda-feira local e inclui o momento atual.
   // Antes, semanaInicio apontava para meia-noite do dia atual, ocultando os
   // eventos dos dias anteriores e exibindo "sem eventos" mesmo com registros.
   const diasDesdeSegunda=(_hoje.getDay()+6)%7;
   const semanaInicio=_hoje.getTime()-diasDesdeSegunda*86400000, semanaFim=Date.now()+86400000;
+  const evSnap=await db.collection("eventos_velocidade_cobli").where("eventoEm",">=",new Date(semanaInicio).toISOString()).get().catch(()=>({docs:[]}));
   const naSemana=(e)=>{const q=e.eventoEm?new Date(e.eventoEm).getTime():NaN;
     return Number.isFinite(q)&&q>=semanaInicio&&q<semanaFim;};
   const porPlaca={};
@@ -315,7 +317,7 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5},as
     const ord=(o)=>Object.values(o).sort((a,b)=>b.eventos-a.eventos||b.maxima-a.maxima).slice(0,10);
     topVelocidadeClasses[classe]={veiculos:ord(pv),condutores:ord(pc)};
   }
-  const ocSnap=await db.collection("eventos_ociosidade").get().catch(()=>({docs:[]}));
+  const ocSnap=await db.collection("eventos_ociosidade").where("fim",">=",new Date(agora-30*24*3600*1000).toISOString()).get().catch(()=>({docs:[]}));
   const ociosidadePeriodos={};
   for(const dias of [1,7,15,30]){
     const corte=agora-dias*24*3600*1000; const pv={}; const pc={};

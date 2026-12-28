@@ -106,20 +106,24 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
       const condSnap = await db.collection("condutores").get();
       const porMatricula = new Map(condSnap.docs.map((d) => [
         String(d.data()["Matrícula"] || d.data().matricula || "").replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
-        d.ref,
+        { ref: d.ref, dados: d.data() },
       ]));
       let batch = db.batch(); let n = 0;
       for (const m of comCodigo) {
         const mat = String(m.registry_id).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-        const ref = porMatricula.get(mat);
-        if (!ref) continue;
+        const alvo = porMatricula.get(mat);
+        if (!alvo) continue;
         const patch = { cobliMotoristaId: String(m.id || "") };
         if (codigoIbutton(m)) {
           patch.codigoIbuttonCobli = codigoIbutton(m);
           // Não sobrescreve o Número Ibutton do cadastro (identificador
           // físico tipo S5G4, que a API pública não expõe).
         }
-        batch.set(ref, patch, { merge: true });
+        // Sem mudança não grava: regravar todos a cada sync era a maior
+        // fonte de escritas (custo) do Farol.
+        if (alvo.dados.cobliMotoristaId === patch.cobliMotoristaId
+          && (!patch.codigoIbuttonCobli || alvo.dados.codigoIbuttonCobli === patch.codigoIbuttonCobli)) continue;
+        batch.set(alvo.ref, patch, { merge: true });
         if (++n % 400 === 0) { await batch.commit(); batch = db.batch(); }
       }
       if (n % 400) await batch.commit();
@@ -227,6 +231,9 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
         // Mesmo sem posição, o veículo fica registrado para o controle
         // "sem posicionar há mais de 48 horas" (verificar dispositivo).
         const idSem = placaId(veiculo.license_plate);
+        const antSem = anteriorPorPlaca[idSem];
+        if (antSem?.semPosicaoAtual === true
+          && (antSem.ultimoMotorista || "") === nomeMotorista(veiculo)) continue;
         batch.set(db.collection("posicoes_cobli").doc(idSem), {
           placa: String(veiculo.license_plate || "").toUpperCase(),
           placaId: idSem,
@@ -297,6 +304,14 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
             return anteriorValido || new Date().toISOString();
           })(),
           semPosicaoAtual: false,
+          blocosOciosidadeGravados: (() => {
+            const ant2 = anteriorPorPlaca[id];
+            if (!ant2?.paradoLigadoDesde) return 0;
+            if (!(telemetria.ignition_on === true && !(Number(telemetria.speed) > 5))) return 0;
+            const ini = new Date(ant2.paradoLigadoDesde).getTime();
+            return Math.max(Number(ant2.blocosOciosidadeGravados) || 0,
+              Math.floor(Math.floor((Date.now() - ini) / 60000) / 15));
+          })(),
           sincronizadoEm: FieldValue.serverTimestamp(),
           origem: "cobli",
         },
@@ -312,7 +327,8 @@ async function sincronizarPosicoesCobli(db, apiKey, FieldValue) {
         const minutosTotais = Math.floor((Date.now() - inicioMs) / 60000);
         // 1 evento a cada 15 min parado ligado no mesmo local.
         const blocos = Math.floor(minutosTotais / 15);
-        for (let b = 0; b < blocos; b++) {
+        const jaGravados = Number(anterior.blocosOciosidadeGravados) || 0;
+        for (let b = jaGravados; b < blocos; b++) {
           const minutos = 15;
           batch.set(db.collection("eventos_ociosidade").doc(`${id}_${inicioMs}_${b}`), {
             placa: String(veiculo.license_plate || "").toUpperCase(),
@@ -389,7 +405,7 @@ module.exports = { sincronizarPosicoesCobli, placaId };
 async function sincronizarEventosVelocidade(db, apiKey, FieldValue) {
   if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
   const fim = new Date();
-  const inicio = new Date(fim.getTime() - 8 * 24 * 60 * 60 * 1000);
+  const inicio = new Date(fim.getTime() - 3 * 24 * 60 * 60 * 1000); // 3 dias: sync a cada 5h, overlap folgado sem regravar 8 dias
   const fmt = (d) => d.toISOString().slice(0, 10);
   const eventos = await listarTudo(
     apiKey,
@@ -397,14 +413,23 @@ async function sincronizarEventosVelocidade(db, apiKey, FieldValue) {
   );
   let gravados = 0;
   for (let i = 0; i < eventos.length; i += 400) {
+    const loteEv = eventos.slice(i, i + 400);
+    const idsEv = loteEv.map((e) => [
+      placaId(String(e.vehicle?.license_plate || e.vehicle?.plate || "")) || String(e.vehicle?.id || "veiculo"),
+      String(e.event_time || "").replace(/[^0-9]/g, ""),
+      String(e.speed_in_kmh || ""),
+    ].join("_"));
+    const existentes = await db.getAll(...idsEv.map((id) => db.collection("eventos_velocidade_cobli").doc(id))).catch(() => []);
+    const jaExiste = new Set(existentes.filter((d) => d.exists).map((d) => d.id));
     const batch = db.batch();
-    for (const e of eventos.slice(i, i + 400)) {
+    for (const e of loteEv) {
       const placa = String(e.vehicle?.license_plate || e.vehicle?.plate || "");
       const id = [
         placaId(placa) || String(e.vehicle?.id || "veiculo"),
         String(e.event_time || "").replace(/[^0-9]/g, ""),
         String(e.speed_in_kmh || ""),
       ].join("_");
+      if (jaExiste.has(id)) continue; // evento ja gravado: nao paga escrita de novo
       batch.set(db.collection("eventos_velocidade_cobli").doc(id), {
         placa: placa.toUpperCase(),
         placaId: placaId(placa),

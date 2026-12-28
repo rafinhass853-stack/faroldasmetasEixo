@@ -256,7 +256,7 @@ document.querySelectorAll(".filtro").forEach((b) => b.addEventListener("click", 
 }));
 document.getElementById("busca").addEventListener("input", desenharMapa);
 carregar();
-setInterval(carregar, 120000);
+setInterval(carregar, 300000); // 5 min: Cobli sincroniza a cada 5h, polling menor so gastava leitura
 ligarRotacao();
 
 // Menu de cercas: lista os cadastros (bases e pontos de apoio) e voa até eles.
