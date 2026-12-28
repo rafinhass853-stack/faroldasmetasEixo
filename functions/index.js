@@ -2,7 +2,7 @@ const {onRequest}=require("firebase-functions/v2/https");
 const {onDocumentCreated}=require("firebase-functions/v2/firestore");
 const {onSchedule}=require("firebase-functions/v2/scheduler");
 const {defineSecret}=require("firebase-functions/params");
-const {sincronizarEventosVelocidade,historicoVeiculoCobli,consolidadoVelocidadeCobli,buscarVeiculosAoVivo}=require("./cobli");
+const {sincronizarEventosVelocidade,historicoVeiculoCobli,consolidadoVelocidadeCobli,buscarVeiculosAoVivo,sincronizarOciosidade}=require("./cobli");
 const {FieldValue}=require("firebase-admin/firestore");
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -110,7 +110,7 @@ const cobliApiKey=defineSecret("COBLI_API_KEY");
 // sem gravar posição no Firestore (custo). Só ADM.
 exports.cobliAoVivo=onRequest({region:"us-central1",cors:true,maxInstances:3,secrets:[cobliApiKey],timeoutSeconds:120},async(req,res)=>{
  try{
-  const actor=await getAuth().verifyIdToken(String(req.headers.authorization||"").replace(/^Bearer\s+/i,""),true);
+  let actor;try{actor=await getAuth().verifyIdToken(String(req.headers.authorization||"").replace(/^Bearer\s+/i,""),true);}catch(e){return res.status(403).json({error:"Sem permissão"});}
   const legacy=["daniel@eixo.com","rafael@eixo.com","valter@eixo.com"].includes(actor.email);
   if(actor.firebase?.sign_in_provider!=="password"||(!legacy&&actor.role!=="admin"))return res.status(403).json({error:"Sem permissão"});
   const dados=await buscarVeiculosAoVivo(cobliApiKey.value());
@@ -153,6 +153,8 @@ exports.sincronizarVelocidadeCobli=onSchedule(
   try{
    const resumo=await sincronizarEventosVelocidade(db,cobliApiKey.value(),FieldValue);
    console.log("Cobli velocidade sincronizado:",JSON.stringify(resumo));
+   const ocio=await sincronizarOciosidade(db,cobliApiKey.value(),FieldValue);
+   console.log("Cobli ociosidade sincronizada:",JSON.stringify(ocio));
   }catch(e){
    console.error("Cobli velocidade falhou:",e);
    await db.collection("integracoes").doc("cobli_velocidade").set(

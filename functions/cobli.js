@@ -652,3 +652,80 @@ async function buscarVeiculosAoVivo(apiKey) {
   return cacheAoVivo.promessa;
 }
 module.exports.buscarVeiculosAoVivo = buscarVeiculosAoVivo;
+
+// Ociosidade barata (decisão Rafael 28/12/2026): na rodada de 5h, uma
+// única chamada trips-and-stops traz o motor ocioso de cada parada já
+// fechada. Grava 1 documento por episódio >=15 min em
+// eventos_ociosidade (ID determinístico, existente não regrava) — sem
+// varrer posições nem gravar telemetria no Firestore.
+function episodiosOciosidade(linhas) {
+  const episodios = [];
+  let semPlaca = 0;
+  for (const r of Array.isArray(linhas) ? linhas : []) {
+    const minutos = Math.floor(Number(r?.idle_engine_duration_in_minutes) || 0);
+    if (minutos < 15) continue;
+    const placa = String(r.vehicle?.license_plate || r.vehicle?.plate
+      || r.license_plate || r.vehicle_plate || r.plate || "").toUpperCase();
+    const id = placaId(placa);
+    if (!id) { semPlaca += 1; continue; }
+    const fimMs = new Date(r.end_time || r.stop_end_time || "").getTime();
+    if (!Number.isFinite(fimMs)) continue;
+    const inicioMs = fimMs - minutos * 60000;
+    episodios.push({
+      docId: `${id}_ocioso_${inicioMs}`,
+      placa, placaId: id,
+      motorista: String(r.driver?.name || r.driver || ""),
+      motoristaMatricula: String(r.driver?.registry_id || "").replace(/^0+(?=\d)/, ""),
+      inicio: new Date(inicioMs).toISOString(),
+      fim: new Date(fimMs).toISOString(),
+      minutos, acimaDe15: true, origem: "cobli-trajetos",
+    });
+  }
+  return { episodios, semPlaca };
+}
+
+async function sincronizarOciosidade(db, apiKey, FieldValue) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  const fim = new Date();
+  const inicio = new Date(fim.getTime() - 26 * 3600 * 1000); // overlap folgado p/ rodada de 5h
+  const resposta = await fetch(`${BASE}/public/v1/trips-and-stops`, {
+    method: "POST",
+    headers: {
+      "cobli-api-key": String(apiKey).trim(),
+      "content-type": "application/json", accept: "application/json",
+    },
+    body: JSON.stringify({
+      start_date: inicio.toISOString(), end_date: fim.toISOString(),
+      timezone: "America/Sao_Paulo",
+    }),
+  });
+  if (!resposta.ok) {
+    const corpo = (await resposta.text().catch(() => "")).slice(0, 180);
+    throw new Error(`Cobli trajetos ociosidade: HTTP ${resposta.status} ${corpo}`.trim());
+  }
+  const dados = await resposta.json();
+  const { episodios, semPlaca } = episodiosOciosidade(dados?.data);
+  let gravados = 0;
+  for (let i = 0; i < episodios.length; i += 400) {
+    const lote = episodios.slice(i, i + 400);
+    const existentes = await db.getAll(...lote.map((e) =>
+      db.collection("eventos_ociosidade").doc(e.docId))).catch(() => []);
+    const jaExiste = new Set(existentes.filter((d) => d.exists).map((d) => d.id));
+    const batch = db.batch();
+    for (const e of lote) {
+      if (jaExiste.has(e.docId)) continue;
+      const { docId, ...campos } = e;
+      batch.set(db.collection("eventos_ociosidade").doc(docId),
+        { ...campos, criadoEm: FieldValue.serverTimestamp() }, { merge: true });
+      gravados += 1;
+    }
+    if (gravados) await batch.commit();
+  }
+  await db.collection("integracoes").doc("cobli_ociosidade").set({
+    ultimaSincronizacaoEm: FieldValue.serverTimestamp(),
+    episodiosGravados: gravados, episodiosSemPlaca: semPlaca,
+  }, { merge: true });
+  return { episodios: gravados, semPlaca };
+}
+module.exports.episodiosOciosidade = episodiosOciosidade;
+module.exports.sincronizarOciosidade = sincronizarOciosidade;
