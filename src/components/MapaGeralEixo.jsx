@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { registrarAuditoria } from "../utils/auditoria.js";
 import { auth, db } from "../services/firebase";
+import { buscarCobliAoVivo } from "../services/cobliAoVivo";
 import { googleHybrid } from "../services/googleHybrid";
 import { AlertTriangle } from "lucide-react";
 import malha from "../data/malhaEixo.json";
@@ -136,7 +137,6 @@ export default function MapaGeralEixo({ canEdit }) {
   const [historicoCobli, setHistoricoCobli] = useState(null);
   const [buscandoHistorico, setBuscandoHistorico] = useState(false);
   const [erroHistorico, setErroHistorico] = useState("");
-  const [historicoVeiculo, setHistoricoVeiculo] = useState([]);
   const [mostrar, setMostrar] = useState({ trechos: true, cercas: true, presenca: true, veiculos: true, postos: true, lote30: true });
   const [rodoviaSel, setRodoviaSel] = useState("");
   const [veiculoSel, setVeiculoSel] = useState("");
@@ -156,45 +156,38 @@ export default function MapaGeralEixo({ canEdit }) {
     // Veículos direto da Cobli via proxy (cache 60s), sem Firestore:
     // gravar posição a cada sync era a maior fonte de custo.
     let vivo = true;
-    const carregarCobli = async () => {
-      try {
-        const token = await auth?.currentUser?.getIdToken();
-        const r = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/cobliAoVivo",
-          { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-        const dados = await r.json().catch(() => ({}));
-        if (!vivo) return;
-        if (Array.isArray(dados.veiculos)) {
-          setVeiculos(dados.veiculos);
-          setCobliStatus({ ultimaSincronizacaoEm: dados.geradoEm, veiculosNaCobli: dados.totalCobli, posicoesGravadas: dados.veiculos.length, erros: 0 });
-        }
-      } catch { /* mantém última lista */ }
+    const aplicarCobli = (dados) => {
+      if (!vivo || !Array.isArray(dados.veiculos)) return;
+      setVeiculos(dados.veiculos);
+      setCobliStatus({ ultimaSincronizacaoEm: dados.geradoEm, veiculosNaCobli: dados.totalCobli, posicoesGravadas: dados.veiculos.length, semPosicao: dados.veiculos.filter((v) => v.semPosicaoAtual).length, erros: 0, ultimoErro: "" });
+      if (Array.isArray(dados.eventosVelocidade)) setEventosVelocidade(dados.eventosVelocidade);
+      if (Array.isArray(dados.eventosOciosidade)) setEventosOciosidade(dados.eventosOciosidade);
     };
-    carregarCobli();
+    const carregarCobli = async () => {
+      try { aplicarCobli(await buscarCobliAoVivo()); }
+      catch (e) { if (vivo) setCobliStatus((st) => st ? { ...st, ultimoErro: String(e?.message || e) } : { ultimoErro: String(e?.message || e) }); }
+    };
+    // Painéis (velocidade/ociosidade) direto da Cobli a cada 5 min,
+    // sem listener nas coleções de eventos do Firestore.
+    const carregarPainel = async () => {
+      try { aplicarCobli(await buscarCobliAoVivo({ painel: true })); } catch { /* mantém painéis */ }
+    };
+    carregarCobli(); carregarPainel();
     const timerCobli = setInterval(carregarCobli, 60000);
-    const un3 = () => { vivo = false; clearInterval(timerCobli); };
+    const timerPainel = setInterval(carregarPainel, 300000);
+    const un3 = () => { vivo = false; clearInterval(timerCobli); clearInterval(timerPainel); };
     // Amarra Cobli x nosso cadastro pela placa: documentacao_veiculos tem
-    // o ID = placa sem símbolos, o mesmo ID de posicoes_cobli.
+    // o ID = placa sem símbolos, o mesmo ID vindo da Cobli ao vivo.
     const un4 = onSnapshot(collection(db, "documentacao_veiculos"),
       (s) => setCadastroVeiculos(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))),
-      () => {});
-    const un5 = onSnapshot(doc(db, "integracoes", "cobli"),
-      (s) => setCobliStatus(s.exists() ? s.data() : null),
-      () => {});
-    const un6 = onSnapshot(
-      query(collection(db, "eventos_velocidade_cobli"), orderBy("eventoEm", "desc"), limit(1000)),
-      (s) => setEventosVelocidade(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
     const un7 = onSnapshot(collection(db, "condutores"),
       (s) => setCondutores(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    const un8 = onSnapshot(
-      query(collection(db, "eventos_ociosidade"), orderBy("criadoEm", "desc"), limit(1000)),
-      (s) => setEventosOciosidade(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => {});
     const un9 = onSnapshot(collection(db, "postos_combustivel"),
       (s) => setPostos(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
       () => {});
-    return () => { un1(); un2(); un3(); un4(); un5(); un6(); un7(); un8(); un9(); };
+    return () => { un1(); un2(); un3(); un4(); un7(); un9(); };
   }, [canEdit]);
 
   useEffect(() => {
@@ -362,15 +355,12 @@ export default function MapaGeralEixo({ canEdit }) {
     }
   }, [ready, veiculoSel, veiculos]);
 
-  useEffect(() => {
-    if (!canEdit || !veiculoSel) { setHistoricoVeiculo([]); return undefined; }
-    const un = onSnapshot(
-      query(collection(db, "posicoes_cobli", veiculoSel, "historico"),
-        orderBy("registradoEm", "desc"), limit(500)),
-      (s) => setHistoricoVeiculo(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => setHistoricoVeiculo([]));
-    return un;
-  }, [canEdit, veiculoSel]);
+  // Posições do histórico vêm dos trajetos direto da Cobli
+  // (historicoVeiculoCobli), sem subcoleção posicoes_cobli/historico.
+  const historicoVeiculo = useMemo(() => (historicoCobli?.trajetos || []).flatMap((x, i) => [
+    { id: `s${i}`, posicaoEm: x.inicio, latitude: x.saida?.latitude, longitude: x.saida?.longitude, motorista: x.motorista, velocidadeKmh: null },
+    { id: `c${i}`, posicaoEm: x.fim, latitude: x.chegada?.latitude, longitude: x.chegada?.longitude, motorista: x.motorista, velocidadeKmh: null },
+  ]).filter((h) => h.posicaoEm), [historicoCobli]);
 
   const agoraDash = Date.now();
   const contadores = useMemo(() => {
@@ -755,13 +745,13 @@ export default function MapaGeralEixo({ canEdit }) {
       </div>
       {error ? <p role="alert" style={{ color: "#b42318" }}>{error}</p> : null}
       {cobliStatus?.ultimoErro && (() => {
-        const ultima = cobliStatus.ultimaSincronizacaoEm?.toDate
-          ? cobliStatus.ultimaSincronizacaoEm.toDate().getTime() : 0;
+        const ultima = cobliStatus.ultimaSincronizacaoEm
+          ? new Date(cobliStatus.ultimaSincronizacaoEm).getTime() : 0;
         return !ultima || Date.now() - ultima > 10 * 60 * 1000;
       })() ? (() => {
         const { codigo, significado } = resumoErroCobli(cobliStatus.ultimoErro);
-        const ultimaOk = cobliStatus.ultimaSincronizacaoEm?.toDate
-          ? cobliStatus.ultimaSincronizacaoEm.toDate().toLocaleTimeString("pt-BR")
+        const ultimaOk = cobliStatus.ultimaSincronizacaoEm
+          ? new Date(cobliStatus.ultimaSincronizacaoEm).toLocaleTimeString("pt-BR")
           : "";
         return (
           <div role="alert" style={{ display: "flex", gap: 10, alignItems: "flex-start",
@@ -794,12 +784,10 @@ export default function MapaGeralEixo({ canEdit }) {
       })() : null}
       <p style={{ color: "#475569", fontSize: 13, margin: "0 0 10px" }}>
         {cobliStatus?.ultimaSincronizacaoEm
-          ? <>Cobli sincronizado às {cobliStatus.ultimaSincronizacaoEm.toDate
-              ? cobliStatus.ultimaSincronizacaoEm.toDate().toLocaleTimeString("pt-BR")
-              : ""} · {cobliStatus.posicoesGravadas ?? 0} de {cobliStatus.veiculosNaCobli ?? 0} veículos com posição
+          ? <>Cobli ao vivo às {new Date(cobliStatus.ultimaSincronizacaoEm).toLocaleTimeString("pt-BR")} · {cobliStatus.posicoesGravadas ?? 0} de {cobliStatus.veiculosNaCobli ?? 0} veículos com posição
               {cobliStatus.semPosicao ? ` · ${cobliStatus.semPosicao} sem posição` : ""}
               {cobliStatus.erros ? ` · ${cobliStatus.erros} com erro` : ""} · </>
-          : <>Cobli ainda sem sincronização registrada (a Function roda a cada 2 minutos; se continuar assim, falta o secret COBLI_API_KEY no cofre). </>}
+          : <>Buscando veículos direto na Cobli… </>}
         {veiculos.length
           ? <>{veiculos.filter((v) => cadastroVeiculos[v.id]).length} de {veiculos.length} placas amarradas ao cadastro de veículos do Farol
               {veiculos.some((v) => !cadastroVeiculos[v.id])
@@ -982,7 +970,7 @@ export default function MapaGeralEixo({ canEdit }) {
                       ))}
                     </ul>
                   ) : <p style={{ fontSize: 12.5, color: "#64748b", margin: "0 0 10px" }}>
-                    Sem registros locais no período (histórico grava com o veículo em movimento, assim que a API Cobli responder).</p>}
+                    Busque o histórico do período acima — trajetos e posições vêm direto da Cobli, sem gravar no Firestore.</p>}
                   <p style={{ fontSize: 13, color: "#475569", margin: "0 0 6px" }}>
                     Eventos de velocidade: <strong>{eventos.length}</strong>
                   </p>

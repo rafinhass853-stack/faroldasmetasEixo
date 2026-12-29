@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { collection, collectionGroup, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
+import { buscarCobliAoVivo } from "../services/cobliAoVivo";
 
 // Painel "o que precisa da sua ação hoje": multas com prazo curto, veículos
 // sem posicionar +48h, parados ligados >15min e documentos aguardando
@@ -11,9 +12,9 @@ export default function AcaoHoje({ onNavigate }) {
     let ativo = true;
     (async () => {
       try {
-        const [multasSnap, posSnap, docsSnap] = await Promise.all([
+        const [multasSnap, cobliAoVivo, docsSnap] = await Promise.all([
           getDocs(query(collection(db, "fleet_operacoes"), where("tipo", "==", "modulo_multas"), limit(1000))).catch(() => ({ docs: [] })),
-          getDocs(collection(db, "posicoes_cobli")).catch(() => ({ docs: [] })),
+          buscarCobliAoVivo().catch(() => ({ veiculos: [] })),
           getDocs(query(collectionGroup(db, "documentos"), where("status", "==", "Aguardando conferência"), limit(200))).catch(() => ({ docs: [] })),
         ]);
         const em7dias = Date.now() + 7 * 86400000;
@@ -24,8 +25,7 @@ export default function AcaoHoje({ onNavigate }) {
           return Number.isFinite(quando) && quando <= em7dias && !/conclu|paga|cancel/i.test(d.data().status || "");
         }).length;
         let semPosicao = 0; let ociosos = 0;
-        for (const d of posSnap.docs) {
-          const v = d.data();
+        for (const v of cobliAoVivo.veiculos || []) {
           const posicaoEm = v.posicaoEm ? new Date(v.posicaoEm).getTime() : NaN;
           if (!Number.isFinite(posicaoEm) || Date.now() - posicaoEm > 48 * 3600000) semPosicao += 1;
           if (v.paradoLigadoDesde && Date.now() - new Date(v.paradoLigadoDesde).getTime() > 15 * 60000) ociosos += 1;

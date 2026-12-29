@@ -729,3 +729,75 @@ async function sincronizarOciosidade(db, apiKey, FieldValue) {
 }
 module.exports.episodiosOciosidade = episodiosOciosidade;
 module.exports.sincronizarOciosidade = sincronizarOciosidade;
+
+// Consultas em tempo real direto na Cobli (decisão Rafael 29/12/2026):
+// velocidade e ociosidade dos painéis NÃO leem mais coleções do
+// Firestore. Cache curto compartilhado na Function (5 min) para vários
+// gestores/link não multiplicarem chamadas; Firestore fica só com
+// cadastro, avisos registrados e o histórico gravado na rodada de 5h.
+function normalizarEventoVelocidade(e) {
+  const placa = String(e?.vehicle?.license_plate || e?.vehicle?.plate || "").toUpperCase();
+  return {
+    id: `${placaId(placa) || "veiculo"}_${String(e?.event_time || "").replace(/[^0-9]/g, "")}_${e?.speed_in_kmh || ""}`,
+    placa, placaId: placaId(placa),
+    motorista: String(e?.driver?.name || e?.driver || ""),
+    eventoEm: e?.event_time || null,
+    latitude: Number.isFinite(e?.location?.latitude) ? e.location.latitude : null,
+    longitude: Number.isFinite(e?.location?.longitude) ? e.location.longitude : null,
+    velocidadeKmh: Number.isFinite(e?.speed_in_kmh) ? e.speed_in_kmh : null,
+    limiteKmh: Number.isFinite(e?.speed_limit_in_kmh) ? e.speed_limit_in_kmh : null,
+    duracaoSegundos: Number.isFinite(e?.duration_above_speed_limit_in_seconds)
+      ? e.duration_above_speed_limit_in_seconds : null,
+    severidade: String(e?.severity || ""), origem: "cobli-ao-vivo",
+  };
+}
+const cacheConsulta = new Map();
+async function comCacheConsulta(chave, ttlMs, buscar) {
+  const atual = cacheConsulta.get(chave);
+  if (atual?.dados && Date.now() - atual.em < ttlMs) return atual.dados;
+  if (atual?.promessa) return atual.promessa;
+  const promessa = buscar().then((dados) => {
+    cacheConsulta.set(chave, { em: Date.now(), dados, promessa: null });
+    return dados;
+  }).catch((e) => { cacheConsulta.delete(chave); throw e; });
+  cacheConsulta.set(chave, { em: atual?.em || 0, dados: atual?.dados || null, promessa });
+  return promessa;
+}
+// inicio/fim: datas locais America/Sao_Paulo (yyyy-MM-dd), inclusivas.
+async function eventosVelocidadeCobli(apiKey, { inicio, fim }) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  return comCacheConsulta(`vel:${inicio}:${fim}`, 5 * 60000, async () => {
+    const eventos = await listarTudo(apiKey,
+      `/public/v1/vehicle-speed-events?start_date=${encodeURIComponent(`${inicio} 00:00:00`)}&end_date=${encodeURIComponent(`${fim} 23:59:59`)}&timezone=America/Sao_Paulo`);
+    const inicioMs = Date.parse(`${inicio}T00:00:00-03:00`);
+    const fimMs = Date.parse(`${fim}T23:59:59-03:00`);
+    return eventos.map(normalizarEventoVelocidade).filter((e) => {
+      const ms = Date.parse(e.eventoEm || "");
+      return Number.isFinite(ms) && ms >= inicioMs && ms <= fimMs;
+    }).sort((a, b) => String(b.eventoEm).localeCompare(String(a.eventoEm)));
+  });
+}
+async function ociosidadeCobli(apiKey, { dias = 30 } = {}) {
+  if (!apiKey) throw new Error("COBLI_API_KEY não configurada no cofre");
+  const janela = Math.min(30, Math.max(1, Number(dias) || 30));
+  return comCacheConsulta(`ocio:${janela}`, 5 * 60000, async () => {
+    const fim = new Date();
+    const inicio = new Date(fim.getTime() - janela * 24 * 3600 * 1000);
+    const resposta = await fetch(`${BASE}/public/v1/trips-and-stops`, {
+      method: "POST",
+      headers: { "cobli-api-key": String(apiKey).trim(), "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ start_date: inicio.toISOString(), end_date: fim.toISOString(), timezone: "America/Sao_Paulo" }),
+    });
+    if (!resposta.ok) {
+      const corpo = (await resposta.text().catch(() => "")).slice(0, 180);
+      throw new Error(`Cobli trajetos ociosidade: HTTP ${resposta.status} ${corpo}`.trim());
+    }
+    const dados = await resposta.json();
+    return episodiosOciosidade(dados?.data).episodios
+      .map(({ docId, ...e }) => ({ id: docId, ...e }))
+      .sort((a, b) => String(b.fim).localeCompare(String(a.fim)));
+  });
+}
+module.exports.normalizarEventoVelocidade = normalizarEventoVelocidade;
+module.exports.eventosVelocidadeCobli = eventosVelocidadeCobli;
+module.exports.ociosidadeCobli = ociosidadeCobli;

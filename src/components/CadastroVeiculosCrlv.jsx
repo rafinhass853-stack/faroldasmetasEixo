@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
 import { getDownloadURL, getMetadata, ref, uploadBytesResumable } from "firebase/storage";
 import { db, storage } from "../services/firebase";
+import { buscarCobliAoVivo } from "../services/cobliAoVivo";
 import { readCrlvPdf } from "../utils/crlvPdf";
 
 // Cadastro de veículos simplificado (decisão do Rafael): só informações
@@ -36,13 +37,12 @@ export default function CadastroVeiculosCrlv({ canEdit }) {
     try {
       const [s, cobli] = await Promise.all([
         getDocs(collection(db, "veiculos")),
-        getDocs(collection(db, "posicoes_cobli")).catch(() => ({ docs: [] })),
+        buscarCobliAoVivo().catch(() => ({ veiculos: [] })),
       ]);
       const cadastrados = s.docs.map((d) => ({ id: d.id, ...d.data() }));
       const ids = new Set(cadastrados.map((r) => placaId(r.placa || r.id)));
       // Veículos da Cobli ainda sem cadastro aparecem como pendentes de CRLV.
-      const pendentesCobli = cobli.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
+      const pendentesCobli = (cobli.veiculos || [])
         .filter((v) => !ids.has(placaId(v.placa || v.id)))
         .map((v) => ({
           id: v.id, placa: v.placa || v.id, modelo: v.modelo, marca: v.marca,
