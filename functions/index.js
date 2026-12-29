@@ -385,3 +385,4 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5,sec
 
 
 // redeploy consultas tempo real Cobli direto 29/12/2026
+// redeploy 2
