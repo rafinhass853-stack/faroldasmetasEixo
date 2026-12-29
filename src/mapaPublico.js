@@ -1,6 +1,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { googleHybrid } from "./services/googleHybrid";
+import { mapaGratuito } from "./services/mapaGratuito";
+import { cobliProxyFetch } from "./services/cobliProxy";
 import malha from "./data/malhaEixo.json";
 import pontosLote30 from "./data/pontosLote30.json";
 
@@ -10,7 +11,7 @@ import pontosLote30 from "./data/pontosLote30.json";
 // velocidade. Clicar numa aba pausa a rotação naquele slide.
 
 const map = L.map("map").setView([-22.2, -49.2], 7);
-googleHybrid(L, map).catch(() => {
+mapaGratuito(L, map).catch(() => {
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "© OpenStreetMap",
   }).addTo(map);
@@ -23,7 +24,7 @@ for (const rodovia of malha.rodovias) {
 }
 const layer = L.layerGroup().addTo(map);
 const mapOciosidade = L.map("map-ociosidade").setView([-22.2, -49.2], 7);
-googleHybrid(L, mapOciosidade).catch(() => {
+mapaGratuito(L, mapOciosidade).catch(() => {
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "© OpenStreetMap",
   }).addTo(mapOciosidade);
@@ -205,8 +206,7 @@ function desenharPaineis() {
 
 async function carregar() {
   try {
-    const r = await fetch("https://us-central1-faroldasmetaseixo.cloudfunctions.net/mapaPublico");
-    dados = await r.json();
+    dados = await cobliProxyFetch("/mapaPublico");
     desenharCercas();
     desenharMenuCercas();
     desenharMapa();

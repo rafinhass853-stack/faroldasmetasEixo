@@ -27,6 +27,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { auth, db, storage } from "../services/firebase";
+import { cobliProxyFetch } from "../services/cobliProxy";
 import { classifyFine, valorDaInfracao, fineCatalog } from "../data/fineCatalog";
 import { aitKey, aitDocId } from "../utils/aitKey.js";
 import { termoDescontoHtml, termoRecusaNicHtml, abrirTermo } from "../utils/termoMulta.js";
@@ -585,12 +586,10 @@ export default function MultasGestao({ canEdit, user, records = [], onRefresh })
       try {
         const token = await auth?.currentUser?.getIdToken();
         const dia = quando.toISOString().slice(0, 10);
-        const resp = await fetch(
-          "https://us-central1-faroldasmetaseixo.cloudfunctions.net/historicoVeiculoCobli",
+        const hist = await cobliProxyFetch("/historicoVeiculoCobli",
           { method: "POST",
             headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-            body: JSON.stringify({ placaId: placaNorm(dadosBase.placa), inicio: dia, fim: dia }) });
-        const hist = await resp.json().catch(() => ({}));
+            body: JSON.stringify({ placaId: placaNorm(dadosBase.placa), inicio: dia, fim: dia }) }).catch(() => ({}));
         const trajetos = hist.trajetos || [];
         const cobrindo = trajetos.filter((x) => x.motorista
           && new Date(x.inicio) <= quando && new Date(x.fim) >= quando);

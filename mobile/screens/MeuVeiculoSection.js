@@ -5,7 +5,7 @@ import { Card, Mensagem, Texto, Titulo } from "../components/ui";
 
 // Meu veículo (Cobli): o condutor logado por matrícula vê somente o
 // veículo em que está identificado na telemetria Cobli. A consulta vai
-// direto à Cobli pela Function proxy autenticada (cobliAoVivo), que
+// direto à Cobli pelo proxy gratuito Cloudflare Worker autenticado, que
 // filtra pela matrícula do token — sem ler posicoes_cobli do Firestore
 // (decisão Rafael 29/12/2026). Atualiza a cada 60s com a tela aberta.
 export default function MeuVeiculoSection({ profile }) {
@@ -20,7 +20,7 @@ export default function MeuVeiculoSection({ profile }) {
       try {
         const token = await getAuth().currentUser?.getIdToken();
         const r = await fetch(
-          "https://us-central1-faroldasmetaseixo.cloudfunctions.net/cobliAoVivo",
+          `${process.env.EXPO_PUBLIC_COBLI_PROXY_URL || ""}/cobliAoVivo`,
           { headers: token ? { Authorization: `Bearer ${token}` } : {} },
         );
         const dados = await r.json().catch(() => ({}));

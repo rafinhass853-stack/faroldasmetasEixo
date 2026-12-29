@@ -1,6 +1,6 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { googleHybrid } from "./services/googleHybrid";
+import { mapaGratuito } from "./services/mapaGratuito";
 import malha from "./data/malhaEixo.json";
 
 // Mapa da tela "Mapa e cercas" do app do condutor (WebView).
@@ -58,7 +58,7 @@ controleMalha.onAdd = () => {
   return caixa;
 };
 controleMalha.addTo(map);
-googleHybrid(L, map).catch((e) => {
+mapaGratuito(L, map).catch((e) => {
   document.getElementById("error").textContent = e.message;
 });
 

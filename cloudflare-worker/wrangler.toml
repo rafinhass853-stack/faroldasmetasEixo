@@ -1,0 +1,9 @@
+name = "farol-cobli"
+main = "worker.js"
+compatibility_date = "2026-12-29"
+workers_dev = true
+
+# A chave da Cobli NÃO entra aqui nem no repositório.
+# Configurar como secret no painel da Cloudflare:
+#   Worker farol-cobli > Settings > Variables and Secrets
+#   COBLI_API_KEY = (mesma chave que estava no Secret Manager)

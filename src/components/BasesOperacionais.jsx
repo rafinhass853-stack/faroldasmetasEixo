@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { googleHybrid } from "../services/googleHybrid";
+import { mapaGratuito } from "../services/mapaGratuito";
 import "leaflet/dist/leaflet.css";
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -157,7 +157,7 @@ export default function BasesOperacionais({ canEdit }) {
   useEffect(() => {
     const m = L.map(host.current).setView([-22.1, -48.1], 7);
     map.current = m;
-    googleHybrid(L, m).catch((e) => setMessage(e.message));
+    mapaGratuito(L, m).catch((e) => setMessage(e.message));
     for (const rodovia of malha.rodovias) {
       const cor = ["SP-225", "SP-310"].includes(rodovia.ref) ? "#facc15" : "#a855f7";
       for (const trecho of rodovia.trechos) L.polyline(trecho, { color: cor, weight: 3, opacity: 0.85 }).addTo(m);

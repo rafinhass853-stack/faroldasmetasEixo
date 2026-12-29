@@ -5,7 +5,8 @@ import { addDoc, collection, deleteDoc, doc, getDocs, limit, onSnapshot, query, 
 import { registrarAuditoria } from "../utils/auditoria.js";
 import { auth, db } from "../services/firebase";
 import { buscarCobliAoVivo } from "../services/cobliAoVivo";
-import { googleHybrid } from "../services/googleHybrid";
+import { cobliProxyFetch } from "../services/cobliProxy";
+import { mapaGratuito } from "../services/mapaGratuito";
 import { AlertTriangle } from "lucide-react";
 import malha from "../data/malhaEixo.json";
 import pontosLote30 from "../data/pontosLote30.json";
@@ -203,7 +204,7 @@ export default function MapaGeralEixo({ canEdit }) {
       postos: L.layerGroup().addTo(map),
       lote30: L.layerGroup().addTo(map),
     };
-    googleHybrid(L, map).catch((e) => setError(e.message || "Não foi possível carregar o mapa híbrido."));
+    mapaGratuito(L, map).catch((e) => setError(e.message || "Não foi possível carregar o mapa híbrido."));
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(hostRef.current);
     setReady(true);
@@ -429,12 +430,9 @@ export default function MapaGeralEixo({ canEdit }) {
     setBuscandoConsolidado(true); setErroConsolidado("");
     try {
       const token = await auth?.currentUser?.getIdToken();
-      const resposta = await fetch(
-        "https://us-central1-faroldasmetaseixo.cloudfunctions.net/consolidadoVelocidadeCobli",
+      const dados = await cobliProxyFetch("/consolidadoVelocidadeCobli",
         { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
           body: JSON.stringify({ inicio, fim }) });
-      const dados = await resposta.json().catch(() => ({}));
-      if (!resposta.ok) throw new Error(dados.error || `HTTP ${resposta.status}`);
       setConsolidadoCobli(dados);
     } catch (e) { setErroConsolidado(String(e?.message || e)); }
     finally { setBuscandoConsolidado(false); }
@@ -497,14 +495,10 @@ export default function MapaGeralEixo({ canEdit }) {
     setBuscandoHistorico(true); setErroHistorico(""); setHistoricoCobli(null);
     try {
       const token = await auth?.currentUser?.getIdToken();
-      const resposta = await fetch(
-        "https://us-central1-faroldasmetaseixo.cloudfunctions.net/historicoVeiculoCobli",
+      const dados = await cobliProxyFetch("/historicoVeiculoCobli",
         { method: "POST",
           headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-          body: JSON.stringify({ placaId: veiculoSel, inicio: dataHistorico, fim: dataHistoricoFim }) },
-      );
-      const dados = await resposta.json().catch(() => ({}));
-      if (!resposta.ok) throw new Error(dados.error || `HTTP ${resposta.status}`);
+          body: JSON.stringify({ placaId: veiculoSel, inicio: dataHistorico, fim: dataHistoricoFim }) });
       setHistoricoCobli(dados);
     } catch (e) {
       setErroHistorico(String(e?.message || e));

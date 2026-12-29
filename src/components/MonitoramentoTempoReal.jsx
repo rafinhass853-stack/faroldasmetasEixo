@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { db } from "../services/firebase";
-import { googleHybrid } from "../services/googleHybrid";
+import { mapaGratuito } from "../services/mapaGratuito";
 import "./MonitoramentoTempoReal.css";
 
 // Monitoramento somente leitura das cercas já cadastradas em
@@ -243,7 +243,7 @@ export default function MonitoramentoTempoReal({ canEdit, onNavigate }) {
   useEffect(() => {
     if (!canEdit || !mapRef.current || tilesLoadedRef.current) return;
     let cancelled = false;
-    googleHybrid(L, mapRef.current)
+    mapaGratuito(L, mapRef.current)
       .then(() => {
         if (!cancelled) {
           tilesLoadedRef.current = true;
