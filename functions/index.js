@@ -383,3 +383,5 @@ exports.mapaPublico=onRequest({region:"us-central1",cors:true,maxInstances:5,sec
 
 // sonda combustivel segunda
 
+
+// redeploy consultas tempo real Cobli direto 29/12/2026
